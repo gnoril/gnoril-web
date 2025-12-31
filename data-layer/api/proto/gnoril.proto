@@ -17,6 +17,7 @@ service DataLayerService {
   rpc GetBook(GetBookRequest) returns (Book);
   rpc ListBooks(ListBooksRequest) returns (ListBooksResponse);
   rpc CreateBook(CreateBookRequest) returns (Book);
+  rpc DeleteBook(DeleteBookRequest) returns (google.protobuf.Empty);
   
   // Reading Progress
   rpc UpdateReadingProgress(UpdateReadingProgressRequest) returns (ReadingProgress);
@@ -122,6 +123,11 @@ message CreateBookRequest {
   string file_type = 5;
 }
 
+message DeleteBookRequest {
+  string id = 1;
+  string user_id = 2;
+}
+
 // --- Reading Progress ---
 
 message ReadingProgress {
@@ -162,7 +168,7 @@ message Annotation {
   string text = 8;
   string note = 9;
   string chapter_title = 10;
-  // rects intentionally omitted for brevity in MVP, can start as JSON string or dedicated message
+  string rects_json = 11; // JSON string for PDF highlight coordinates
   int32 version = 12;
   google.protobuf.Timestamp created_at = 13;
   google.protobuf.Timestamp updated_at = 14;
@@ -176,6 +182,7 @@ message CreateAnnotationRequest {
   string color = 5;
   string text = 6;
   string note = 7;
+  string rects_json = 8;
 }
 
 message ListAnnotationsRequest {

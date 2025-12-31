@@ -4,6 +4,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -36,6 +38,9 @@ func main() {
 	chatHandler := handler.NewChatHandler(dlClient)
 	settingsHandler := handler.NewSettingsHandler(dlClient)
 
+	authHandler := handler.NewAuthHandler()
+	fileHandler := handler.NewFileHandler()
+
 	// Setup Router
 	r := chi.NewRouter()
 
@@ -43,7 +48,7 @@ func main() {
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"*"}, // Configure appropriately for production
+		AllowedOrigins:   []string{"http://localhost:5173", "http://localhost:8085"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
 		ExposedHeaders:   []string{"Link"},
@@ -55,6 +60,10 @@ func main() {
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("OK"))
+	})
+
+	r.Route("/auth", func(r chi.Router) {
+		authHandler.RegisterRoutes(r)
 	})
 
 	// Authenticated Routes
@@ -90,6 +99,23 @@ func main() {
 		r.Route("/settings", func(r chi.Router) {
 			settingsHandler.RegisterRoutes(r)
 		})
+
+		// File Upload Routes
+		r.Route("/upload", func(r chi.Router) {
+			fileHandler.RegisterRoutes(r)
+		})
+	})
+
+	// Serve Static Files (Uploads)
+	// Ensure directory exists
+	os.MkdirAll("./uploads", 0755)
+	workDir, _ := os.Getwd()
+	uploadDir := http.Dir(filepath.Join(workDir, "uploads"))
+	r.Get("/uploads/*", func(w http.ResponseWriter, r *http.Request) {
+		rctx := chi.RouteContext(r.Context())
+		pathPrefix := strings.TrimSuffix(rctx.RoutePattern(), "/*")
+		fs := http.StripPrefix(pathPrefix, http.FileServer(uploadDir))
+		fs.ServeHTTP(w, r)
 	})
 
 	port := os.Getenv("PORT")

@@ -1,0 +1,34 @@
+Log:
+  Level: info
+
+Database:
+  postgres:
+    Host: postgres
+    Port: 5432
+    Database: zitadel
+    User:
+      Username: zitadel
+      Password: zitadel
+      SSL:
+        Mode: disable
+    Admin:
+      Username: postgres
+      Password: password
+      SSL:
+        Mode: disable
+
+ExternalSecure: true
+ExternalDomain: localhost
+ExternalPort: 8080
+AllowedOrigins: ["*"]
+
+# Default settings that can be overridden by Environment Variables
+DefaultInstance:
+  SMTPConfiguration:
+    SMTP:
+      Host: smtp.example.com:587
+      User: ""
+      Password: ""
+    TLS: true
+    From: noreply@gnoril.com
+    FromName: Gnoril

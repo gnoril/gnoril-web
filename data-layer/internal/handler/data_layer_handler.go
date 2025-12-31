@@ -57,9 +57,9 @@ func NewDataLayerHandler(
 // --- Users ---
 
 func (h *DataLayerHandler) GetUser(ctx context.Context, req *pb.GetUserRequest) (*pb.User, error) {
-	id, err := uuid.Parse(req.Id)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	id := req.Id
+	if id == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	user, err := h.userRepo.Get(ctx, id)
@@ -74,9 +74,9 @@ func (h *DataLayerHandler) GetUser(ctx context.Context, req *pb.GetUserRequest) 
 }
 
 func (h *DataLayerHandler) CreateUser(ctx context.Context, req *pb.CreateUserRequest) (*pb.User, error) {
-	id, err := uuid.Parse(req.Id)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	id := req.Id
+	if id == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	user := &model.User{
@@ -93,9 +93,9 @@ func (h *DataLayerHandler) CreateUser(ctx context.Context, req *pb.CreateUserReq
 }
 
 func (h *DataLayerHandler) UpdateUser(ctx context.Context, req *pb.UpdateUserRequest) (*pb.User, error) {
-	id, err := uuid.Parse(req.Id)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	id := req.Id
+	if id == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	user, err := h.userRepo.Get(ctx, id)
@@ -149,9 +149,9 @@ func (h *DataLayerHandler) GetBook(ctx context.Context, req *pb.GetBookRequest) 
 }
 
 func (h *DataLayerHandler) ListBooks(ctx context.Context, req *pb.ListBooksRequest) (*pb.ListBooksResponse, error) {
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	filter := repository.BookFilter{
@@ -180,9 +180,9 @@ func (h *DataLayerHandler) ListBooks(ctx context.Context, req *pb.ListBooksReque
 }
 
 func (h *DataLayerHandler) CreateBook(ctx context.Context, req *pb.CreateBookRequest) (*pb.Book, error) {
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	book := &model.Book{
@@ -200,6 +200,22 @@ func (h *DataLayerHandler) CreateBook(ctx context.Context, req *pb.CreateBookReq
 	return bookToProto(book), nil
 }
 
+func (h *DataLayerHandler) DeleteBook(ctx context.Context, req *pb.DeleteBookRequest) (*emptypb.Empty, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+
+	if err := h.bookRepo.Delete(ctx, id); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "book not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to delete book: %v", err)
+	}
+
+	return &emptypb.Empty{}, nil
+}
+
 // --- Reading Progress ---
 
 func (h *DataLayerHandler) GetReadingProgress(ctx context.Context, req *pb.GetReadingProgressRequest) (*pb.ReadingProgress, error) {
@@ -207,9 +223,9 @@ func (h *DataLayerHandler) GetReadingProgress(ctx context.Context, req *pb.GetRe
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
 	}
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	progress, err := h.progressRepo.Get(ctx, bookID, userID)
@@ -228,9 +244,9 @@ func (h *DataLayerHandler) UpdateReadingProgress(ctx context.Context, req *pb.Up
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
 	}
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	progress := &model.ReadingProgress{
@@ -255,9 +271,9 @@ func (h *DataLayerHandler) CreateAnnotation(ctx context.Context, req *pb.CreateA
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
 	}
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	annotation := &model.Annotation{
@@ -268,6 +284,7 @@ func (h *DataLayerHandler) CreateAnnotation(ctx context.Context, req *pb.CreateA
 		Color:    req.Color,
 		Text:     req.Text,
 		Note:     req.Note,
+		Rects:    req.RectsJson,
 	}
 
 	if err := h.annotationRepo.Create(ctx, annotation); err != nil {
@@ -282,9 +299,9 @@ func (h *DataLayerHandler) ListAnnotations(ctx context.Context, req *pb.ListAnno
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
 	}
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	filter := repository.AnnotationFilter{
@@ -319,9 +336,9 @@ func (h *DataLayerHandler) CreateNote(ctx context.Context, req *pb.CreateNoteReq
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
 	}
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	note := &model.Note{
@@ -343,9 +360,9 @@ func (h *DataLayerHandler) ListNotes(ctx context.Context, req *pb.ListNotesReque
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
 	}
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	filter := repository.NoteFilter{
@@ -416,9 +433,9 @@ func (h *DataLayerHandler) CreateChatSession(ctx context.Context, req *pb.Create
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
 	}
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	session := &model.ChatSession{
@@ -439,9 +456,9 @@ func (h *DataLayerHandler) ListChatSessions(ctx context.Context, req *pb.ListCha
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
 	}
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	filter := repository.ChatSessionFilter{
@@ -519,9 +536,9 @@ func (h *DataLayerHandler) ListChatMessages(ctx context.Context, req *pb.ListCha
 // --- Tags ---
 
 func (h *DataLayerHandler) UpdateTagUsage(ctx context.Context, req *pb.UpdateTagUsageRequest) (*pb.TagUsage, error) {
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 	bookID, err := uuid.Parse(req.BookId)
 	if err != nil {
@@ -540,9 +557,9 @@ func (h *DataLayerHandler) UpdateTagUsage(ctx context.Context, req *pb.UpdateTag
 }
 
 func (h *DataLayerHandler) ListTopTags(ctx context.Context, req *pb.ListTopTagsRequest) (*pb.ListTopTagsResponse, error) {
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 	bookID, err := uuid.Parse(req.BookId)
 	if err != nil {
@@ -562,7 +579,7 @@ func (h *DataLayerHandler) ListTopTags(ctx context.Context, req *pb.ListTopTagsR
 	pbTags := make([]*pb.TagUsage, len(tags))
 	for i, t := range tags {
 		pbTags[i] = &pb.TagUsage{
-			UserId: t.UserID.String(),
+			UserId: t.UserID,
 			BookId: t.BookID.String(),
 			Tag:    t.Tag,
 			Count:  int32(t.Count),
@@ -575,9 +592,9 @@ func (h *DataLayerHandler) ListTopTags(ctx context.Context, req *pb.ListTopTagsR
 // --- User Settings ---
 
 func (h *DataLayerHandler) GetUserSettings(ctx context.Context, req *pb.GetUserSettingsRequest) (*pb.UserSettings, error) {
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	settings, err := h.userSettingsRepo.Get(ctx, userID)
@@ -598,9 +615,9 @@ func (h *DataLayerHandler) GetUserSettings(ctx context.Context, req *pb.GetUserS
 }
 
 func (h *DataLayerHandler) UpdateUserSettings(ctx context.Context, req *pb.UpdateUserSettingsRequest) (*pb.UserSettings, error) {
-	userID, err := uuid.Parse(req.UserId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	userID := req.UserId
+	if userID == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
 	settings := &model.UserSettings{
@@ -624,7 +641,7 @@ func (h *DataLayerHandler) UpdateUserSettings(ctx context.Context, req *pb.Updat
 
 func userToProto(u *model.User) *pb.User {
 	return &pb.User{
-		Id:                u.ID.String(),
+		Id:                u.ID,
 		Email:             u.Email,
 		HomeShard:         u.HomeShard,
 		PreferredLanguage: u.PreferredLanguage,
@@ -639,7 +656,7 @@ func userToProto(u *model.User) *pb.User {
 func bookToProto(b *model.Book) *pb.Book {
 	pb := &pb.Book{
 		Id:            b.ID.String(),
-		UserId:        b.UserID.String(),
+		UserId:        b.UserID,
 		Title:         b.Title,
 		Author:        b.Author,
 		Isbn:          b.ISBN,
@@ -659,7 +676,7 @@ func bookToProto(b *model.Book) *pb.Book {
 func progressToProto(p *model.ReadingProgress) *pb.ReadingProgress {
 	return &pb.ReadingProgress{
 		BookId:          p.BookID.String(),
-		UserId:          p.UserID.String(),
+		UserId:          p.UserID,
 		CurrentCfi:      p.CurrentCFI,
 		ProgressPercent: int32(p.ProgressPercent),
 		Scale:           p.Scale,
@@ -674,7 +691,7 @@ func annotationToProto(a *model.Annotation) *pb.Annotation {
 	return &pb.Annotation{
 		Id:           a.ID.String(),
 		BookId:       a.BookID.String(),
-		UserId:       a.UserID.String(),
+		UserId:       a.UserID,
 		CfiRange:     a.CFIRange,
 		Type:         a.Type,
 		Style:        a.Style,
@@ -682,6 +699,7 @@ func annotationToProto(a *model.Annotation) *pb.Annotation {
 		Text:         a.Text,
 		Note:         a.Note,
 		ChapterTitle: a.ChapterTitle,
+		RectsJson:    a.Rects,
 		Version:      int32(a.Version),
 		CreatedAt:    timestamppb.New(a.CreatedAt),
 		UpdatedAt:    timestamppb.New(a.UpdatedAt),
@@ -692,7 +710,7 @@ func noteToProto(n *model.Note) *pb.Note {
 	return &pb.Note{
 		Id:        n.ID.String(),
 		BookId:    n.BookID.String(),
-		UserId:    n.UserID.String(),
+		UserId:    n.UserID,
 		Title:     n.Title,
 		Content:   n.Content,
 		Version:   int32(n.Version),
@@ -705,7 +723,7 @@ func chatSessionToProto(s *model.ChatSession) *pb.ChatSession {
 	return &pb.ChatSession{
 		Id:        s.ID.String(),
 		BookId:    s.BookID.String(),
-		UserId:    s.UserID.String(),
+		UserId:    s.UserID,
 		Title:     s.Title,
 		CreatedAt: timestamppb.New(s.CreatedAt),
 		UpdatedAt: timestamppb.New(s.UpdatedAt),
@@ -725,7 +743,7 @@ func chatMessageToProto(m *model.ChatMessage) *pb.ChatMessage {
 
 func userSettingsToProto(s *model.UserSettings) *pb.UserSettings {
 	return &pb.UserSettings{
-		UserId:           s.UserID.String(),
+		UserId:           s.UserID,
 		Theme:            s.Theme,
 		SidebarCollapsed: s.SidebarCollapsed,
 		ReaderConfigJson: s.ReaderConfigJSON,

@@ -10,8 +10,8 @@ import (
 // Book represents a book in the library
 type Book struct {
 	ID            uuid.UUID `gorm:"type:uuid;primaryKey"`
-	UserID        uuid.UUID `gorm:"type:uuid;index;not null"`
-	Title         string    `gorm:"not null;size:500"`
+	UserID        string    `gorm:"index;not null;size:255"`
+	Title         string    `gorm:"not null;size:2000"`
 	Author        string    `gorm:"size:255"`
 	ISBN          string    `gorm:"size:20"`
 	CoverImageURL string    `gorm:"size:1000"`

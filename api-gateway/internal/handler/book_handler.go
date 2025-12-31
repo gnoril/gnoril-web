@@ -39,7 +39,7 @@ func (h *BookHandler) CreateBook(w http.ResponseWriter, r *http.Request) {
 	dlClient := pb.NewDataLayerServiceClient(h.dataLayer.GetConnection())
 	book, err := dlClient.CreateBook(ctx, &req)
 	if err != nil {
-		http.Error(w, `{"error": "failed to create book"}`, http.StatusInternalServerError)
+		http.Error(w, `{"error": "failed to create book: `+err.Error()+`"}`, http.StatusInternalServerError)
 		return
 	}
 
@@ -127,7 +127,54 @@ func (h *BookHandler) UpdateReadingProgress(w http.ResponseWriter, r *http.Reque
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(progress)
+}
+
+// GetReadingProgress retrieves reading progress
+func (h *BookHandler) GetReadingProgress(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	userID := auth.GetUserID(ctx)
+	bookID := chi.URLParam(r, "id")
+
+	dlClient := pb.NewDataLayerServiceClient(h.dataLayer.GetConnection())
+	progress, err := dlClient.GetReadingProgress(ctx, &pb.GetReadingProgressRequest{
+		BookId: bookID,
+		UserId: userID,
+	})
+	if err != nil {
+		// Return 404 if not found, to let frontend handle "no progress yet" gracefully
+		http.Error(w, `{"error": "progress not found"}`, http.StatusNotFound)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(progress)
+}
+
+// DeleteBook deletes a book
+func (h *BookHandler) DeleteBook(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	userID := auth.GetUserID(ctx)
+	if userID == "" {
+		http.Error(w, `{"error": "unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+	id := chi.URLParam(r, "id")
+
+	dlClient := pb.NewDataLayerServiceClient(h.dataLayer.GetConnection())
+	// Pass UserID for potential future checks
+	req := &pb.DeleteBookRequest{
+		Id:     id,
+		UserId: userID,
+	}
+
+	if _, err := dlClient.DeleteBook(ctx, req); err != nil {
+		http.Error(w, `{"error": "failed to delete book"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func ptr(s string) *string {
@@ -141,5 +188,7 @@ func (h *BookHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/", h.ListBooks)
 	r.Post("/", h.CreateBook)
 	r.Get("/{id}", h.GetBook)
+	r.Get("/{id}/progress", h.GetReadingProgress)
 	r.Put("/{id}/progress", h.UpdateReadingProgress)
+	r.Delete("/{id}", h.DeleteBook)
 }

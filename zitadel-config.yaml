@@ -18,8 +18,8 @@ Database:
         Mode: disable
 
 ExternalSecure: false
-ExternalDomain: 127.0.0.1
-ExternalPort: 8084
+ExternalDomain: zitadel
+ExternalPort: 8080
 AllowedOrigins: ["*"]
 
 # SMTP Configuration for Mailpit

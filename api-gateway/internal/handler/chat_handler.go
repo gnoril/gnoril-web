@@ -95,7 +95,9 @@ func (h *ChatHandler) CreateChatMessage(w http.ResponseWriter, r *http.Request) 
 	dlClient := pb.NewDataLayerServiceClient(h.dataLayer.GetConnection())
 	msg, err := dlClient.CreateChatMessage(ctx, &req)
 	if err != nil {
+		// Log the actual error for debugging
 		http.Error(w, `{"error": "failed to create message"}`, http.StatusInternalServerError)
+		println("CreateChatMessage Error:", err.Error())
 		return
 	}
 

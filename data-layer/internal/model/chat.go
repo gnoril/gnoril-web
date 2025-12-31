@@ -11,15 +11,15 @@ import (
 type ChatSession struct {
 	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
 	BookID    uuid.UUID `gorm:"type:uuid;index;not null"`
-	UserID    uuid.UUID `gorm:"type:uuid;index;not null"`
+	UserID    string    `gorm:"index;not null;size:255"`
 	Title     string    `gorm:"size:500"`
 	CreatedAt time.Time
 	UpdatedAt time.Time
 
 	// Relations
-	Book     Book          `gorm:"foreignKey:BookID"`
+	Book     Book          `gorm:"foreignKey:BookID;constraint:OnDelete:CASCADE"`
 	User     User          `gorm:"foreignKey:UserID"`
-	Messages []ChatMessage `gorm:"foreignKey:SessionID"`
+	Messages []ChatMessage `gorm:"foreignKey:SessionID;constraint:OnDelete:CASCADE"`
 }
 
 func (c *ChatSession) BeforeCreate(tx *gorm.DB) error {
@@ -39,7 +39,7 @@ type ChatMessage struct {
 	CreatedAt time.Time
 
 	// Relations
-	Session ChatSession `gorm:"foreignKey:SessionID"`
+	Session ChatSession `gorm:"foreignKey:SessionID;constraint:OnDelete:CASCADE"`
 }
 
 func (m *ChatMessage) BeforeCreate(tx *gorm.DB) error {

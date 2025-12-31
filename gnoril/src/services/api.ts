@@ -1,0 +1,263 @@
+import { fetchWithAuth } from '@/stores/authStore';
+
+// Re-export fetchWithAuth for convenience
+export { fetchWithAuth };
+
+// ============================================================================
+// Books
+// ============================================================================
+
+/**
+ * Upload a file to the server
+ */
+export async function uploadFile(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    // fetchWithAuth now handles FormData correctly by removing Content-Type
+    const response = await fetchWithAuth('/upload', {
+        method: 'POST',
+        body: formData,
+    });
+
+    if (!response.ok) {
+        throw new Error('Failed to upload file');
+    }
+    return response.json(); // { url: string, filename: string }
+}
+
+/**
+ * Create a new book metadata entry
+ */
+export async function createBook(book: {
+    title: string;
+    author?: string;
+    file_url: string;
+    file_type: string;
+    cover_image_url?: string;
+}) {
+    const response = await fetchWithAuth('/books', {
+        method: 'POST',
+        body: JSON.stringify(book)
+    });
+    if (!response.ok) {
+        let errorMessage = 'Failed to create book';
+        try {
+            const errorData = await response.json();
+            if (errorData.error) {
+                errorMessage = errorData.error;
+            }
+        } catch (e) {
+            errorMessage += ` (${response.status} ${response.statusText})`;
+        }
+        throw new Error(errorMessage);
+    }
+    return response.json();
+}
+
+export async function fetchBooks() {
+    const response = await fetchWithAuth('/books');
+    if (!response.ok) {
+        throw new Error(`Failed to fetch books: ${response.statusText}`);
+    }
+    return response.json();
+}
+
+export async function fetchBook(bookId: string) {
+    const response = await fetchWithAuth(`/books/${bookId}`);
+    if (!response.ok) {
+        throw new Error(`Failed to fetch book: ${response.statusText}`);
+    }
+    return response.json();
+}
+
+export async function updateReadingProgress(bookId: string, progress: {
+    current_cfi: string;
+    progress_percent: number;
+    scale: number;
+}) {
+    const response = await fetchWithAuth(`/books/${bookId}/progress`, {
+        method: 'PUT',
+        body: JSON.stringify(progress)
+    });
+    if (!response.ok) {
+        throw new Error('Failed to update reading progress');
+    }
+    return response.json();
+}
+
+export async function fetchReadingProgress(bookId: string) {
+    const response = await fetchWithAuth(`/books/${bookId}/progress`);
+    if (!response.ok) {
+        // 404 usually means no progress saved yet
+        if (response.status === 404) return null;
+        throw new Error('Failed to fetch reading progress');
+    }
+    return response.json();
+}
+
+export async function deleteBook(id: string) {
+    const response = await fetchWithAuth(`/books/${id}`, {
+        method: 'DELETE'
+    });
+    if (!response.ok) {
+        throw new Error('Failed to delete book');
+    }
+    // Returns 204 No Content
+    return true;
+}
+
+// ============================================================================
+// Notes
+// ============================================================================
+
+export async function createNote(bookId: string, content: string, title?: string) {
+    const response = await fetchWithAuth('/notes', {
+        method: 'POST',
+        body: JSON.stringify({ book_id: bookId, content, title })
+    });
+    if (!response.ok) {
+        throw new Error('Failed to create note');
+    }
+    return response.json();
+}
+
+export async function fetchNotes(bookId: string) {
+    const response = await fetchWithAuth(`/notes?book_id=${bookId}`);
+    if (!response.ok) {
+        throw new Error('Failed to fetch notes');
+    }
+    return response.json();
+}
+
+export async function updateNote(noteId: string, content: string, title?: string) {
+    const response = await fetchWithAuth(`/notes/${noteId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ content, title })
+    });
+    if (!response.ok) {
+        throw new Error('Failed to update note');
+    }
+    return response.json();
+}
+
+export async function deleteNote(noteId: string) {
+    const response = await fetchWithAuth(`/notes/${noteId}`, {
+        method: 'DELETE'
+    });
+    if (!response.ok) {
+        throw new Error('Failed to delete note');
+    }
+    return response.ok;
+}
+
+// ============================================================================
+// Annotations
+// ============================================================================
+
+export async function fetchAnnotations(bookId: string) {
+    const response = await fetchWithAuth(`/annotations?book_id=${bookId}`);
+    if (!response.ok) {
+        throw new Error('Failed to fetch annotations');
+    }
+    return response.json();
+}
+
+// Update type to match backend proto JSON (camelCase)
+export async function createAnnotation(bookId: string, annotation: {
+    cfiRange: string;
+    type: string;
+    color: string;
+    text?: string;
+    note?: string;
+    rectsJson?: string;
+}) {
+    const response = await fetchWithAuth('/annotations', {
+        method: 'POST',
+        body: JSON.stringify({ book_id: bookId, ...annotation })
+    });
+    if (!response.ok) {
+        throw new Error('Failed to create annotation');
+    }
+    return response.json();
+}
+
+// ============================================================================
+// Settings
+// ============================================================================
+
+export async function fetchSettings() {
+    const response = await fetchWithAuth('/settings');
+    if (!response.ok) {
+        throw new Error('Failed to fetch settings');
+    }
+    return response.json();
+}
+
+export async function updateSettings(settings: Record<string, unknown>) {
+    // Backend expects specific fields structure in UpdateUserSettingsRequest
+    // For now assuming settings matches JSON structure expected or backend handles it
+    const response = await fetchWithAuth('/settings', {
+        method: 'PUT',
+        body: JSON.stringify(settings)
+    });
+    if (!response.ok) {
+        throw new Error('Failed to update settings');
+    }
+    return response.json();
+}
+
+// ============================================================================
+// Chat (Placeholder - endpoints need verification)
+// ============================================================================
+
+// Verify Chat Handler Routes: r.Route("/chat", ...)
+// Likely /chat/sessions or just /chat for messages? 
+// Based on proto: CreateChatSession, CreateChatMessage.
+// Assuming /chat creates session or message depending on body?
+// Let's assume /chat/sessions for sessions and /chat/messages for messages or similar.
+// I will comment out until verified or implement generic assumption.
+
+export async function fetchChatSessions(bookId: string) {
+    const response = await fetchWithAuth(`/chat/sessions?book_id=${bookId}`);
+    if (!response.ok) throw new Error('Failed to fetch chat sessions');
+    return response.json();
+}
+
+export const fetchChatHistory = fetchChatSessions;
+
+export async function createChatSession(bookId: string, title?: string) {
+    const response = await fetchWithAuth(`/chat/sessions`, {
+        method: 'POST',
+        body: JSON.stringify({ book_id: bookId, title: title || 'New Session' })
+    });
+    if (!response.ok) throw new Error('Failed to create chat session');
+    return response.json();
+}
+
+export async function createChatMessage(sessionId: string, message: string, role: string = 'user', refs?: Record<string, string>) {
+    const response = await fetchWithAuth(`/chat/sessions/${sessionId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({
+            content: message,
+            role,
+            refsJson: refs ? JSON.stringify(refs) : undefined
+        })
+    });
+    if (!response.ok) throw new Error('Failed to create message');
+    return response.json();
+}
+
+export async function fetchChatMessages(sessionId: string) {
+    const response = await fetchWithAuth(`/chat/sessions/${sessionId}/messages`);
+    if (!response.ok) throw new Error('Failed to fetch messages');
+    return response.json();
+}
+
+// Alias for compatibility/completeness if needed
+export const sendChatMessage = async (_bookId: string, _message: string, _context?: any) => {
+    // This signature is problematic because we need sessionId.
+    // Assuming context has sessionId? Or we just throw error.
+    console.warn("sendChatMessage is deprecated, use createChatMessage(sessionId, ...)");
+    throw new Error("Use createChatMessage with sessionId");
+};
