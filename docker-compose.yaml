@@ -1,0 +1,127 @@
+services:
+  # Documentation Service
+  docs:
+    build: ./documentation
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./documentation:/docs
+    restart: always
+
+  # PostgreSQL Database (Data Layer & Zitadel)
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: gnoril
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-zitadel-db.sh:/docker-entrypoint-initdb.d/init-zitadel-db.sh
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # CockroachDB services removed (Zitadel v3 dropped support)
+
+  # Zitadel Identity Management
+  zitadel:
+    image: ghcr.io/zitadel/zitadel:latest
+    command: start-from-init --config /zitadel-config.yaml --masterkeyFromEnv --tlsMode disabled
+    volumes:
+      - ./zitadel-config.yaml:/zitadel-config.yaml
+    environment:
+      ZITADEL_MASTERKEY: "a-very-secret-master-key-32chars"
+      ZITADEL_EXTERNALSECURE: false
+      ZITADEL_EXTERNALDOMAIN: 127.0.0.1
+      ZITADEL_EXTERNALPORT: 8084
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: false
+      ZITADEL_FIRSTINSTANCE_ORG_NAME: Gnoril
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: admin
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: "Admin123!"
+    ports:
+      - "8084:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+  # Data Layer (Go gRPC Service)
+  data-layer:
+    build: ./data-layer
+    ports:
+      - "50051:50051"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: password
+      DB_NAME: gnoril
+      SEED_DATA: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+  # API Gateway (Go REST Service with Auth)
+  api-gateway:
+    build:
+      context: .
+      dockerfile: ./api-gateway/Dockerfile
+    ports:
+      - "8085:8085"
+    environment:
+      PORT: 8085
+      DATA_LAYER_ADDR: data-layer:50051
+      ZITADEL_DOMAIN: zitadel:8080
+      ZITADEL_ISSUER: http://zitadel:8080
+      ZITADEL_CLIENT_ID: "353375688830550023"
+      ZITADEL_KEY_PATH: "/app/zitadel-key.json"
+    volumes:
+      - ./api-gateway/internal/auth/353375941931565063.json:/app/zitadel-key.json
+    extra_hosts:
+      - "localhost:host-gateway"
+    depends_on:
+      - data-layer
+      - zitadel
+    restart: always
+
+  # pgAdmin
+  pgadmin:
+    image: dpage/pgadmin4
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: password
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+
+  # gRPC UI (Testing Tool)
+  grpc-ui:
+    image: fullstorydev/grpcui:latest
+    command: -plaintext data-layer:50051
+    ports:
+      - "8080:8080"
+    depends_on:
+      - data-layer
+    restart: always
+
+  # Mailpit (Local SMTP for development)
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025" # Web UI
+      - "1025:1025" # SMTP
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    restart: always
+
+volumes:
+  postgres_data:
+  cockroach_data:

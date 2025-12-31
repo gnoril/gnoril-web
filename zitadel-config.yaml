@@ -1,0 +1,34 @@
+Log:
+  Level: info
+
+Database:
+  postgres:
+    Host: postgres
+    Port: 5432
+    Database: zitadel
+    User:
+      Username: zitadel
+      Password: zitadel
+      SSL:
+        Mode: disable
+    Admin:
+      Username: postgres
+      Password: password
+      SSL:
+        Mode: disable
+
+ExternalSecure: false
+ExternalDomain: 127.0.0.1
+ExternalPort: 8084
+AllowedOrigins: ["*"]
+
+# SMTP Configuration for Mailpit
+DefaultInstance:
+  SMTPConfiguration:
+    SMTP:
+      Host: mailpit:1025
+      User: ""
+      Password: ""
+    TLS: false
+    From: noreply@gnoril.local
+    FromName: Gnoril

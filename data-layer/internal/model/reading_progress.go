@@ -1,0 +1,24 @@
+package model
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// ReadingProgress tracks where the user left off in each book
+type ReadingProgress struct {
+	BookID          uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UserID          uuid.UUID `gorm:"type:uuid;primaryKey"`
+	CurrentCFI      string    `gorm:"size:500"` // EPUB CFI or PDF page
+	ProgressPercent int       `gorm:"default:0"`
+	Scale           float32   `gorm:"default:1.0"` // Zoom level for PDF
+	LastReadAt      time.Time
+	Version         int `gorm:"default:1"`
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+
+	// Relations
+	Book Book `gorm:"foreignKey:BookID"`
+	User User `gorm:"foreignKey:UserID"`
+}

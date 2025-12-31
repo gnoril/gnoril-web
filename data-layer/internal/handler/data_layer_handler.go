@@ -1,0 +1,734 @@
+package handler
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"gnoril/data-layer/internal/model"
+	"gnoril/data-layer/internal/repository"
+	pb "gnoril/data-layer/pkg/api/v1"
+)
+
+// DataLayerHandler implements the gRPC DataLayerServiceServer
+type DataLayerHandler struct {
+	pb.UnimplementedDataLayerServiceServer
+	userRepo         repository.UserRepository
+	bookRepo         repository.BookRepository
+	progressRepo     repository.ReadingProgressRepository
+	annotationRepo   repository.AnnotationRepository
+	noteRepo         repository.NoteRepository
+	chatSessionRepo  repository.ChatSessionRepository
+	chatMessageRepo  repository.ChatMessageRepository
+	tagUsageRepo     repository.TagUsageRepository
+	userSettingsRepo repository.UserSettingsRepository
+}
+
+// NewDataLayerHandler creates a new handler with all repositories
+func NewDataLayerHandler(
+	userRepo repository.UserRepository,
+	bookRepo repository.BookRepository,
+	progressRepo repository.ReadingProgressRepository,
+	annotationRepo repository.AnnotationRepository,
+	noteRepo repository.NoteRepository,
+	chatSessionRepo repository.ChatSessionRepository,
+	chatMessageRepo repository.ChatMessageRepository,
+	tagUsageRepo repository.TagUsageRepository,
+	userSettingsRepo repository.UserSettingsRepository,
+) *DataLayerHandler {
+	return &DataLayerHandler{
+		userRepo:         userRepo,
+		bookRepo:         bookRepo,
+		progressRepo:     progressRepo,
+		annotationRepo:   annotationRepo,
+		noteRepo:         noteRepo,
+		chatSessionRepo:  chatSessionRepo,
+		chatMessageRepo:  chatMessageRepo,
+		tagUsageRepo:     tagUsageRepo,
+		userSettingsRepo: userSettingsRepo,
+	}
+}
+
+// --- Users ---
+
+func (h *DataLayerHandler) GetUser(ctx context.Context, req *pb.GetUserRequest) (*pb.User, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	user, err := h.userRepo.Get(ctx, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "user not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to get user: %v", err)
+	}
+
+	return userToProto(user), nil
+}
+
+func (h *DataLayerHandler) CreateUser(ctx context.Context, req *pb.CreateUserRequest) (*pb.User, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	user := &model.User{
+		ID:        id,
+		Email:     req.Email,
+		HomeShard: req.HomeShard,
+	}
+
+	if err := h.userRepo.Create(ctx, user); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to create user: %v", err)
+	}
+
+	return userToProto(user), nil
+}
+
+func (h *DataLayerHandler) UpdateUser(ctx context.Context, req *pb.UpdateUserRequest) (*pb.User, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	user, err := h.userRepo.Get(ctx, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "user not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to get user: %v", err)
+	}
+
+	// Check version for optimistic locking
+	if user.Version != int(req.CurrentVersion) {
+		return nil, status.Errorf(codes.Aborted, "version conflict: expected %d, got %d", user.Version, req.CurrentVersion)
+	}
+
+	// Apply updates
+	if req.PreferredLanguage != nil {
+		user.PreferredLanguage = *req.PreferredLanguage
+	}
+	if req.Tier != nil {
+		user.Tier = *req.Tier
+	}
+
+	if err := h.userRepo.Update(ctx, user); err != nil {
+		if errors.Is(err, repository.ErrVersionConflict) {
+			return nil, status.Errorf(codes.Aborted, "version conflict")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to update user: %v", err)
+	}
+
+	return userToProto(user), nil
+}
+
+// --- Books ---
+
+func (h *DataLayerHandler) GetBook(ctx context.Context, req *pb.GetBookRequest) (*pb.Book, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+
+	book, err := h.bookRepo.Get(ctx, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "book not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to get book: %v", err)
+	}
+
+	return bookToProto(book), nil
+}
+
+func (h *DataLayerHandler) ListBooks(ctx context.Context, req *pb.ListBooksRequest) (*pb.ListBooksResponse, error) {
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	filter := repository.BookFilter{
+		UserID:         userID,
+		TitleContains:  req.TitleContains,
+		AuthorContains: req.AuthorContains,
+		FileType:       req.FileType,
+		PageSize:       int(req.PageSize),
+		PageToken:      req.PageToken,
+	}
+
+	books, nextToken, err := h.bookRepo.List(ctx, filter)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list books: %v", err)
+	}
+
+	pbBooks := make([]*pb.Book, len(books))
+	for i, book := range books {
+		pbBooks[i] = bookToProto(book)
+	}
+
+	return &pb.ListBooksResponse{
+		Books:         pbBooks,
+		NextPageToken: nextToken,
+	}, nil
+}
+
+func (h *DataLayerHandler) CreateBook(ctx context.Context, req *pb.CreateBookRequest) (*pb.Book, error) {
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	book := &model.Book{
+		UserID:   userID,
+		Title:    req.Title,
+		Author:   req.Author,
+		FileURL:  req.FileUrl,
+		FileType: req.FileType,
+	}
+
+	if err := h.bookRepo.Create(ctx, book); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to create book: %v", err)
+	}
+
+	return bookToProto(book), nil
+}
+
+// --- Reading Progress ---
+
+func (h *DataLayerHandler) GetReadingProgress(ctx context.Context, req *pb.GetReadingProgressRequest) (*pb.ReadingProgress, error) {
+	bookID, err := uuid.Parse(req.BookId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	progress, err := h.progressRepo.Get(ctx, bookID, userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "reading progress not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to get reading progress: %v", err)
+	}
+
+	return progressToProto(progress), nil
+}
+
+func (h *DataLayerHandler) UpdateReadingProgress(ctx context.Context, req *pb.UpdateReadingProgressRequest) (*pb.ReadingProgress, error) {
+	bookID, err := uuid.Parse(req.BookId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	progress := &model.ReadingProgress{
+		BookID:          bookID,
+		UserID:          userID,
+		CurrentCFI:      req.CurrentCfi,
+		ProgressPercent: int(req.ProgressPercent),
+		Scale:           req.Scale,
+	}
+
+	if err := h.progressRepo.Upsert(ctx, progress); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to update reading progress: %v", err)
+	}
+
+	return progressToProto(progress), nil
+}
+
+// --- Annotations ---
+
+func (h *DataLayerHandler) CreateAnnotation(ctx context.Context, req *pb.CreateAnnotationRequest) (*pb.Annotation, error) {
+	bookID, err := uuid.Parse(req.BookId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	annotation := &model.Annotation{
+		BookID:   bookID,
+		UserID:   userID,
+		CFIRange: req.CfiRange,
+		Type:     req.Type,
+		Color:    req.Color,
+		Text:     req.Text,
+		Note:     req.Note,
+	}
+
+	if err := h.annotationRepo.Create(ctx, annotation); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to create annotation: %v", err)
+	}
+
+	return annotationToProto(annotation), nil
+}
+
+func (h *DataLayerHandler) ListAnnotations(ctx context.Context, req *pb.ListAnnotationsRequest) (*pb.ListAnnotationsResponse, error) {
+	bookID, err := uuid.Parse(req.BookId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	filter := repository.AnnotationFilter{
+		BookID:    bookID,
+		UserID:    userID,
+		Type:      req.Type,
+		Color:     req.Color,
+		PageSize:  int(req.PageSize),
+		PageToken: req.PageToken,
+	}
+
+	annotations, nextToken, err := h.annotationRepo.List(ctx, filter)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list annotations: %v", err)
+	}
+
+	pbAnnotations := make([]*pb.Annotation, len(annotations))
+	for i, a := range annotations {
+		pbAnnotations[i] = annotationToProto(a)
+	}
+
+	return &pb.ListAnnotationsResponse{
+		Annotations:   pbAnnotations,
+		NextPageToken: nextToken,
+	}, nil
+}
+
+// --- Notes ---
+
+func (h *DataLayerHandler) CreateNote(ctx context.Context, req *pb.CreateNoteRequest) (*pb.Note, error) {
+	bookID, err := uuid.Parse(req.BookId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	note := &model.Note{
+		BookID:  bookID,
+		UserID:  userID,
+		Title:   req.Title,
+		Content: req.Content,
+	}
+
+	if err := h.noteRepo.Create(ctx, note); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to create note: %v", err)
+	}
+
+	return noteToProto(note), nil
+}
+
+func (h *DataLayerHandler) ListNotes(ctx context.Context, req *pb.ListNotesRequest) (*pb.ListNotesResponse, error) {
+	bookID, err := uuid.Parse(req.BookId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	filter := repository.NoteFilter{
+		BookID:        bookID,
+		UserID:        userID,
+		TitleContains: req.TitleContains,
+		PageSize:      int(req.PageSize),
+		PageToken:     req.PageToken,
+	}
+
+	notes, nextToken, err := h.noteRepo.List(ctx, filter)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list notes: %v", err)
+	}
+
+	pbNotes := make([]*pb.Note, len(notes))
+	for i, n := range notes {
+		pbNotes[i] = noteToProto(n)
+	}
+
+	return &pb.ListNotesResponse{
+		Notes:         pbNotes,
+		NextPageToken: nextToken,
+	}, nil
+}
+
+func (h *DataLayerHandler) UpdateNote(ctx context.Context, req *pb.UpdateNoteRequest) (*pb.Note, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid note ID: %v", err)
+	}
+
+	note, err := h.noteRepo.Get(ctx, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "note not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to get note: %v", err)
+	}
+
+	note.Title = req.Title
+	note.Content = req.Content
+
+	if err := h.noteRepo.Update(ctx, note); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to update note: %v", err)
+	}
+
+	return noteToProto(note), nil
+}
+
+func (h *DataLayerHandler) DeleteNote(ctx context.Context, req *pb.DeleteNoteRequest) (*emptypb.Empty, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid note ID: %v", err)
+	}
+
+	if err := h.noteRepo.Delete(ctx, id); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to delete note: %v", err)
+	}
+
+	return &emptypb.Empty{}, nil
+}
+
+// --- Chat ---
+
+func (h *DataLayerHandler) CreateChatSession(ctx context.Context, req *pb.CreateChatSessionRequest) (*pb.ChatSession, error) {
+	bookID, err := uuid.Parse(req.BookId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	session := &model.ChatSession{
+		BookID: bookID,
+		UserID: userID,
+		Title:  req.Title,
+	}
+
+	if err := h.chatSessionRepo.Create(ctx, session); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to create chat session: %v", err)
+	}
+
+	return chatSessionToProto(session), nil
+}
+
+func (h *DataLayerHandler) ListChatSessions(ctx context.Context, req *pb.ListChatSessionsRequest) (*pb.ListChatSessionsResponse, error) {
+	bookID, err := uuid.Parse(req.BookId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	filter := repository.ChatSessionFilter{
+		BookID:        bookID,
+		UserID:        userID,
+		TitleContains: req.TitleContains,
+		PageSize:      int(req.PageSize),
+		PageToken:     req.PageToken,
+	}
+
+	sessions, nextToken, err := h.chatSessionRepo.List(ctx, filter)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list chat sessions: %v", err)
+	}
+
+	pbSessions := make([]*pb.ChatSession, len(sessions))
+	for i, s := range sessions {
+		pbSessions[i] = chatSessionToProto(s)
+	}
+
+	return &pb.ListChatSessionsResponse{
+		Sessions:      pbSessions,
+		NextPageToken: nextToken,
+	}, nil
+}
+
+func (h *DataLayerHandler) CreateChatMessage(ctx context.Context, req *pb.CreateChatMessageRequest) (*pb.ChatMessage, error) {
+	sessionID, err := uuid.Parse(req.SessionId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid session ID: %v", err)
+	}
+
+	message := &model.ChatMessage{
+		SessionID: sessionID,
+		Role:      req.Role,
+		Content:   req.Content,
+		RefsJSON:  req.RefsJson,
+	}
+
+	if err := h.chatMessageRepo.Create(ctx, message); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to create chat message: %v", err)
+	}
+
+	return chatMessageToProto(message), nil
+}
+
+func (h *DataLayerHandler) ListChatMessages(ctx context.Context, req *pb.ListChatMessagesRequest) (*pb.ListChatMessagesResponse, error) {
+	sessionID, err := uuid.Parse(req.SessionId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid session ID: %v", err)
+	}
+
+	filter := repository.ChatMessageFilter{
+		SessionID: sessionID,
+		PageSize:  int(req.PageSize),
+		PageToken: req.PageToken,
+	}
+
+	messages, nextToken, err := h.chatMessageRepo.List(ctx, filter)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list chat messages: %v", err)
+	}
+
+	pbMessages := make([]*pb.ChatMessage, len(messages))
+	for i, m := range messages {
+		pbMessages[i] = chatMessageToProto(m)
+	}
+
+	return &pb.ListChatMessagesResponse{
+		Messages:      pbMessages,
+		NextPageToken: nextToken,
+	}, nil
+}
+
+// --- Tags ---
+
+func (h *DataLayerHandler) UpdateTagUsage(ctx context.Context, req *pb.UpdateTagUsageRequest) (*pb.TagUsage, error) {
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+	bookID, err := uuid.Parse(req.BookId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+
+	if err := h.tagUsageRepo.Increment(ctx, userID, bookID, req.Tag); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to update tag usage: %v", err)
+	}
+
+	return &pb.TagUsage{
+		UserId: req.UserId,
+		BookId: req.BookId,
+		Tag:    req.Tag,
+	}, nil
+}
+
+func (h *DataLayerHandler) ListTopTags(ctx context.Context, req *pb.ListTopTagsRequest) (*pb.ListTopTagsResponse, error) {
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+	bookID, err := uuid.Parse(req.BookId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+
+	limit := int(req.Limit)
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+
+	tags, err := h.tagUsageRepo.ListTop(ctx, userID, bookID, limit)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list top tags: %v", err)
+	}
+
+	pbTags := make([]*pb.TagUsage, len(tags))
+	for i, t := range tags {
+		pbTags[i] = &pb.TagUsage{
+			UserId: t.UserID.String(),
+			BookId: t.BookID.String(),
+			Tag:    t.Tag,
+			Count:  int32(t.Count),
+		}
+	}
+
+	return &pb.ListTopTagsResponse{Tags: pbTags}, nil
+}
+
+// --- User Settings ---
+
+func (h *DataLayerHandler) GetUserSettings(ctx context.Context, req *pb.GetUserSettingsRequest) (*pb.UserSettings, error) {
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	settings, err := h.userSettingsRepo.Get(ctx, userID)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			// Return defaults if not found
+			return &pb.UserSettings{
+				UserId:           req.UserId,
+				Theme:            "light",
+				SidebarCollapsed: false,
+				Version:          1,
+			}, nil
+		}
+		return nil, status.Errorf(codes.Internal, "failed to get user settings: %v", err)
+	}
+
+	return userSettingsToProto(settings), nil
+}
+
+func (h *DataLayerHandler) UpdateUserSettings(ctx context.Context, req *pb.UpdateUserSettingsRequest) (*pb.UserSettings, error) {
+	userID, err := uuid.Parse(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
+	}
+
+	settings := &model.UserSettings{
+		UserID:           userID,
+		Theme:            req.Theme,
+		ReaderConfigJSON: req.ReaderConfigJson,
+		Version:          int(req.CurrentVersion) + 1,
+	}
+	if req.SidebarCollapsed != nil {
+		settings.SidebarCollapsed = *req.SidebarCollapsed
+	}
+
+	if err := h.userSettingsRepo.Upsert(ctx, settings); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to update user settings: %v", err)
+	}
+
+	return userSettingsToProto(settings), nil
+}
+
+// --- Converters ---
+
+func userToProto(u *model.User) *pb.User {
+	return &pb.User{
+		Id:                u.ID.String(),
+		Email:             u.Email,
+		HomeShard:         u.HomeShard,
+		PreferredLanguage: u.PreferredLanguage,
+		Tier:              u.Tier,
+		StorageUsedBytes:  u.StorageUsedBytes,
+		Version:           int32(u.Version),
+		CreatedAt:         timestamppb.New(u.CreatedAt),
+		UpdatedAt:         timestamppb.New(u.UpdatedAt),
+	}
+}
+
+func bookToProto(b *model.Book) *pb.Book {
+	pb := &pb.Book{
+		Id:            b.ID.String(),
+		UserId:        b.UserID.String(),
+		Title:         b.Title,
+		Author:        b.Author,
+		Isbn:          b.ISBN,
+		CoverImageUrl: b.CoverImageURL,
+		FileUrl:       b.FileURL,
+		FileType:      b.FileType,
+		Version:       int32(b.Version),
+		CreatedAt:     timestamppb.New(b.CreatedAt),
+		UpdatedAt:     timestamppb.New(b.UpdatedAt),
+	}
+	if b.LastOpenedAt != nil {
+		pb.LastOpenedAt = timestamppb.New(*b.LastOpenedAt)
+	}
+	return pb
+}
+
+func progressToProto(p *model.ReadingProgress) *pb.ReadingProgress {
+	return &pb.ReadingProgress{
+		BookId:          p.BookID.String(),
+		UserId:          p.UserID.String(),
+		CurrentCfi:      p.CurrentCFI,
+		ProgressPercent: int32(p.ProgressPercent),
+		Scale:           p.Scale,
+		LastReadAt:      timestamppb.New(p.LastReadAt),
+		Version:         int32(p.Version),
+		CreatedAt:       timestamppb.New(p.CreatedAt),
+		UpdatedAt:       timestamppb.New(p.UpdatedAt),
+	}
+}
+
+func annotationToProto(a *model.Annotation) *pb.Annotation {
+	return &pb.Annotation{
+		Id:           a.ID.String(),
+		BookId:       a.BookID.String(),
+		UserId:       a.UserID.String(),
+		CfiRange:     a.CFIRange,
+		Type:         a.Type,
+		Style:        a.Style,
+		Color:        a.Color,
+		Text:         a.Text,
+		Note:         a.Note,
+		ChapterTitle: a.ChapterTitle,
+		Version:      int32(a.Version),
+		CreatedAt:    timestamppb.New(a.CreatedAt),
+		UpdatedAt:    timestamppb.New(a.UpdatedAt),
+	}
+}
+
+func noteToProto(n *model.Note) *pb.Note {
+	return &pb.Note{
+		Id:        n.ID.String(),
+		BookId:    n.BookID.String(),
+		UserId:    n.UserID.String(),
+		Title:     n.Title,
+		Content:   n.Content,
+		Version:   int32(n.Version),
+		CreatedAt: timestamppb.New(n.CreatedAt),
+		UpdatedAt: timestamppb.New(n.UpdatedAt),
+	}
+}
+
+func chatSessionToProto(s *model.ChatSession) *pb.ChatSession {
+	return &pb.ChatSession{
+		Id:        s.ID.String(),
+		BookId:    s.BookID.String(),
+		UserId:    s.UserID.String(),
+		Title:     s.Title,
+		CreatedAt: timestamppb.New(s.CreatedAt),
+		UpdatedAt: timestamppb.New(s.UpdatedAt),
+	}
+}
+
+func chatMessageToProto(m *model.ChatMessage) *pb.ChatMessage {
+	return &pb.ChatMessage{
+		Id:        m.ID.String(),
+		SessionId: m.SessionID.String(),
+		Role:      m.Role,
+		Content:   m.Content,
+		RefsJson:  m.RefsJSON,
+		CreatedAt: timestamppb.New(m.CreatedAt),
+	}
+}
+
+func userSettingsToProto(s *model.UserSettings) *pb.UserSettings {
+	return &pb.UserSettings{
+		UserId:           s.UserID.String(),
+		Theme:            s.Theme,
+		SidebarCollapsed: s.SidebarCollapsed,
+		ReaderConfigJson: s.ReaderConfigJSON,
+		Version:          int32(s.Version),
+	}
+}
