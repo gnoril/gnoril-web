@@ -20,7 +20,7 @@ func NewPostgresTagUsageRepository(db *gorm.DB) *PostgresTagUsageRepository {
 	return &PostgresTagUsageRepository{db: db}
 }
 
-func (r *PostgresTagUsageRepository) ListTop(ctx context.Context, userID, bookID uuid.UUID, limit int) ([]*model.TagUsage, error) {
+func (r *PostgresTagUsageRepository) ListTop(ctx context.Context, userID string, bookID uuid.UUID, limit int) ([]*model.TagUsage, error) {
 	var tags []*model.TagUsage
 	err := r.db.WithContext(ctx).
 		Where("user_id = ? AND book_id = ?", userID, bookID).
@@ -30,7 +30,7 @@ func (r *PostgresTagUsageRepository) ListTop(ctx context.Context, userID, bookID
 	return tags, err
 }
 
-func (r *PostgresTagUsageRepository) Increment(ctx context.Context, userID, bookID uuid.UUID, tag string) error {
+func (r *PostgresTagUsageRepository) Increment(ctx context.Context, userID string, bookID uuid.UUID, tag string) error {
 	tagUsage := &model.TagUsage{
 		UserID: userID,
 		BookID: bookID,
@@ -52,7 +52,7 @@ func NewPostgresUserSettingsRepository(db *gorm.DB) *PostgresUserSettingsReposit
 	return &PostgresUserSettingsRepository{db: db}
 }
 
-func (r *PostgresUserSettingsRepository) Get(ctx context.Context, userID uuid.UUID) (*model.UserSettings, error) {
+func (r *PostgresUserSettingsRepository) Get(ctx context.Context, userID string) (*model.UserSettings, error) {
 	var settings model.UserSettings
 	err := r.db.WithContext(ctx).First(&settings, "user_id = ?", userID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {

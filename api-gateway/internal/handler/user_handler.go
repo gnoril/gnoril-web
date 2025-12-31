@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -36,21 +37,41 @@ func (h *UserHandler) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil {
 		// If not found, create new user
-		// Note: In a real app we'd check specifically for NotFound error code
-		// But for now we assume error means not found or other issue we'll try to fix by creating
+		userEmail := userInfo.Email
+		if userEmail == "" {
+			// Fallback if email not in token
+			userEmail = userInfo.UserID + "@gnoril.local"
+		}
+
 		user, err = dlClient.CreateUser(ctx, &pb.CreateUserRequest{
 			Id:        userInfo.UserID,
-			Email:     userInfo.Email, // Email might need to be fetched separately if not in token
+			Email:     userEmail,
 			HomeShard: "default",
 		})
 		if err != nil {
-			http.Error(w, `{"error": "failed to create user profile"}`, http.StatusInternalServerError)
+			// Log the actual error for debugging
+			fmt.Printf("Failed to create user in data-layer: %v\n", err)
+			http.Error(w, fmt.Sprintf(`{"error": "failed to create user profile: %v"}`, err), http.StatusInternalServerError)
 			return
 		}
 	}
 
+	// Construct composite response
+	response := struct {
+		*pb.User
+		Name string `json:"username"` // Mapping 'Name' from IDP to 'username' JSON field for frontend compatibility
+	}{
+		User: user,
+		Name: userInfo.Name,
+	}
+
+	// Fallback if name is empty
+	if response.Name == "" {
+		response.Name = userInfo.Email
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(user)
+	json.NewEncoder(w).Encode(response)
 }
 
 // UpdateUser updates the authenticated user's profile

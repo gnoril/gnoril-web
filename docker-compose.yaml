@@ -9,6 +9,7 @@ services:
     restart: always
 
   # PostgreSQL Database (Data Layer & Zitadel)
+  # >]-R"bV1.NFR<4&b
   postgres:
     image: postgres:15-alpine
     environment:
@@ -26,8 +27,6 @@ services:
       timeout: 5s
       retries: 5
 
-  # CockroachDB services removed (Zitadel v3 dropped support)
-
   # Zitadel Identity Management
   zitadel:
     image: ghcr.io/zitadel/zitadel:latest
@@ -37,8 +36,9 @@ services:
     environment:
       ZITADEL_MASTERKEY: "a-very-secret-master-key-32chars"
       ZITADEL_EXTERNALSECURE: false
-      ZITADEL_EXTERNALDOMAIN: 127.0.0.1
-      ZITADEL_EXTERNALPORT: 8084
+      ZITADEL_EXTERNALDOMAIN: zitadel
+      ZITADEL_EXTERNALPORT: 8080
+      ZITADEL_CLIENT_ID: "353458918921338887"
       ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: false
       ZITADEL_FIRSTINSTANCE_ORG_NAME: Gnoril
       ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: admin
@@ -77,14 +77,16 @@ services:
     environment:
       PORT: 8085
       DATA_LAYER_ADDR: data-layer:50051
-      ZITADEL_DOMAIN: zitadel:8080
+      ZITADEL_DOMAIN: zitadel
+      ZITADEL_PORT: "8080"
       ZITADEL_ISSUER: http://zitadel:8080
-      ZITADEL_CLIENT_ID: "353375688830550023"
+      ZITADEL_EXTERNAL_ISSUER: http://zitadel:8084
+      ZITADEL_CLIENT_ID: "353458918921338887"
+      ZITADEL_PROJECT_ID: "353458623441010695"
       ZITADEL_KEY_PATH: "/app/zitadel-key.json"
     volumes:
-      - ./api-gateway/internal/auth/353375941931565063.json:/app/zitadel-key.json
-    extra_hosts:
-      - "localhost:host-gateway"
+      - ./api-gateway/internal/auth/353466493129719816.json:/app/zitadel-key.json
+      - ./uploads:/app/uploads
     depends_on:
       - data-layer
       - zitadel

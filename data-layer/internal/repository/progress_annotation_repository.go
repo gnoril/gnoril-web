@@ -23,7 +23,7 @@ func NewPostgresReadingProgressRepository(db *gorm.DB) *PostgresReadingProgressR
 	return &PostgresReadingProgressRepository{db: db}
 }
 
-func (r *PostgresReadingProgressRepository) Get(ctx context.Context, bookID, userID uuid.UUID) (*model.ReadingProgress, error) {
+func (r *PostgresReadingProgressRepository) Get(ctx context.Context, bookID uuid.UUID, userID string) (*model.ReadingProgress, error) {
 	var progress model.ReadingProgress
 	err := r.db.WithContext(ctx).First(&progress, "book_id = ? AND user_id = ?", bookID, userID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {

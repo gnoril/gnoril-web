@@ -12,7 +12,7 @@ import (
 
 // BookFilter defines filters for listing books
 type BookFilter struct {
-	UserID         uuid.UUID
+	UserID         string
 	TitleContains  *string
 	AuthorContains *string
 	FileType       *string
@@ -23,7 +23,7 @@ type BookFilter struct {
 // AnnotationFilter defines filters for listing annotations
 type AnnotationFilter struct {
 	BookID    uuid.UUID
-	UserID    uuid.UUID
+	UserID    string
 	Type      *string // 'highlight' or 'note'
 	Color     *string
 	PageSize  int
@@ -33,7 +33,7 @@ type AnnotationFilter struct {
 // NoteFilter defines filters for listing notes
 type NoteFilter struct {
 	BookID        uuid.UUID
-	UserID        uuid.UUID
+	UserID        string
 	TitleContains *string
 	PageSize      int
 	PageToken     string
@@ -42,7 +42,7 @@ type NoteFilter struct {
 // ChatSessionFilter defines filters for listing chat sessions
 type ChatSessionFilter struct {
 	BookID        uuid.UUID
-	UserID        uuid.UUID
+	UserID        string
 	TitleContains *string
 	PageSize      int
 	PageToken     string
@@ -59,11 +59,11 @@ type ChatMessageFilter struct {
 
 // UserRepository defines the interface for user data access
 type UserRepository interface {
-	Get(ctx context.Context, id uuid.UUID) (*model.User, error)
+	Get(ctx context.Context, id string) (*model.User, error)
 	GetByEmail(ctx context.Context, email string) (*model.User, error)
 	Create(ctx context.Context, user *model.User) error
 	Update(ctx context.Context, user *model.User) error
-	Delete(ctx context.Context, id uuid.UUID) error
+	Delete(ctx context.Context, id string) error
 }
 
 // BookRepository defines the interface for book data access
@@ -77,7 +77,7 @@ type BookRepository interface {
 
 // ReadingProgressRepository defines the interface for reading progress data access
 type ReadingProgressRepository interface {
-	Get(ctx context.Context, bookID, userID uuid.UUID) (*model.ReadingProgress, error)
+	Get(ctx context.Context, bookID uuid.UUID, userID string) (*model.ReadingProgress, error)
 	Upsert(ctx context.Context, progress *model.ReadingProgress) error
 }
 
@@ -114,12 +114,12 @@ type ChatMessageRepository interface {
 
 // TagUsageRepository defines the interface for tag usage data access
 type TagUsageRepository interface {
-	ListTop(ctx context.Context, userID, bookID uuid.UUID, limit int) ([]*model.TagUsage, error)
-	Increment(ctx context.Context, userID, bookID uuid.UUID, tag string) error
+	ListTop(ctx context.Context, userID string, bookID uuid.UUID, limit int) ([]*model.TagUsage, error)
+	Increment(ctx context.Context, userID string, bookID uuid.UUID, tag string) error
 }
 
 // UserSettingsRepository defines the interface for user settings data access
 type UserSettingsRepository interface {
-	Get(ctx context.Context, userID uuid.UUID) (*model.UserSettings, error)
+	Get(ctx context.Context, userID string) (*model.UserSettings, error)
 	Upsert(ctx context.Context, settings *model.UserSettings) error
 }

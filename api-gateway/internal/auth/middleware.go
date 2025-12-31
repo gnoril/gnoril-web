@@ -7,8 +7,9 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/zitadel/zitadel-go/v3/pkg/client"
-	zitadelmw "github.com/zitadel/zitadel-go/v3/pkg/client/middleware"
+	"github.com/zitadel/zitadel-go/v3/pkg/authorization"
+	"github.com/zitadel/zitadel-go/v3/pkg/authorization/oauth"
+	http_mw "github.com/zitadel/zitadel-go/v3/pkg/http/middleware"
 	"github.com/zitadel/zitadel-go/v3/pkg/zitadel"
 )
 
@@ -21,86 +22,105 @@ const UserContextKey contextKey = "user"
 type UserInfo struct {
 	UserID string
 	Email  string
+	Name   string
 	Sub    string
 }
 
 // Middleware provides authentication middleware
 type Middleware struct {
-	check *zitadelmw.Interceptor
+	interceptor *http_mw.Interceptor[*oauth.IntrospectionContext]
 }
 
-// NewMiddleware creates a new auth middleware with Zitadel configuration
+// NewMiddleware creates a new auth middleware
 func NewMiddleware() (*Middleware, error) {
-	keyPath := os.Getenv("ZITADEL_KEY_PATH")
-	issuer := os.Getenv("ZITADEL_ISSUER") // e.g., http://zitadel:8080
+	// Zitadel domain (just the hostname, not full URL)
+	// The SDK will construct the URL based on TLS settings
+	domain := os.Getenv("ZITADEL_DOMAIN")
+	if domain == "" {
+		domain = "zitadel" // Docker service name
+	}
 
+	port := os.Getenv("ZITADEL_PORT")
+	if port == "" {
+		port = "8080" // Zitadel internal port
+	}
+
+	keyPath := os.Getenv("ZITADEL_KEY_PATH")
 	if keyPath == "" {
 		return nil, fmt.Errorf("ZITADEL_KEY_PATH is not set")
 	}
 
-	// Initialize Zitadel Client
-	// We point to the internal Docker address for Zitadel using WithIssuer if provided
-	options := []zitadel.Option{
-		zitadel.WithKeyPath(keyPath),
-	}
+	// 1. Initialize Zitadel Authorizer (Core Logic)
+	// We use the generic Authorizer using Introspection Context
+	// zitadel.WithInsecure is used for non-TLS (http://) connections
+	authZ, err := authorization.New[*oauth.IntrospectionContext](
+		context.Background(),
+		zitadel.New(domain, zitadel.WithInsecure(port)),
+		oauth.DefaultAuthorization(keyPath),
+	)
 
-	if issuer != "" {
-		options = append(options, zitadel.WithIssuer(issuer))
-	}
-
-	// Create client
-	// Note: We use context.Background() as this is a long-lived client
-	c, err := client.New(context.Background(), options...)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create zitadel client: %w", err)
+		return nil, fmt.Errorf("failed to create authorizer: %w", err)
 	}
 
-	// Create the middleware interceptor
-	mw := zitadelmw.New(c)
+	// 2. Initialize HTTP Middleware Interceptor (HTTP Wrapper)
+	interceptor := http_mw.New(authZ)
 
-	slog.Info("Zitadel Auth Middleware initialized", "keyPath", keyPath, "issuer", issuer)
+	slog.Info("Zitadel Auth Middleware initialized (Introspection)", "domain", domain)
 
 	return &Middleware{
-		check: mw,
+		interceptor: interceptor,
 	}, nil
 }
 
-// Authenticate is HTTP middleware that validates the Authorization header using Zitadel
+// Authenticate is HTTP middleware that validates the Authorization header (or session cookie)
 func (m *Middleware) Authenticate(next http.Handler) http.Handler {
-	// The Zitadel middleware handles token validation, expiry checks, and context injection
-	return m.check.CheckAuthentication()(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// If we reach here, the request is authenticated
-		authCtx := zitadelmw.Context(r.Context())
+	// 2. Define the handler that runs AFTER successful authentication
+	authenticatedHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
+		// Extract the Introspection Context injected by the SDK
+		authCtx := m.interceptor.Context(ctx)
 
+		userID := ""
+		name := ""
+		email := ""
 		if authCtx != nil {
-			// Extract user info
-			// authCtx.UserID() returns the Subject (sub) claim
-			userID := authCtx.UserID()
-
-			// Try to get email from claims if available
-			// Note: This depends on the requested scopes (e.g. "email", "profile")
-			// and whether introspect returns it.
-			email := ""
-			claims := authCtx.Claims()
-			if e, ok := claims["email"].(string); ok {
+			userID = authCtx.Subject
+			// Extract standard claims
+			if n, ok := authCtx.Claims["name"].(string); ok {
+				name = n
+			}
+			if e, ok := authCtx.Claims["email"].(string); ok {
 				email = e
 			}
-
-			userInfo := &UserInfo{
-				UserID: userID,
-				Sub:    userID,
-				Email:  email,
-			}
-
-			// Store in our context key for backward compatibility with existing handlers
-			ctx := context.WithValue(r.Context(), UserContextKey, userInfo)
-			next.ServeHTTP(w, r.WithContext(ctx))
-			return
 		}
 
-		// Fallback (should not happen if CheckAuthentication succeeds)
-		next.ServeHTTP(w, r)
-	}))
+		userInfo := &UserInfo{
+			UserID: userID,
+			Sub:    userID,
+			Name:   name,
+			Email:  email,
+		}
+
+		// Inject into our custom context key for compatibility
+		ctx = context.WithValue(ctx, UserContextKey, userInfo)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+
+	// 1. Return the middleware chain
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A. BFF Support: Inject Token from Cookie if Header is missing
+		if r.Header.Get("Authorization") == "" {
+			cookie, err := r.Cookie("gnoril_session")
+			if err == nil && cookie.Value != "" {
+				r.Header.Set("Authorization", "Bearer "+cookie.Value)
+			}
+		}
+
+		// B. Run Zitadel Validator
+		// The Check method takes the next handler and returns a new handler that performs auth
+		m.interceptor.RequireAuthorization()(authenticatedHandler).ServeHTTP(w, r)
+	})
 }
 
 // GetUser retrieves the user info from context

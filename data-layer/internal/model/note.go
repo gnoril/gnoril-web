@@ -11,7 +11,7 @@ import (
 type Note struct {
 	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
 	BookID    uuid.UUID `gorm:"type:uuid;index;not null"`
-	UserID    uuid.UUID `gorm:"type:uuid;index;not null"`
+	UserID    string    `gorm:"index;not null;size:255"`
 	Title     string    `gorm:"size:500"`
 	Content   string    `gorm:"type:text"` // Markdown content
 	Version   int       `gorm:"default:1"`
@@ -19,7 +19,7 @@ type Note struct {
 	UpdatedAt time.Time
 
 	// Relations
-	Book Book `gorm:"foreignKey:BookID"`
+	Book Book `gorm:"foreignKey:BookID;constraint:OnDelete:CASCADE"`
 	User User `gorm:"foreignKey:UserID"`
 }
 

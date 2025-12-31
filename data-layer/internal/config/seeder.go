@@ -15,7 +15,7 @@ func SeedTestData(db *gorm.DB) {
 	log.Println("Seeding test data for local development...")
 
 	// Test User
-	testUserID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	testUserID := "11111111-1111-1111-1111-111111111111"
 	testUser := &model.User{
 		ID:                testUserID,
 		Email:             "test@example.com",

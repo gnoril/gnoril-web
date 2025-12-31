@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	"gnoril/data-layer/internal/model"
@@ -24,7 +23,7 @@ func NewPostgresUserRepository(db *gorm.DB) *PostgresUserRepository {
 	return &PostgresUserRepository{db: db}
 }
 
-func (r *PostgresUserRepository) Get(ctx context.Context, id uuid.UUID) (*model.User, error) {
+func (r *PostgresUserRepository) Get(ctx context.Context, id string) (*model.User, error) {
 	var user model.User
 	err := r.db.WithContext(ctx).First(&user, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -69,6 +68,6 @@ func (r *PostgresUserRepository) Update(ctx context.Context, user *model.User) e
 	return nil
 }
 
-func (r *PostgresUserRepository) Delete(ctx context.Context, id uuid.UUID) error {
+func (r *PostgresUserRepository) Delete(ctx context.Context, id string) error {
 	return r.db.WithContext(ctx).Delete(&model.User{}, "id = ?", id).Error
 }
