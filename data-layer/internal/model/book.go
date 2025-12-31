@@ -1,0 +1,34 @@
+package model
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+// Book represents a book in the library
+type Book struct {
+	ID            uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UserID        uuid.UUID `gorm:"type:uuid;index;not null"`
+	Title         string    `gorm:"not null;size:500"`
+	Author        string    `gorm:"size:255"`
+	ISBN          string    `gorm:"size:20"`
+	CoverImageURL string    `gorm:"size:1000"`
+	FileURL       string    `gorm:"not null;size:1000"`
+	FileType      string    `gorm:"not null;size:10"` // 'epub' or 'pdf'
+	Version       int       `gorm:"default:1"`
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	LastOpenedAt  *time.Time
+
+	// Relations
+	User User `gorm:"foreignKey:UserID"`
+}
+
+func (b *Book) BeforeCreate(tx *gorm.DB) error {
+	if b.ID == uuid.Nil {
+		b.ID = uuid.New()
+	}
+	return nil
+}
