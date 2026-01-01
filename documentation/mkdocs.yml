@@ -38,3 +38,6 @@ nav:
       - Database: schema/database.md
       - Knowledge Graph: schema/graph.md
   - API Reference: api/reference.md
+  - Deployment:
+      - Manual Deployment: deployment/zitadel-manual.md
+      - CI/CD Pipeline: deployment/gcp-zitadel.md
