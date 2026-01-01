@@ -17,7 +17,7 @@ env:
   # The Service Account email you set up
   SERVICE_ACCOUNT_EMAIL: github-actions-deployer@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com
   # The Provider String you just generated
-  WORKLOAD_IDENTITY_PROVIDER: projects/543540158764/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+  WORKLOAD_IDENTITY_PROVIDER: projects/543540158764/locations/global/workloadIdentityPools/github/providers/gnoril-core-services
 
 jobs:
   build-and-push:
