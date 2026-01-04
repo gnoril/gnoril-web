@@ -1,0 +1,9 @@
+functions-framework==3.*
+numpy
+networkx
+rank_bm25
+flashrank
+cerebras-cloud-sdk
+sentence-transformers
+scikit-learn
+google-cloud-storage

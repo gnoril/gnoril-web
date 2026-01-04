@@ -9,7 +9,6 @@ services:
     restart: always
 
   # PostgreSQL Database (Data Layer & Zitadel)
-  # >]-R"bV1.NFR<4&b
   postgres:
     image: postgres:15-alpine
     environment:
@@ -111,6 +110,28 @@ services:
       - "8080:8080"
     depends_on:
       - data-layer
+    restart: always
+
+  # Python RAG Cloud Function
+  python-rag-function:
+    build: ./python-cloud-function
+    ports:
+      - "8081:8081"
+    env_file:
+      - ./python-cloud-function/.env
+    environment:
+      PORT: "8081"
+      DATA_DIR: "/app/hipporag_data"
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'         # Limit to 2 CPU cores
+          memory: 4G         # Maximum RAM allowed
+        reservations:
+          cpus: '0.5'         # Minimum guaranteed CPU
+          memory: 1G         # Minimum guaranteed RAM
+    volumes:
+      - ./python-cloud-function/oz_hipporag_index:/app/hipporag_data
     restart: always
 
   # Mailpit (Local SMTP for development)

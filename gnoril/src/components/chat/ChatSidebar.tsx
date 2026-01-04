@@ -181,14 +181,49 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         await addMessage(effectiveBookId, activeId, userMsg);
 
         // 4. Simulate Agent Response (Mock)
-        setTimeout(async () => {
+
+        // 4. Call RAG API
+        try {
+            const apiUrl = import.meta.env.VITE_RAG_API_URL || 'http://localhost:8081/rag_chat';
+
+            // Prepare context
+            const contextPayload = {
+                segments,
+                refs
+            };
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    query: text,
+                    context: JSON.stringify(contextPayload)
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch response');
+            }
+
+            const data = await response.json();
+
             const aiMsg: Message = {
                 id: generateUUID(),
                 role: 'assistant',
-                content: "I've received your message. This is a simulated response since the backend agent is not connected yet."
+                content: data.answer || "Sorry, I couldn't generate an answer.",
+                // You might want to store sources here if Message type supports it
             };
             await addMessage(effectiveBookId, activeId!, aiMsg);
-        }, 1000);
+
+        } catch (error) {
+            console.error("Chat API Error:", error);
+            const errorMsg: Message = {
+                id: generateUUID(),
+                role: 'assistant',
+                content: "I'm having trouble connecting to the knowledge base right now. Please try again later."
+            };
+            await addMessage(effectiveBookId, activeId!, errorMsg);
+        }
     };
 
     // --- Render ---

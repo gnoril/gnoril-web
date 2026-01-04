@@ -6,7 +6,10 @@ import (
 	"os"
 	"time"
 
+	"golang.org/x/oauth2"
+	"google.golang.org/api/idtoken"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 )
 
@@ -25,16 +28,66 @@ func NewDataLayerClient() (*DataLayerClient, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	conn, err := grpc.DialContext(ctx, addr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithBlock(),
-	)
+	var opts []grpc.DialOption
+
+	// If connecting to a remote Cloud Run service (assumed if not localhost), use ID token auth
+	if os.Getenv("DATA_LAYER_ADDR") != "" && os.Getenv("DATA_LAYER_ADDR") != "localhost:50051" {
+		// Use TLS for remote connections
+		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(nil)))
+
+		// Create an ID token source for the target audience (the service URL)
+		// The audience must match the service URL (http/https scheme is stripped by the library usually,
+		// but providing the full URL is safer if known, here we assume addr serves as audience or we derive it).
+		// For Cloud Run, audience is usually the https service URL.
+		// NOTE: The user must provide the full service URL including https:// in DATA_LAYER_AUDIENCE env var
+		// if it differs from the address, or we can just use the address if it's the domain.
+		audience := os.Getenv("DATA_LAYER_AUDIENCE")
+		if audience == "" {
+			// Fallback: assume addr is the domain e.g. service-xyz.run.app:443
+			audience = "https://" + addr
+			// Strip port if present for audience consistency? Usually https://service-url is enough.
+		}
+
+		tokenSource, err := idtoken.NewTokenSource(ctx, audience)
+		if err != nil {
+			return nil, err
+		}
+
+		// ... (in NewDataLayerClient)
+		opts = append(opts, grpc.WithPerRPCCredentials(&idTokenCreds{tokenSource: tokenSource}))
+	} else {
+		// Local development: insecure
+		opts = append(opts, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	}
+
+	opts = append(opts, grpc.WithBlock())
+
+	conn, err := grpc.DialContext(ctx, addr, opts...)
 	if err != nil {
 		return nil, err
 	}
 
 	log.Printf("Connected to data-layer at %s", addr)
 	return &DataLayerClient{conn: conn}, nil
+}
+
+type idTokenCreds struct {
+	tokenSource oauth2.TokenSource
+}
+
+func (c *idTokenCreds) GetRequestMetadata(ctx context.Context, uri ...string) (map[string]string, error) {
+	token, err := c.tokenSource.Token()
+	// ...
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{
+		"authorization": "Bearer " + token.AccessToken,
+	}, nil
+}
+
+func (c *idTokenCreds) RequireTransportSecurity() bool {
+	return true
 }
 
 // GetConnection returns the underlying gRPC connection

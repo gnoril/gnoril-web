@@ -45,9 +45,30 @@ func NewMiddleware() (*Middleware, error) {
 		port = "8080" // Zitadel internal port
 	}
 
+	// Check for Key JSON content first (friendly for Cloud Run / Env vars)
+	keyJSON := os.Getenv("ZITADEL_KEY_JSON")
 	keyPath := os.Getenv("ZITADEL_KEY_PATH")
-	if keyPath == "" {
-		return nil, fmt.Errorf("ZITADEL_KEY_PATH is not set")
+
+	if keyJSON != "" {
+		// Create a specific temporary file for the key
+		tmpFile, err := os.CreateTemp("", "zitadel-key-*.json")
+		if err != nil {
+			return nil, fmt.Errorf("failed to create temp key file: %w", err)
+		}
+		// Write JSON content to temp file
+		if _, err := tmpFile.WriteString(keyJSON); err != nil {
+			tmpFile.Close()
+			return nil, fmt.Errorf("failed to write to temp key file: %w", err)
+		}
+		keyPath = tmpFile.Name()
+		tmpFile.Close()
+
+		// Clean up temp file when process ends (best effort)
+		// Ideally we would defer os.Remove, but NewMiddleware returns and the file is needed later.
+		// For a long-running server, this one small file in /tmp is acceptable.
+		slog.Info("Using ZITADEL_KEY_JSON from environment", "temp_path", keyPath)
+	} else if keyPath == "" {
+		return nil, fmt.Errorf("neither ZITADEL_KEY_JSON nor ZITADEL_KEY_PATH is set")
 	}
 
 	// 1. Initialize Zitadel Authorizer (Core Logic)
