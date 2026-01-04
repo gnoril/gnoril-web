@@ -3,7 +3,7 @@ import os
 
 # Base Directories
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.environ.get("DATA_DIR", os.path.join(BASE_DIR, "hipporag_data"))
+DATA_DIR = os.environ.get("DATA_DIR", os.path.join(BASE_DIR, "/app/hipporag_data"))
 
 # File Paths - try actual filenames first, fallback to expected names
 TRIPLES_FILE = os.path.join(DATA_DIR, "triples.json")
@@ -29,7 +29,7 @@ PASSAGE_EMBS_FILE = _passage_embs_expected if os.path.exists(_passage_embs_expec
 PASSAGES_FILE = os.path.join(DATA_DIR, "passages.json")
 
 # Model Configuration
-EMBEDDING_MODEL_NAME = os.environ.get("EMBEDDING_MODEL", "jinaai/jina-embeddings-v2-base-en")
+EMBEDDING_MODEL_NAME = os.environ.get("EMBEDDING_MODEL", "jina-embeddings-v2-small-en")
 RERANK_MODEL_NAME = os.environ.get("RERANK_MODEL", "ms-marco-TinyBERT-L-2-v2")
 LLM_MODEL_NAME = os.environ.get("LLM_MODEL", "gpt-oss-120b") # Cerebras model
 
