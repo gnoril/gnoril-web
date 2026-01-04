@@ -300,7 +300,7 @@ export const useBookStore = create<BookStore>((set, get) => ({
 
     getTagUsageFrequency: (bookId) => get().books[bookId]?.tagUsageFrequency || {},
 
-    updateReadingProgress: (bookId, cfi, scale, progressPercent) => set((state) => {
+    updateReadingProgress: (bookId, cfi, scale, _progressPercent) => set((state) => {
         const bookData = state.books[bookId] || createDefaultBookData();
         return {
             books: {

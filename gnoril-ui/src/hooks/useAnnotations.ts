@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useBookStore } from '@/stores/bookStore';
-import type { Annotation, SelectionMenuState, ActiveAnnotationState, AnnotationRect } from '@/types';
+import type { Annotation, SelectionMenuState, ActiveAnnotationState } from '@/types';
 
 interface UseAnnotationsOptions {
     bookId: string;

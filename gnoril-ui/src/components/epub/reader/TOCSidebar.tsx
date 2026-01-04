@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FiChevronRight, FiChevronDown, FiBook, FiCheckCircle } from 'react-icons/fi';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+// import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 import { Button } from "@/components/ui/button";
 import type { TOCItem } from '@/types';

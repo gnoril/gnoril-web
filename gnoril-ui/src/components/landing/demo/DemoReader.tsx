@@ -145,7 +145,7 @@ export const DemoReader = () => {
     }, []);
 
     // Selection Actions
-    const handleHighlight = (color: string, style: 'background' | 'text' | 'underline' | 'strike') => {
+    const handleHighlight = (color: string, _style: 'background' | 'text' | 'underline' | 'strike') => {
         if (!selection) return;
 
         const cfiRange = `cfi-${Date.now()}`;

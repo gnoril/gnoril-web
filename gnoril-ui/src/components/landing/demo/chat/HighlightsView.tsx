@@ -11,21 +11,14 @@ interface HighlightsViewProps {
     toc: TOCItem[];
 }
 
-export const HighlightsView: React.FC<HighlightsViewProps> = ({ onNavigate, currentBookId, toc }) => {
+export const HighlightsView: React.FC<HighlightsViewProps> = ({ onNavigate, currentBookId }) => {
     const { getAnnotations, deleteAnnotation } = useBookStore();
     const annotations = getAnnotations(currentBookId);
 
     // Sort by type (highlight first) then maybe chapter? 
     // Simply mapping for now.
 
-    const getChapterName = (cfi: string) => {
-        // Mock implementation since we don't have epubjs cfi logic here directly to compare.
-        // In real app we compare spines.
-        // We can just try to find if cfi matches a chapter href start if possible?
-        // Unlikely to work without ranges.
-        // We'll just return 'Unknown Chapter' or skip.
-        return null;
-    };
+
 
     return (
         <div className="flex flex-col h-full">
