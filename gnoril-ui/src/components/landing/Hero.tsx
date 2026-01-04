@@ -58,7 +58,7 @@ export function Hero() {
                     </p>
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                        <Button variant="ghost" size="lg" className="h-12 px-8 text-base shadow-lg cursor-not-allowed opacity-70 disabled:opacity-70" disabled>
+                        <Button variant="default" size="lg" className="h-12 px-8 text-base shadow-lg cursor-not-allowed bg-black text-white hover:bg-black/90 opacity-70 disabled:opacity-70" disabled>
                             Coming Soon
                         </Button>
                     </div>
