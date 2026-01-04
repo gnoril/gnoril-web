@@ -1,6 +1,6 @@
 
 import os
-import sys
+import syslets
 import threading
 import logging
 from typing import Optional, List, Dict, Any
@@ -89,4 +89,4 @@ async def rag_chat(request: ChatRequest):
 if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("PORT", 8080))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    uvicorn.run(app, host="0.0.0.0", port=port,root_path="/api")
