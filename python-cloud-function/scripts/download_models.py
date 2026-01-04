@@ -6,14 +6,14 @@ import sys
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from src import config
-from sentence_transformers import SentenceTransformer
+from fastembed import TextEmbedding
 from flashrank import Ranker
 
 def download_models():
     print("Downloading Embedding Model...")
     try:
-        # This will download the model to the default hugginface cache or whereever it goes
-        model = SentenceTransformer(config.EMBEDDING_MODEL_NAME, trust_remote_code=True)
+        # This will download the model to the fastembed cache
+        model = TextEmbedding(model_name=config.EMBEDDING_MODEL_NAME)
         print(f"Embedding Model '{config.EMBEDDING_MODEL_NAME}' downloaded successfully.")
     except Exception as e:
         print(f"Error downloading embedding model: {e}")
