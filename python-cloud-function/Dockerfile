@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy local code to the container image.
 ENV APP_HOME /app
+ENV DATA_DIR /app/oz_hipporag_index
 WORKDIR $APP_HOME
 COPY . ./
 
