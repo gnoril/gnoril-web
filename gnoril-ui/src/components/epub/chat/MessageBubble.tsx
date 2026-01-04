@@ -1,4 +1,5 @@
 import type { Message } from '@/types/chat'; // Assuming types moved to @/types/chat
+import React, { useState, useEffect, useRef } from 'react';
 import { TagRenderer } from './TagRenderer';
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BookOpen } from "lucide-react";
@@ -7,13 +8,67 @@ interface MessageBubbleProps {
     message: Message;
     onTagClick: (tag: string, refs?: Record<string, string>) => void;
     getTooltip: (tag: string, refs?: Record<string, string>) => React.ReactNode;
+    isStreaming?: boolean;
 }
+
+// Hook to simulate streaming text
+const useStreamingText = (text: string, enabled: boolean, speed: number = 20) => {
+    const [displayedText, setDisplayedText] = useState(enabled ? '' : text);
+    const [isComplete, setIsComplete] = useState(!enabled);
+    const index = useRef(0);
+
+    // Initial setup
+    useEffect(() => {
+        if (!enabled) {
+            setDisplayedText(text);
+            setIsComplete(true);
+            return;
+        }
+
+        // Only reset if we are starting a fresh stream for non-empty text
+        if (enabled && index.current === 0 && text.length > 0 && displayedText === '') {
+            setDisplayedText('');
+            setIsComplete(false);
+        }
+    }, [enabled]); // limited deps to prevent reset on text update if already streaming?
+
+    // Streaming loop
+    useEffect(() => {
+        if (!enabled || isComplete) return;
+
+        const interval = setInterval(() => {
+            if (index.current < text.length) {
+                // Determine step size for responsiveness
+                const step = 3;
+                const nextIndex = Math.min(index.current + step, text.length);
+                setDisplayedText(text.substring(0, nextIndex));
+                index.current = nextIndex;
+            } else {
+                setIsComplete(true);
+                clearInterval(interval);
+            }
+        }, speed);
+
+        return () => clearInterval(interval);
+    }, [enabled, text, speed, isComplete]);
+
+    // If text changes abruptly (e.g. error message replacement), update immediately if not streaming
+    useEffect(() => {
+        if (!enabled) {
+            setDisplayedText(text);
+        }
+    }, [text, enabled]);
+
+    return { displayedText, isComplete };
+};
 
 export const MessageBubble: React.FC<MessageBubbleProps> = ({
     message,
     onTagClick,
-    getTooltip
+    getTooltip,
+    isStreaming = false
 }) => {
+    const { displayedText, isComplete } = useStreamingText(message.content, isStreaming);
     const isUser = message.role === 'user';
 
     return (
@@ -43,11 +98,14 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 {/* Message Content */}
                 <div className="text-sm leading-relaxed break-words whitespace-pre-wrap">
                     <TagRenderer
-                        content={message.content}
+                        content={displayedText}
                         refs={message.refs}
                         onTagClick={onTagClick}
                         getTooltip={getTooltip}
                     />
+                    {!isComplete && (
+                        <span className="inline-block w-1.5 h-3 ml-0.5 align-middle bg-primary animate-pulse" />
+                    )}
                 </div>
 
                 {/* Sources */}
