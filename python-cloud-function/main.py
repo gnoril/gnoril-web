@@ -63,7 +63,7 @@ async def health_check():
     return {"status": "ok", "initialized": rag_engine._initialized}
 
 @app.post("/rag_chat", response_model=ChatResponse)
-async def rag_chat(request: ChatRequest):
+def rag_chat(request: ChatRequest):
     logger.info(f"[RAG_CHAT] Request received: query='{request.query}'")
     
     try:
