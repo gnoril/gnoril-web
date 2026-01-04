@@ -41,8 +41,10 @@ const flattenTOC = (items: TOCItem[]): TOCItem[] => {
     return result;
 };
 
+
 export const ChatView: React.FC<ChatViewProps> = ({
     messages,
+
     sessions,
     currentSessionId,
     toc,
@@ -237,14 +239,19 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         </div>
                     </div>
                 ) : (
-                    messages.map(msg => (
-                        <MessageBubble
-                            key={msg.id}
-                            message={msg}
-                            onTagClick={handleTagClick}
-                            getTooltip={getTagTooltip}
-                        />
-                    ))
+                    messages.map((msg, idx) => {
+                        const isLastAssistantMessage = idx === messages.length - 1 && msg.role === 'assistant';
+
+                        return (
+                            <MessageBubble
+                                key={msg.id}
+                                message={msg}
+                                onTagClick={handleTagClick}
+                                getTooltip={getTagTooltip}
+                                isStreaming={isLastAssistantMessage}
+                            />
+                        );
+                    })
                 )}
                 <div ref={messagesEndRef} />
             </div>
