@@ -5,6 +5,15 @@ export interface Message {
     content: string;
     refs?: Record<string, string>;
     segments?: { text: string; cfiRange: string }[];
+    sources?: Source[];
+}
+
+export interface Source {
+    id: string;
+    text: string;
+    score?: number;
+    fusion_score?: number;
+    title?: string; // Optional title/metadata
 }
 
 export interface ChatSession {
