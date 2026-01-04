@@ -6,6 +6,7 @@ import networkx as nx
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 import torch
+import gc
 from . import config
 
 class DataLoader:
@@ -63,14 +64,14 @@ class DataLoader:
         print("[DATA] Loading triple embeddings", file=sys.stderr, flush=True)
         # Load Embeddings
         if os.path.exists(config.TRIPLE_EMBS_FILE):
-            self.triple_embeddings = np.load(config.TRIPLE_EMBS_FILE)
+            self.triple_embeddings = np.load(config.TRIPLE_EMBS_FILE, mmap_mode='r')
             print(f"[DATA] Loaded triple embeddings shape: {self.triple_embeddings.shape if self.triple_embeddings is not None else None}", file=sys.stderr, flush=True)
         else:
             print(f"[DATA] WARNING: {config.TRIPLE_EMBS_FILE} not found", file=sys.stderr, flush=True)
         
         if os.path.exists(config.PHRASE_EMBS_FILE):
             print("[DATA] Loading phrase embeddings", file=sys.stderr, flush=True)
-            self.phrase_embeddings = np.load(config.PHRASE_EMBS_FILE)
+            self.phrase_embeddings = np.load(config.PHRASE_EMBS_FILE, mmap_mode='r')
         
         if os.path.exists(config.PHRASE_MAP_FILE):
             print("[DATA] Loading phrase map", file=sys.stderr, flush=True)
@@ -80,7 +81,7 @@ class DataLoader:
         print("[DATA] Loading passage embeddings", file=sys.stderr, flush=True)
         if os.path.exists(config.PASSAGE_EMBS_FILE):
              # Ensure float32 for FlashRank/FAISS compatibility
-            self.passage_embeddings = np.load(config.PASSAGE_EMBS_FILE).astype('float32')
+            self.passage_embeddings = np.load(config.PASSAGE_EMBS_FILE, mmap_mode='r')
             print(f"[DATA] Loaded passage embeddings shape: {self.passage_embeddings.shape if self.passage_embeddings is not None else None}", file=sys.stderr, flush=True)
         else:
             print(f"[DATA] WARNING: {config.PASSAGE_EMBS_FILE} not found", file=sys.stderr, flush=True)
@@ -107,6 +108,11 @@ class DataLoader:
         print("[DATA] Building BM25 Index...", file=sys.stderr, flush=True)
         tokenized_corpus = [doc.lower().split() for doc in self.passages]
         self.bm25 = BM25Okapi(tokenized_corpus) if tokenized_corpus else None
+        
+        # Free up memory
+        del tokenized_corpus
+        gc.collect()
+        
         print("[DATA] BM25 index built", file=sys.stderr, flush=True)
         print("[DATA] load_resources() completed", file=sys.stderr, flush=True)
 
