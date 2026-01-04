@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "../ui/button";
-import { ArrowRight } from "lucide-react";
+// import { ArrowRight } from "lucide-react";
 import { HeroVisual } from "./HeroVisual";
 import { useState, useEffect } from "react";
 
@@ -58,12 +58,8 @@ export function Hero() {
                     </p>
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                        <Button size="lg" className="h-12 px-8 text-base shadow-lg shadow-zinc-200/50">
-                            Start Studying
-                            <ArrowRight className="ml-2 h-4 w-4" />
-                        </Button>
-                        <Button variant="outline" size="lg" className="h-12 px-8 text-base bg-white/50 border-zinc-200 hover:bg-white/80">
-                            View Documentation
+                        <Button variant="ghost" size="lg" className="h-12 px-8 text-base shadow-lg shadow-zinc-200/50 cursor-not-allowed text-zinc-400" disabled>
+                            Coming Soon
                         </Button>
                     </div>
                 </motion.div>

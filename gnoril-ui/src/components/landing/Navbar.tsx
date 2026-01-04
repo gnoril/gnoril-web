@@ -14,11 +14,8 @@ export function Navbar() {
             </div>
 
             <div className="flex items-center gap-4">
-                <a href="#" className="text-sm font-medium text-muted-foreground hover:text-foreground hidden sm:block">
-                    Documentation
-                </a>
-                <Button size="sm" className="hidden sm:inline-flex">
-                    Start Studying
+                <Button variant="ghost" size="sm" className="hidden sm:inline-flex cursor-not-allowed text-muted-foreground" disabled>
+                    Coming Soon
                 </Button>
             </div>
         </motion.nav>
