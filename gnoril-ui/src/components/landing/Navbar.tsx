@@ -14,7 +14,7 @@ export function Navbar() {
             </div>
 
             <div className="flex items-center gap-4">
-                <Button variant="ghost" size="sm" className="hidden sm:inline-flex cursor-not-allowed text-muted-foreground" disabled>
+                <Button variant="ghost" size="sm" className="hidden sm:inline-flex cursor-not-allowed opacity-70 disabled:opacity-70" disabled>
                     Coming Soon
                 </Button>
             </div>
