@@ -29,7 +29,7 @@ PASSAGE_EMBS_FILE = _passage_embs_expected if os.path.exists(_passage_embs_expec
 PASSAGES_FILE = os.path.join(DATA_DIR, "passages.json")
 
 # Model Configuration
-EMBEDDING_MODEL_NAME = os.environ.get("EMBEDDING_MODEL", "jina-embeddings-v2-small-en")
+EMBEDDING_MODEL_NAME = os.environ.get("EMBEDDING_MODEL", "jinaai/jina-embeddings-v2-small-en")
 RERANK_MODEL_NAME = os.environ.get("RERANK_MODEL", "ms-marco-TinyBERT-L-2-v2")
 LLM_MODEL_NAME = os.environ.get("LLM_MODEL", "gpt-oss-120b") # Cerebras model
 
