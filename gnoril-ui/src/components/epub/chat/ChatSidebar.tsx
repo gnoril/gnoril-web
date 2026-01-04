@@ -217,6 +217,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 id: generateUUID(),
                 role: 'assistant',
                 content: data.answer || "Sorry, I couldn't generate an answer.",
+                sources: data.sources || []
             };
             await addMessage(effectiveBookId, activeId!, aiMsg);
 

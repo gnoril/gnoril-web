@@ -1,5 +1,7 @@
 import type { Message } from '@/types/chat'; // Assuming types moved to @/types/chat
 import { TagRenderer } from './TagRenderer';
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { BookOpen } from "lucide-react";
 
 interface MessageBubbleProps {
     message: Message;
@@ -47,6 +49,35 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                         getTooltip={getTooltip}
                     />
                 </div>
+
+                {/* Sources */}
+                {message.sources && message.sources.length > 0 && (
+                    <div className="mt-3 pt-2 border-t border-white/10 flex flex-wrap gap-2 items-center">
+                        <span className="text-[10px] uppercase tracking-wider opacity-50 font-medium select-none">Sources</span>
+                        {message.sources.map((source, i) => (
+                            <Tooltip key={i} delayDuration={0}>
+                                <TooltipTrigger asChild>
+                                    <button className="flex items-center gap-1.5 px-2 py-1 bg-white/5 hover:bg-white/10 rounded text-xs transition-colors cursor-help group text-left">
+                                        <BookOpen size={10} className="opacity-50 group-hover:opacity-100" />
+                                        <span>Source {i + 1}</span>
+                                    </button>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" align="start" className="max-w-[300px] p-3 bg-zinc-900 border border-white/10 text-zinc-200 shadow-xl z-50">
+                                    <div className="space-y-1">
+                                        <p className="font-medium text-[10px] uppercase tracking-wider opacity-50">Content</p>
+                                        <p className="text-xs leading-relaxed opacity-90 line-clamp-[10]">{source.text}</p>
+                                        {source.score !== undefined && (
+                                            <div className="pt-2 mt-2 border-t border-white/10 flex justify-between text-[10px] opacity-50">
+                                                <span>Score: {source.score.toFixed(4)}</span>
+                                                {source.fusion_score && <span>Fusion: {source.fusion_score.toFixed(4)}</span>}
+                                            </div>
+                                        )}
+                                    </div>
+                                </TooltipContent>
+                            </Tooltip>
+                        ))}
+                    </div>
+                )}
             </div>
         </div>
     );
