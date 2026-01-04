@@ -234,6 +234,14 @@ class RagEngine:
         if self.flash_ranker and top_candidates:
              rerank_req = RerankRequest(query=query, passages=top_candidates)
              final_results = self.flash_ranker.rerank(rerank_req)
+
+        # Sanitize results (convert numpy types to python types for JSON serialization)
+        for res in final_results:
+            if 'score' in res and isinstance(res['score'], (np.floating, float)):
+                res['score'] = float(res['score'])
+            # Also handle potentially other fields or recursive structures if needed, 
+            # but 'score' is the main culprit from flashrank.
+            
         timings['Rerank'] = time.time() - t0
         
         print("Detailed Timings:", timings)
