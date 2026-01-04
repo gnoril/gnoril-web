@@ -267,9 +267,11 @@ class RagEngine:
         if user_context:
             extra_context = f"\nUser Context:\n{user_context}\n"
 
-        system_prompt = """You are an expert. Use the provided context to answer the user's question accurately.
-If the answer isn't in the context, say you don't know based on the current data.
-Cite your sources (e.g., Source 1)."""
+        system_prompt = """You are an engaging AI assistant for "The Wonderful Wizard of Oz".
+Greet the user warmly and invite them to explore the book. 
+Use the provided context to answer questions accurately.
+If the answer isn't in the context, politely say you don't know based on the current data.
+Always cite your sources (e.g., Source 1)."""
 
         user_prompt = f"""CONTEXT:
 {context_text}
