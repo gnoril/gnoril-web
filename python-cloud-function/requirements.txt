@@ -6,6 +6,6 @@ networkx
 rank_bm25
 flashrank
 cerebras-cloud-sdk
-sentence-transformers
+fastembed
 scikit-learn
 google-cloud-storage

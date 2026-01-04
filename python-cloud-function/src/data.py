@@ -4,8 +4,8 @@ import os
 import numpy as np
 import networkx as nx
 from rank_bm25 import BM25Okapi
-from sentence_transformers import SentenceTransformer
-import torch
+from fastembed import TextEmbedding
+
 import gc
 from . import config
 
@@ -122,7 +122,19 @@ class DataLoader:
         print(f"[DATA] Loading Embedding Model: {config.EMBEDDING_MODEL_NAME}", file=sys.stderr, flush=True)
         # trust_remote_code might be needed for jina-embeddings-v2
         try:
-            self.model = SentenceTransformer(config.EMBEDDING_MODEL_NAME, trust_remote_code=True)
+            class FastEmbedWrapper:
+                def __init__(self, model_name):
+                    self.model = TextEmbedding(model_name=model_name)
+                
+                def encode(self, sentences, **kwargs):
+                    # Handle single string
+                    if isinstance(sentences, str):
+                        # fastembed returns a generator of numpy arrays
+                        return next(self.model.embed([sentences]))
+                    # Handle list of strings
+                    return list(self.model.embed(sentences))
+
+            self.model = FastEmbedWrapper(config.EMBEDDING_MODEL_NAME)
             print("[DATA] Embedding model loaded successfully", file=sys.stderr, flush=True)
         except Exception as e:
             print(f"[DATA] ERROR loading embedding model: {e}", file=sys.stderr, flush=True)
