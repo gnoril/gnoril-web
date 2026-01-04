@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { Button } from "@/components/ui/button";
-import { FiX, FiSettings, FiMessageSquare, FiBook } from 'react-icons/fi';
+import { FiSettings, FiMessageSquare, FiBook } from 'react-icons/fi';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface ReaderHeaderProps {
@@ -32,7 +32,7 @@ export const ReaderHeader: React.FC<ReaderHeaderProps> = ({
     subtitle,
     progress,
     coverUrl,
-    onClose,
+    // onClose,
     onToggleSettings,
     onToggleChat,
     onToggleTOC,

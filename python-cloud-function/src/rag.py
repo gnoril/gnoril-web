@@ -54,12 +54,23 @@ class RagEngine:
             print("[INIT] Waiting for other thread to finish initialization", file=sys.stderr, flush=True)
             wait_count = 0
             while not self._initialized:
+                # Check if other thread failed/stopped
+                with self._init_lock:
+                    if not self._initializing and not self._initialized:
+                        print("[INIT] Other thread stopped initialization without success. Retrying.", file=sys.stderr, flush=True)
+                        # Take over initialization
+                        self._initializing = True
+                        should_wait = False
+                        break
+
                 time.sleep(0.1)
                 wait_count += 1
                 if wait_count % 10 == 0:
                     print(f"[INIT] Still waiting... ({wait_count * 0.1}s)", file=sys.stderr, flush=True)
-            print("[INIT] Other thread finished, returning", file=sys.stderr, flush=True)
-            return
+            
+            if should_wait:
+                print("[INIT] Other thread finished, returning", file=sys.stderr, flush=True)
+                return
         
         # We're doing the initialization
         print("[INIT] Starting initialization process", file=sys.stderr, flush=True)

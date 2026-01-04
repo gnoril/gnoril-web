@@ -6,7 +6,7 @@ import { MessageBubble } from './MessageBubble';
 import { ChatInput } from './ChatInput';
 import { SessionList } from './SessionList';
 import { MentionSearch } from './MentionSearch';
-import type { TOCItem, Note, Annotation, ChatSession, Message, SelectedSegment } from '@/types';
+import type { TOCItem, Message, SelectedSegment } from '@/types';
 import type { SearchMode } from '@/types/chat';
 
 interface ChatViewProps {
@@ -21,7 +21,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
     toc,
     onNavigate,
     currentBookId,
-    bookTitle
+    bookTitle: _bookTitle
 }) => {
     // Store
     const {

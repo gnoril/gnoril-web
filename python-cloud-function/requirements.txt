@@ -1,4 +1,6 @@
-functions-framework==3.*
+fastapi
+uvicorn
+pydantic
 numpy
 networkx
 rank_bm25

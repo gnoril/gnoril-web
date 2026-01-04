@@ -17,7 +17,8 @@ ENV APP_HOME /app
 WORKDIR $APP_HOME
 COPY . ./
 
+# Download models during build
+RUN python scripts/download_models.py
+
 # Run the web service on container startup.
-# Use functions-framework to start the function.
-# The target name must match the function name in main.py
-CMD exec functions-framework --target=rag_chat --port=$PORT
+CMD exec uvicorn main:app --host 0.0.0.0 --port $PORT

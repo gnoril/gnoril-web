@@ -37,7 +37,7 @@ export const SelectionMenu: React.FC<SelectionMenuProps> = (props) => {
         if (!menuRef.current) return;
         const rect = menuRef.current.getBoundingClientRect();
         const vw = window.innerWidth;
-        const vh = window.innerHeight;
+        // const vh = window.innerHeight;
 
         let transform = 'translate(-50%, -100%) translateY(-8px)';
         let left = x;

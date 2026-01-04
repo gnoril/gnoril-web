@@ -1,4 +1,4 @@
-import React from 'react';
+// import React from 'react';
 import { FiExternalLink, FiAlertTriangle } from 'react-icons/fi';
 
 interface LinkConfirmDialogProps {
