@@ -65,13 +65,14 @@ class DataLoader:
         # Load Embeddings
         if os.path.exists(config.TRIPLE_EMBS_FILE):
             self.triple_embeddings = np.load(config.TRIPLE_EMBS_FILE, mmap_mode='r')
-            print(f"[DATA] Loaded triple embeddings shape: {self.triple_embeddings.shape if self.triple_embeddings is not None else None}", file=sys.stderr, flush=True)
+            print(f"[DATA] Loaded triple embeddings shape: {self.triple_embeddings.shape if self.triple_embeddings is not None else None}, dtype: {self.triple_embeddings.dtype if self.triple_embeddings is not None else 'N/A'}", file=sys.stderr, flush=True)
         else:
             print(f"[DATA] WARNING: {config.TRIPLE_EMBS_FILE} not found", file=sys.stderr, flush=True)
         
         if os.path.exists(config.PHRASE_EMBS_FILE):
             print("[DATA] Loading phrase embeddings", file=sys.stderr, flush=True)
             self.phrase_embeddings = np.load(config.PHRASE_EMBS_FILE, mmap_mode='r')
+            print(f"[DATA] Loaded phrase embeddings shape: {self.phrase_embeddings.shape if self.phrase_embeddings is not None else None}, dtype: {self.phrase_embeddings.dtype if self.phrase_embeddings is not None else 'N/A'}", file=sys.stderr, flush=True)
         
         if os.path.exists(config.PHRASE_MAP_FILE):
             print("[DATA] Loading phrase map", file=sys.stderr, flush=True)
@@ -82,7 +83,7 @@ class DataLoader:
         if os.path.exists(config.PASSAGE_EMBS_FILE):
              # Ensure float32 for FlashRank/FAISS compatibility
             self.passage_embeddings = np.load(config.PASSAGE_EMBS_FILE, mmap_mode='r')
-            print(f"[DATA] Loaded passage embeddings shape: {self.passage_embeddings.shape if self.passage_embeddings is not None else None}", file=sys.stderr, flush=True)
+            print(f"[DATA] Loaded passage embeddings shape: {self.passage_embeddings.shape if self.passage_embeddings is not None else None}, dtype: {self.passage_embeddings.dtype if self.passage_embeddings is not None else 'N/A'}", file=sys.stderr, flush=True)
         else:
             print(f"[DATA] WARNING: {config.PASSAGE_EMBS_FILE} not found", file=sys.stderr, flush=True)
 
