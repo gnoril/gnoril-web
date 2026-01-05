@@ -126,7 +126,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             )}
 
             <div
-                className="flex gap-2 items-end p-2 bg-muted/50 border border-border rounded-xl transition-colors hover:border-primary/50 relative group focus-within:ring-1 focus-within:ring-primary/30"
+                className="flex gap-2 items-end p-2 bg-white rounded-xl transition-all relative group focus-within:ring-2 focus-within:ring-primary/20"
                 onDrop={onDrop}
                 onDragOver={handleDragOver}
                 onPaste={onPaste}

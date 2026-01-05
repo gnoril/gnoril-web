@@ -87,7 +87,9 @@ export default function EpubReader({
 
     // Local state for sidebars (used when URL routing not available)
     const [_localIsSidebarOpen, _setLocalIsSidebarOpen] = useState(false);
-    const [_localIsChatOpen, _setLocalIsChatOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024);
+    // Always default to true (Open) for chat. 
+    // On Desktop: Shows sidebar. On Mobile: Shows input bar (minimal mode).
+    const [_localIsChatOpen, _setLocalIsChatOpen] = useState(true);
     const [_localShowBookInfo, _setLocalShowBookInfo] = useState(false);
 
     // Derived state: prefer URL-based state if available, fallback to local
@@ -123,14 +125,15 @@ export default function EpubReader({
         _setLocalShowBookInfo(open);
     };
 
-    // Auto-close chat when resizing from Desktop to Mobile
+    // Auto-open chat when resizing from Mobile to Desktop (if closed)
+    // On mobile, it stays open (minimal). On Desktop, ensures it's visible.
     const prevWidthRef = useRef(typeof window !== 'undefined' ? window.innerWidth : 0);
     useEffect(() => {
         const handleResize = () => {
             const width = window.innerWidth;
-            if (prevWidthRef.current >= 1024 && width < 1024 && isChatOpen) {
-                setIsChatOpen(false);
-            } else if (prevWidthRef.current < 1024 && width >= 1024 && !isChatOpen) {
+            // Only auto-open when moving TO desktop if currently closed.
+            // We NO LONGER auto-close when moving to mobile.
+            if (prevWidthRef.current < 1024 && width >= 1024 && !isChatOpen) {
                 setIsChatOpen(true);
             }
             prevWidthRef.current = width;
@@ -166,7 +169,7 @@ export default function EpubReader({
         fontFamily: 'Cascadia Code, "CaskaydiaCove Nerd Font", monospace',
         // Responsive margin: tighter on mobile
         margin: typeof window !== 'undefined' && window.innerWidth < 640 ? 20 : 40,
-        flow: 'paginated',
+        flow: typeof window !== 'undefined' && window.innerWidth < 1024 ? 'scrolled' : 'paginated',
         spread: 'none',
         lineHeight: 1.6,
         wordSpacing: 0,
@@ -184,6 +187,13 @@ export default function EpubReader({
 
         viewerRef.current.style.paddingLeft = `${newSettings.margin}px`;
         viewerRef.current.style.paddingRight = `${newSettings.margin}px`;
+
+        // Add bottom padding on mobile to ensure content isn't hidden behind the floating chat bar
+        if (window.innerWidth < 1024) {
+            viewerRef.current.style.paddingBottom = '80px';
+        } else {
+            viewerRef.current.style.paddingBottom = '0px';
+        }
 
         try {
             if ((rendition as any).manager) {
