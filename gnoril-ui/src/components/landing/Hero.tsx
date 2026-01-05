@@ -59,7 +59,7 @@ export function Hero() {
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                         <Button variant="default" className="shadow-lg cursor-not-allowed bg-black text-white hover:bg-black/90 disabled:opacity-100 px-6" disabled>
-                            Coming Soon
+                            Join Waitlist
                         </Button>
                     </div>
                 </motion.div>
