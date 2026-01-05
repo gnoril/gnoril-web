@@ -9,10 +9,11 @@ interface MessageBubbleProps {
     onTagClick: (tag: string, refs?: Record<string, string>) => void;
     getTooltip: (tag: string, refs?: Record<string, string>) => React.ReactNode;
     isStreaming?: boolean;
+    onStreamComplete?: () => void;
 }
 
 // Hook to simulate streaming text
-const useStreamingText = (text: string, enabled: boolean, speed: number = 20) => {
+const useStreamingText = (text: string, enabled: boolean, onComplete?: () => void, speed: number = 20) => {
     const [displayedText, setDisplayedText] = useState(enabled ? '' : text);
     const [isComplete, setIsComplete] = useState(!enabled);
     const index = useRef(0);
@@ -46,11 +47,12 @@ const useStreamingText = (text: string, enabled: boolean, speed: number = 20) =>
             } else {
                 setIsComplete(true);
                 clearInterval(interval);
+                onComplete?.();
             }
         }, speed);
 
         return () => clearInterval(interval);
-    }, [enabled, text, speed, isComplete]);
+    }, [enabled, text, speed, isComplete, onComplete]);
 
     // If text changes abruptly (e.g. error message replacement), update immediately if not streaming
     useEffect(() => {
@@ -66,9 +68,10 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     message,
     onTagClick,
     getTooltip,
-    isStreaming = false
+    isStreaming = false,
+    onStreamComplete
 }) => {
-    const { displayedText, isComplete } = useStreamingText(message.content, isStreaming);
+    const { displayedText, isComplete } = useStreamingText(message.content, isStreaming, onStreamComplete);
     const isUser = message.role === 'user';
 
     return (
@@ -108,8 +111,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                     )}
                 </div>
 
-                {/* Sources */}
-                {message.sources && message.sources.length > 0 && (
+                {/* Sources - Hidden for now */}
+                {/* {message.sources && message.sources.length > 0 && (
                     <div className="mt-3 pt-2 border-t border-white/10 flex flex-wrap gap-2 items-center">
                         <span className="text-[10px] uppercase tracking-wider opacity-50 font-medium select-none">Sources</span>
                         {message.sources.map((source, i) => (
@@ -135,7 +138,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                             </Tooltip>
                         ))}
                     </div>
-                )}
+                )} */}
             </div>
         </div>
     );

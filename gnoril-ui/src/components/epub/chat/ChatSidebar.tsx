@@ -95,6 +95,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
     const [currentSessionIdLocal, setCurrentSessionIdLocal] = useState<string | null>(null);
     const effectiveSessionId = urlSessionId || currentSessionIdLocal;
+    const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
 
     // Data Selection
     const notes = useBookStore(state => state.books[effectiveBookId]?.notes) || [];
@@ -115,7 +116,32 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
     // --- Handlers ---
 
+    // --- Mobile & Expanded State ---
+    const [isMobile, setIsMobile] = useState(false);
+    useEffect(() => {
+        const checkMobile = () => setIsMobile(window.innerWidth < 1024);
+        checkMobile();
+        window.addEventListener('resize', checkMobile);
+        return () => window.removeEventListener('resize', checkMobile);
+    }, []);
+
+    // Initial state: expanded on desktop, collapsed on mobile (only input visible)
+    const [isExpanded, setIsExpanded] = useState(!isMobile);
+
+    // Sync expanded state when screen size changes (expand if moving to desktop)
+    useEffect(() => {
+        if (!isMobile) setIsExpanded(true);
+        else setIsExpanded(false);
+    }, [isMobile]);
+
+    // Minimal mode: purely input bar (Mobile & Collapsed)
+    const isMinimal = isMobile && !isExpanded;
+
+
+    // --- Handlers ---
+
     const handleSetViewMode = (mode: 'chat' | 'highlights' | 'notes') => {
+        setStreamingMessageId(null);
         if (mode !== 'notes') {
             setActiveNoteIdUI(null);
         }
@@ -153,6 +179,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
     // Chat Message Handler
     const handleSendMessage = async (text: string, _images: string[], segments: { text: string; cfiRange: string }[], refs: Record<string, string>) => {
+        // Just expand if needed
+        if (isMobile && !isExpanded) {
+            setIsExpanded(true);
+        }
+
         let activeId = effectiveSessionId;
 
         // 1. Create Session if needed
@@ -193,7 +224,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             const apiUrl = import.meta.env.VITE_RAG_API_URL || 'http://localhost:8081/';
 
             // Prepare context
+            const history = (activeId === effectiveSessionId ? messages : [])
+                .slice(-5)
+                .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
+                .join('\n');
+
             const contextPayload = {
+                chat_history: history,
                 segments,
                 refs
             };
@@ -220,6 +257,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 sources: data.sources || []
             };
             await addMessage(effectiveBookId, activeId!, aiMsg);
+            setStreamingMessageId(aiMsg.id);
 
         } catch (error) {
             console.error("Chat API Error:", error);
@@ -229,50 +267,73 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 content: "I'm having trouble connecting to the knowledge base right now. Please try again later."
             };
             await addMessage(effectiveBookId, activeId!, errorMsg);
+            setStreamingMessageId(errorMsg.id);
         }
     };
 
     // --- Render ---
 
+    const mobileExpandedClasses = isMobile && isExpanded ? 'shadow-[0_-8px_30px_rgba(0,0,0,0.12)] rounded-t-2xl max-h-[85vh]' : '';
+    const backgroundClass = isMinimal ? 'bg-transparent' : 'bg-white';
+
+    // Height logic:
+    // Minimal: h-auto (just input)
+    // Mobile Expanded: h-auto but constrained by max-h-[85vh] (shrink wraps or scrolls)
+    // Desktop: h-full
+    const heightClass = isMinimal ? 'h-auto' : (isMobile ? 'h-auto' : 'h-full');
+
     return (
         <div
-            className={`shrink-0 text-zinc-900 flex flex-col h-full transition-[width,opacity] duration-300 ease-in-out overflow-hidden bg-white ${isOpen ? 'opacity-100' : 'w-0 opacity-0 border-none'}`}
-            style={{ width: isOpen ? width : 0 }}
+            className={`shrink-0 text-zinc-900 flex flex-col transition-[width,opacity] duration-300 ease-in-out overflow-hidden ${backgroundClass} ${mobileExpandedClasses} ${isOpen ? 'opacity-100' : 'w-0 opacity-0 border-none'} ${heightClass}`}
+            style={{ width: isOpen ? (isMobile ? '100%' : width) : 0 }}
         >
-            {/* Main Navigation Toggles */}
-            <div className="flex items-center gap-1 p-2 border-b border-zinc-100 bg-white shrink-0 justify-center">
-                <button
-                    onClick={() => handleSetViewMode('chat')}
-                    className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-2 rounded-md text-xs font-medium transition-colors ${effectiveViewMode === 'chat' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}`}
-                >
-                    <MessageSquare size={14} />
-                    Chat
-                </button>
-                <button
-                    onClick={() => handleSetViewMode('highlights')}
-                    className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-2 rounded-md text-xs font-medium transition-colors ${effectiveViewMode === 'highlights' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}`}
-                >
-                    <Highlighter size={14} />
-                    Highlights
-                </button>
-                <button
-                    onClick={() => handleSetViewMode('notes')}
-                    className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-2 rounded-md text-xs font-medium transition-colors ${effectiveViewMode === 'notes' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}`}
-                >
-                    <NotebookPen size={14} />
-                    Notes
-                </button>
-            </div>
+            {/* Main Navigation Toggles - Hidden in minimal mode */}
+            {!isMinimal && (
+                <div className="flex items-center gap-1 p-2 border-b border-zinc-100 bg-white shrink-0 justify-center relative">
+                    <button
+                        onClick={() => handleSetViewMode('chat')}
+                        className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-2 rounded-md text-xs font-medium transition-colors ${effectiveViewMode === 'chat' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}`}
+                    >
+                        <MessageSquare size={14} />
+                        Chat
+                    </button>
+                    <button
+                        onClick={() => handleSetViewMode('highlights')}
+                        className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-2 rounded-md text-xs font-medium transition-colors ${effectiveViewMode === 'highlights' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}`}
+                    >
+                        <Highlighter size={14} />
+                        Highlights
+                    </button>
+                    <button
+                        onClick={() => handleSetViewMode('notes')}
+                        className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-2 rounded-md text-xs font-medium transition-colors ${effectiveViewMode === 'notes' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}`}
+                    >
+                        <NotebookPen size={14} />
+                        Notes
+                    </button>
+
+                    {/* Mobile Collapse Button */}
+                    {isMobile && isExpanded && (
+                        <button
+                            onClick={() => setIsExpanded(false)}
+                            className="bg-zinc-100 p-1.5 rounded-full hover:bg-zinc-200 ml-1"
+                            title="Minimize"
+                        >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-chevron-down"><path d="m6 9 6 6 6-6" /></svg>
+                        </button>
+                    )}
+                </div>
+            )}
 
             {/* Content Area */}
-            <div className="flex-1 overflow-hidden relative flex flex-col">
-                {effectiveViewMode === 'highlights' ? (
+            <div className={`flex-1 overflow-hidden relative flex flex-col ${isMinimal ? 'h-auto' : ''}`}>
+                {effectiveViewMode === 'highlights' && !isMinimal ? (
                     <HighlightsView
                         annotations={annotations}
                         toc={toc}
                         onNavigate={onNavigate}
                     />
-                ) : effectiveViewMode === 'notes' ? (
+                ) : effectiveViewMode === 'notes' && !isMinimal ? (
                     <NotesView
                         notes={notes}
                         activeNoteId={effectiveActiveNoteId}
@@ -329,6 +390,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         onNavigate={onNavigate || (() => { })}
                         onSwitchBook={onSwitchBook || (() => { })}
                         onOpenNote={handleSetActiveNoteId}
+                        isMinimal={isMinimal}
+                        streamingMessageId={streamingMessageId}
+                        onStreamComplete={() => setStreamingMessageId(null)}
                     />
                 )}
             </div>

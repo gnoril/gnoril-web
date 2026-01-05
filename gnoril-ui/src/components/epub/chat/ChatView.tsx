@@ -28,6 +28,9 @@ interface ChatViewProps {
     onOpenNote: (id: string) => void;
 
     initialSelectedSegments?: SelectedSegment[];
+    isMinimal?: boolean;
+    streamingMessageId?: string | null;
+    onStreamComplete?: () => void;
 }
 
 const flattenTOC = (items: TOCItem[]): TOCItem[] => {
@@ -59,7 +62,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
     onNavigate,
     onSwitchBook,
     onOpenNote,
-    initialSelectedSegments = []
+    initialSelectedSegments = [],
+    isMinimal = false,
+    streamingMessageId,
+    onStreamComplete
 }) => {
     // Input State
     const [inputValue, setInputValue] = useState('');
@@ -106,8 +112,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
     };
 
     useEffect(() => {
-        scrollToBottom();
-    }, [messages]);
+        if (!isMinimal) {
+            scrollToBottom();
+        }
+    }, [messages, isMinimal]);
 
     // ============ Handlers ============
 
@@ -218,53 +226,56 @@ export const ChatView: React.FC<ChatViewProps> = ({
     };
 
     return (
-        <div className="flex flex-col h-full overflow-hidden">
-            {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-4 scrollbar-none">
-                <style>{`.scrollbar-none::-webkit-scrollbar { display: none; }`}</style>
 
-                {/* Session List (Sticky or Scrolled?) - Original was above input. */}
-                {/* We render messages here */}
+        <div className={`flex flex-col overflow-hidden ${isMinimal ? 'h-auto' : 'h-full'}`}>
+            {/* Messages Area - Hidden in minimal mode */}
+            {!isMinimal && (
+                <div className="flex-1 overflow-y-auto p-4 scrollbar-none">
+                    <style>{`.scrollbar-none::-webkit-scrollbar { display: none; }`}</style>
 
-                {messages.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-foreground/30 text-center p-8 space-y-4">
-                        <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-2">
-                            <img src="/d.png" alt="Gnoril Logo" className="w-12 h-12 rounded-full opacity-50 grayscale" />
+                    {messages.length === 0 ? (
+                        <div className="h-full flex flex-col items-center justify-center text-foreground/30 text-center p-8 space-y-4">
+                            <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-2">
+                                <img src="/d.png" alt="Gnoril Logo" className="w-12 h-12 rounded-full opacity-50 grayscale" />
+                            </div>
+                            <div>
+                                <p className="text-sm font-medium text-foreground/50">No messages yet</p>
+                                <p className="text-xs text-foreground/30 mt-1 max-w-[200px]">
+                                    Ask questions about the book, or use tags like #Chapter1 or @Highlight to reference content.
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <p className="text-sm font-medium text-foreground/50">No messages yet</p>
-                            <p className="text-xs text-foreground/30 mt-1 max-w-[200px]">
-                                Ask questions about the book, or use tags like #Chapter1 or @Highlight to reference content.
-                            </p>
-                        </div>
-                    </div>
-                ) : (
-                    messages.map((msg, idx) => {
-                        const isLastAssistantMessage = idx === messages.length - 1 && msg.role === 'assistant';
+                    ) : (
+                        messages.map((msg) => {
+                            const isStreaming = msg.id === streamingMessageId;
 
-                        return (
-                            <MessageBubble
-                                key={msg.id}
-                                message={msg}
-                                onTagClick={handleTagClick}
-                                getTooltip={getTagTooltip}
-                                isStreaming={isLastAssistantMessage}
-                            />
-                        );
-                    })
-                )}
-                <div ref={messagesEndRef} />
-            </div>
+                            return (
+                                <MessageBubble
+                                    key={msg.id}
+                                    message={msg}
+                                    onTagClick={handleTagClick}
+                                    getTooltip={getTagTooltip}
+                                    isStreaming={isStreaming}
+                                    onStreamComplete={onStreamComplete}
+                                />
+                            );
+                        })
+                    )}
+                    <div ref={messagesEndRef} />
+                </div>
+            )}
 
             {/* Input & Sessions Area */}
             <div className="p-4 bg-transparent shrink-0 relative z-20">
-                <SessionList
-                    sessions={sessions}
-                    currentSessionId={currentSessionId}
-                    onSelect={onSessionChange}
-                    onNew={onNewSession}
-                    onDeleteAll={onDeleteAllSessions}
-                />
+                {!isMinimal && (
+                    <SessionList
+                        sessions={sessions}
+                        currentSessionId={currentSessionId}
+                        onSelect={onSessionChange}
+                        onNew={onNewSession}
+                        onDeleteAll={onDeleteAllSessions}
+                    />
+                )}
 
                 {searchMode !== 'none' ? (
                     <MentionSearch
@@ -310,4 +321,5 @@ export const ChatView: React.FC<ChatViewProps> = ({
             </div>
         </div>
     );
+
 };

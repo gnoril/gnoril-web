@@ -87,7 +87,18 @@ export const ReaderLayout: React.FC<ReaderLayoutProps> = ({
 
                 {isSidebarOpen && !forceHideSidebar && (
                     <div
-                        className="relative shrink-0 transition-all duration-300 w-full lg:w-[var(--sidebar-width)] h-[40%] lg:h-full border-t lg:border-t-0 lg:border-l border-zinc-200"
+                        className="
+                            transition-all duration-300 border-zinc-200 lg:bg-white
+                            
+                            /* Mobile: Overlay at bottom, auto height based on content. Transparent to let input float. */
+                            absolute bottom-0 left-0 right-0 z-40 
+                            w-full h-auto max-h-[85vh]
+                            /* Removed border-t and shadow-none for transparent look on mobile */
+
+                            /* Desktop: Static sidebar, full height */
+                            lg:static lg:h-full lg:w-[var(--sidebar-width)] 
+                            lg:border-t-0 lg:border-l lg:shadow-none
+                        "
                         style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
                     >
                         {/* Drag Handle (Desktop Only) */}
