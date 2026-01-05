@@ -1,8 +1,7 @@
 import type { Message } from '@/types/chat'; // Assuming types moved to @/types/chat
 import React, { useState, useEffect, useRef } from 'react';
 import { TagRenderer } from './TagRenderer';
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { BookOpen } from "lucide-react";
+
 
 interface MessageBubbleProps {
     message: Message;
