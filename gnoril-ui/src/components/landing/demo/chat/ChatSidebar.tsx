@@ -4,7 +4,7 @@ import { useUIStore } from '@/stores';
 import { ChatView } from './ChatView';
 import { NotesView } from './NotesView';
 import { HighlightsView } from './HighlightsView';
-import { FiMessageSquare, FiBook, FiBookmark } from 'react-icons/fi';
+import { FiMessageSquare, FiBookmark } from 'react-icons/fi';
 import { Button } from "@/components/ui/button";
 import type { TOCItem } from '@/types';
 

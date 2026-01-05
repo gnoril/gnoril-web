@@ -39,7 +39,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
         // It's a heuristic.
         // Actually, matching "non-whitespace" is easiest.
 
-        return content.replace(/(^|[\s])([@#%&][\w\d\-\._]+)/g, (match, prefix, tag) => {
+        return content.replace(/(^|[\s])([@#%&][\w\d\-\._]+)/g, (_, prefix, tag) => {
             return `${prefix}[${tag}](tag:${tag})`;
         });
     }, [content]);
