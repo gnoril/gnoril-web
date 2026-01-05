@@ -9,3 +9,6 @@ cerebras-cloud-sdk
 fastembed
 scikit-learn
 google-cloud-storage
+langgraph
+langchain
+langchain-community

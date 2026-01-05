@@ -27,6 +27,7 @@ _passage_embs_expected = os.path.join(DATA_DIR, "passage_embeddings.npy")
 PASSAGE_EMBS_FILE = _passage_embs_expected if os.path.exists(_passage_embs_expected) else _passage_embs_actual
 
 PASSAGES_FILE = os.path.join(DATA_DIR, "passages.json")
+CHAPTER_SUMMARIES_FILE = os.path.join(DATA_DIR, "chapter_summaries.json")
 
 # Model Configuration
 EMBEDDING_MODEL_NAME = os.environ.get("EMBEDDING_MODEL", "jinaai/jina-embeddings-v2-small-en")
