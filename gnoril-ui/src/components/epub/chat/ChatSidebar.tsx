@@ -177,6 +177,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         }
     }
 
+    const [isProcessing, setIsProcessing] = useState(false);
+
     // Chat Message Handler
     const handleSendMessage = async (text: string, _images: string[], segments: { text: string; cfiRange: string }[], refs: Record<string, string>) => {
         // Just expand if needed
@@ -218,6 +220,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             const newTitle = text.slice(0, 30).trim() + (text.length > 30 ? '...' : '');
             updateChatSession(effectiveBookId, activeId, { title: newTitle });
         }
+
+        setIsProcessing(true); // START LOADING
 
         // 4. Call RAG API
         try {
@@ -268,6 +272,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             };
             await addMessage(effectiveBookId, activeId!, errorMsg);
             setStreamingMessageId(errorMsg.id);
+        } finally {
+            setIsProcessing(false); // STOP LOADING
         }
     };
 
@@ -393,6 +399,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         isMinimal={isMinimal}
                         streamingMessageId={streamingMessageId}
                         onStreamComplete={() => setStreamingMessageId(null)}
+                        isProcessing={isProcessing}
                     />
                 )}
             </div>

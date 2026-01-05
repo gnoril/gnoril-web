@@ -14,7 +14,7 @@ export function Navbar() {
             </div>
 
             <div className="flex items-center gap-4">
-                <Button variant="default" size="sm" className="hidden sm:inline-flex cursor-not-allowed bg-black text-white hover:bg-black/90 opacity-70 disabled:opacity-70" disabled>
+                <Button variant="default" size="sm" className="hidden sm:inline-flex cursor-not-allowed bg-black text-white hover:bg-black/90 disabled:opacity-100" disabled>
                     Coming Soon
                 </Button>
             </div>

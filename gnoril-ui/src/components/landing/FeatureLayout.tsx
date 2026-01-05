@@ -10,7 +10,7 @@ export function FeatureLayout() {
                 <div className="text-center mb-12">
                     <h2 className="text-3xl md:text-6xl font-bold tracking-tight mb-6 text-white">
                         <span className="text-transparent bg-clip-text bg-gradient-to-r from-zinc-200 to-zinc-500">
-                            Think in Context
+                            Engage with Context
                         </span>
                     </h2>
                     <p className="text-zinc-400 max-w-2xl mx-auto text-lg font-light">
@@ -22,7 +22,7 @@ export function FeatureLayout() {
                 {/* Interactive Playground */}
                 <SemanticPlayground />
             </div>
-        </section>
+        </section >
     );
 }
 

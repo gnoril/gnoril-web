@@ -31,6 +31,7 @@ interface ChatViewProps {
     isMinimal?: boolean;
     streamingMessageId?: string | null;
     onStreamComplete?: () => void;
+    isProcessing?: boolean;
 }
 
 const flattenTOC = (items: TOCItem[]): TOCItem[] => {
@@ -65,7 +66,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
     initialSelectedSegments = [],
     isMinimal = false,
     streamingMessageId,
-    onStreamComplete
+    onStreamComplete,
+    isProcessing = false
 }) => {
     // Input State
     const [inputValue, setInputValue] = useState('');
@@ -115,7 +117,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
         if (!isMinimal) {
             scrollToBottom();
         }
-    }, [messages, isMinimal]);
+    }, [messages, isMinimal, isProcessing]);
 
     // ============ Handlers ============
 
@@ -261,6 +263,17 @@ export const ChatView: React.FC<ChatViewProps> = ({
                             );
                         })
                     )}
+
+                    {isProcessing && (
+                        <div className="flex flex-col items-start mb-4">
+                            <div className="bg-white/5 text-foreground rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 bg-primary/50 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                                <span className="w-1.5 h-1.5 bg-primary/50 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                                <span className="w-1.5 h-1.5 bg-primary/50 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                            </div>
+                        </div>
+                    )}
+
                     <div ref={messagesEndRef} />
                 </div>
             )}
