@@ -43,14 +43,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({ toc, onNavigate, curre
                     <FiMessageSquare /> Chat
                 </Button>
                 <Button
-                    variant={viewMode === 'notes' ? 'secondary' : 'ghost'}
-                    size="sm"
-                    className="flex-1 gap-2 text-xs font-medium"
-                    onClick={() => setViewMode('notes')}
-                >
-                    <FiBook /> Notes
-                </Button>
-                <Button
                     variant={viewMode === 'highlights' ? 'secondary' : 'ghost'}
                     size="sm"
                     className="flex-1 gap-2 text-xs font-medium"

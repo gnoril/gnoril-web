@@ -1,6 +1,6 @@
 import type { Message } from '@/types/chat'; // Assuming types moved to @/types/chat
 import React, { useState, useEffect, useRef } from 'react';
-import { TagRenderer } from './TagRenderer';
+import { MarkdownRenderer } from './MarkdownRenderer';
 
 
 interface MessageBubbleProps {
@@ -26,7 +26,7 @@ const useStreamingText = (text: string, enabled: boolean, onComplete?: () => voi
         }
 
         // Only reset if we are starting a fresh stream for non-empty text
-        if (enabled && index.current === 0 && text.length > 0 && displayedText === '') {
+        if (enabled && index.current === 0 && text.length > 0) {
             setDisplayedText('');
             setIsComplete(false);
         }
@@ -99,7 +99,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
 
                 {/* Message Content */}
                 <div className="text-sm leading-relaxed break-words whitespace-pre-wrap">
-                    <TagRenderer
+                    <MarkdownRenderer
                         content={displayedText}
                         refs={message.refs}
                         onTagClick={onTagClick}
