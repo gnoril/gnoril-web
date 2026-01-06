@@ -184,7 +184,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
         // 4. Call RAG API
         try {
-            const apiUrl = import.meta.env.VITE_RAG_API_URL || 'http://localhost:8081/rag_chat';
+            // Helper to get env vars from window.ENV (runtime) or import.meta.env (build time/dev)
+            const getEnv = (key: string) => {
+                if (typeof window !== 'undefined' && (window as any).ENV && (window as any).ENV[key]) {
+                    return (window as any).ENV[key];
+                }
+                return import.meta.env[key] || '';
+            };
+            const apiUrl = getEnv('VITE_RAG_API_URL') || 'http://localhost:8081/rag_chat';
 
             // Prepare context
             const contextPayload = {

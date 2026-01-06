@@ -1,6 +1,14 @@
 import { create } from 'zustand';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+// Helper to get env vars from window.ENV (runtime) or import.meta.env (build time/dev)
+const getEnv = (key: string) => {
+    if (typeof window !== 'undefined' && (window as any).ENV && (window as any).ENV[key]) {
+        return (window as any).ENV[key];
+    }
+    return import.meta.env[key] || '';
+};
+
+const API_BASE_URL = getEnv('VITE_API_BASE_URL');
 
 interface User {
     id: string;
