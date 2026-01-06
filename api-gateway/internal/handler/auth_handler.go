@@ -32,6 +32,7 @@ type AuthHandler struct {
 	RedirectURI        string // This service's callback (e.g., http://localhost:8085/auth/callback)
 	PostLogoutRedirect string
 	FrontendURL        string
+	CookieDomain       string // Domain for cookies (e.g., ".gnoril.com" for cross-subdomain)
 	IsProduction       bool
 }
 
@@ -70,6 +71,10 @@ func NewAuthHandler() *AuthHandler {
 	appEnv := os.Getenv("APP_ENV")
 	isProduction := appEnv == "production"
 
+	// Cookie domain for cross-subdomain sharing (e.g., ".gnoril.com")
+	cookieDomain := os.Getenv("COOKIE_DOMAIN")
+	// If not set, cookies will only work on the exact domain that sets them
+
 	return &AuthHandler{
 		ClientID:           clientID,
 		ProjectID:          projectID,
@@ -78,6 +83,7 @@ func NewAuthHandler() *AuthHandler {
 		RedirectURI:        redirectURI,
 		PostLogoutRedirect: frontendURL, // Redirect to frontend root after logout
 		FrontendURL:        frontendURL,
+		CookieDomain:       cookieDomain,
 		IsProduction:       isProduction,
 	}
 }
@@ -240,7 +246,8 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
 		Value:    tokenRes.AccessToken,
-		Path:     "/", // Valid for entire API
+		Path:     "/",            // Valid for entire API
+		Domain:   h.CookieDomain, // For cross-subdomain (e.g., ".gnoril.com")
 		Expires:  time.Now().Add(time.Duration(tokenRes.ExpiresIn) * time.Second),
 		HttpOnly: true,
 		Secure:   h.IsProduction, // Set to true if using HTTPS
@@ -252,6 +259,7 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		Name:     "gnoril_id_token",
 		Value:    tokenRes.IDToken,
 		Path:     "/",
+		Domain:   h.CookieDomain,
 		Expires:  time.Now().Add(time.Duration(tokenRes.ExpiresIn) * time.Second),
 		HttpOnly: true,
 		Secure:   h.IsProduction,
