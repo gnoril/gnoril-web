@@ -75,10 +75,21 @@ func NewMiddleware() (*Middleware, error) {
 
 	// 1. Initialize Zitadel Authorizer (Core Logic)
 	// We use the generic Authorizer using Introspection Context
-	// zitadel.WithInsecure is used for non-TLS (http://) connections
+	// Use TLS by default (production). Set ZITADEL_INSECURE=true for local dev with Docker.
+	insecure := os.Getenv("ZITADEL_INSECURE") == "true"
+
+	var zitadelOpts []zitadel.Option
+	if insecure {
+		slog.Info("Using insecure (HTTP) connection to Zitadel", "domain", domain, "port", port)
+		zitadelOpts = append(zitadelOpts, zitadel.WithInsecure(port))
+	} else {
+		slog.Info("Using secure (HTTPS) connection to Zitadel", "domain", domain)
+		// For secure connections, no port option needed - uses standard HTTPS (443)
+	}
+
 	authZ, err := authorization.New[*oauth.IntrospectionContext](
 		context.Background(),
-		zitadel.New(domain, zitadel.WithInsecure(port)),
+		zitadel.New(domain, zitadelOpts...),
 		oauth.DefaultAuthorization(keyPath),
 	)
 
@@ -89,7 +100,7 @@ func NewMiddleware() (*Middleware, error) {
 	// 2. Initialize HTTP Middleware Interceptor (HTTP Wrapper)
 	interceptor := http_mw.New(authZ)
 
-	slog.Info("Zitadel Auth Middleware initialized (Introspection)", "domain", domain)
+	slog.Info("Zitadel Auth Middleware initialized (Introspection)", "domain", domain, "insecure", insecure)
 
 	return &Middleware{
 		interceptor: interceptor,
