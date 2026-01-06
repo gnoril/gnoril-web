@@ -50,11 +50,11 @@ export function Hero() {
                         <span>v0.0.34 Alpha</span>
                     </div>
                     <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-zinc-900 mb-6">
-                        <AnimatedWord /> at the <br className="hidden md:block" />
-                        <span className="inline-block bg-gradient-to-br from-zinc-800 via-zinc-500 to-zinc-800 bg-clip-text text-transparent pb-2">Speed of Thought.</span>
+                        Your AI <br className="hidden md:block" />
+                        <span className="inline-block bg-gradient-to-br from-zinc-800 via-zinc-500 to-zinc-800 bg-clip-text text-transparent pb-2">Study Workspace</span>
                     </h1>
                     <p className="text-lg md:text-xl text-zinc-600 max-w-2xl mx-auto mb-16 leading-relaxed">
-                        Your knowledge companion, rooted in what you've already learned, growing with every page.
+                        Read, write, research, and remember—all in one place. AI helps you understand deeply and retain what matters.
                     </p>
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
