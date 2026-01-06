@@ -70,13 +70,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     const {
         createSession,
         addMessage,
-        updateChatSession,
         deleteChatSession,
-        getChatSessions,
         addNote,
         updateNote,
         deleteNote,
-
     } = useBookStore();
 
     const {

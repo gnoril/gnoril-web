@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import type { Message, ChatSession, TOCItem, Annotation, Note, SearchMode, SelectedSegment } from '@/types';
 import { useTagNavigation } from '@/hooks';
 import { MessageBubble } from './MessageBubble';

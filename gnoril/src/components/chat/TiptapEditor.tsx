@@ -20,7 +20,7 @@ import { MermaidExtension } from '../extensions/MermaidExtension';
 import { TextStyle } from '@tiptap/extension-text-style';
 import { Color } from '@tiptap/extension-color';
 import Highlight from '@tiptap/extension-highlight';
-import { useBookStore } from '@/stores';
+// import { useBookStore } from '@/stores';
 import type { TOCItem, Annotation, Note } from '@/types';
 
 import {
@@ -268,7 +268,7 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
     const instanceId = useRef(`editor_${Math.random().toString(36).substr(2, 9)}`).current;
 
     // Global data
-    const books = useBookStore(state => state.books);
+    // const books = useBookStore(state => state.books);
 
     // Refs for extensions
     const tocRef = useRef(props.toc);
@@ -499,7 +499,7 @@ export const TiptapEditor: React.FC<TiptapEditorProps> = (props) => {
             attributes: {
                 class: 'prose prose-invert prose-sm max-w-none focus:outline-none min-h-[200px] robust-cursor ' + (props.minimal ? 'minimal-editor' : ''),
             },
-            handleClickOn: (view, pos, node, nodePos, event, direct) => {
+            handleClickOn: (_view, _pos, node, _nodePos, _event, _direct) => {
                 const attrs = node.attrs;
                 if (node.type.name === 'chapterMention' && attrs.id && props.onNavigate) {
                     props.onNavigate(attrs.id);
