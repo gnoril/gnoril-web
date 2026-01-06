@@ -17,7 +17,7 @@ function AnimatedWord() {
     }, []);
 
     return (
-        <span className="inline-block align-baseline" style={{ minWidth: '9rem' }}>
+        <span className="inline-flex items-center">
             <AnimatePresence mode="wait">
                 <motion.span
                     key={WORDS[index]}
@@ -38,7 +38,7 @@ export function Hero() {
     return (
         <section className="relative min-h-screen flex flex-col items-center justify-center pt-48 pb-32 overflow-hidden">
 
-            {/* Content */}
+            {/* Content *) */}
             <div className="container px-4 text-center z-10 max-w-4xl mx-auto mb-16">
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}
@@ -48,9 +48,12 @@ export function Hero() {
                     <div className="inline-flex items-center rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-600 mb-12 shadow-sm">
                         <span>v0.0.34 Alpha</span>
                     </div>
-                    <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-zinc-900 mb-6">
-                        Your AI <AnimatedWord /> <br className="hidden md:block" />
-                        <span className="inline-block bg-gradient-to-br from-zinc-800 via-zinc-500 to-zinc-800 bg-clip-text text-transparent pb-2">Workspace</span>
+                    <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-zinc-900 mb-6 flex flex-wrap items-center justify-center gap-x-3">
+                        <motion.span layout transition={{ duration: 0.5, ease: "easeInOut" }}>Your AI</motion.span>
+                        <AnimatedWord />
+                        <motion.span layout transition={{ duration: 0.5, ease: "easeInOut" }} className="w-full md:w-auto">
+                            <span className="inline-block bg-gradient-to-br from-zinc-800 via-zinc-500 to-zinc-800 bg-clip-text text-transparent pb-2">Workspace</span>
+                        </motion.span>
                     </h1>
                     <p className="text-lg md:text-xl text-zinc-600 max-w-2xl mx-auto mb-16 leading-relaxed">
                         Read, write, research, and remember—all in one place. AI helps you understand deeply and retain what matters.
