@@ -13,7 +13,8 @@ import {
     Code2,
     Sigma,
     FileText,
-    BarChart3
+    BarChart3,
+    AtSign
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -38,7 +39,7 @@ const FEATURES: FeatureSection[] = [
         bgColor: 'bg-zinc-100',
         borderColor: 'border-zinc-300',
         gradient: 'from-zinc-400 to-zinc-600',
-        description: 'Visualize complex workflows and relationships with simple text syntax.',
+        description: 'Ask for flowcharts, get instant diagrams. Complex workflows become clear with simple text syntax.',
         content: `## Visual Thinking
 
 Complexity requires visualization. With Mermaid diagrams, you can express complex relationships in simple text.
@@ -56,7 +57,7 @@ Diagrams are rendered instantly as you type.
         bgColor: 'bg-zinc-100',
         borderColor: 'border-zinc-300',
         gradient: 'from-zinc-400 to-zinc-600',
-        description: 'Syntax highlighting for over 100 languages with intelligent formatting.',
+        description: 'Get help formatting and explaining code. Intelligent syntax highlighting for 100+ languages.',
         content: `## Algorithms in Context
 
 We can describe the logic and then show it.
@@ -78,7 +79,7 @@ def optimize_workflow(tasks):
         bgColor: 'bg-zinc-100',
         borderColor: 'border-zinc-300',
         gradient: 'from-zinc-400 to-zinc-600',
-        description: 'Professional-grade LaTeX typesetting with live preview.',
+        description: 'Request equations in plain text, see them beautifully rendered. Professional LaTeX typesetting.',
         content: `## The Language of the Universe
 
 Einstein's famous equation **E = mc²** changed physics forever.
@@ -98,7 +99,7 @@ Type LaTeX between dollar signs for instant rendering.
         bgColor: 'bg-zinc-100',
         borderColor: 'border-zinc-300',
         gradient: 'from-zinc-400 to-zinc-600',
-        description: 'A writing experience that stays out of your way until you need it.',
+        description: 'Let it draft structure while you focus on ideas. A writing experience that adapts to your needs.',
         content: `## The Art of Note Taking
 
 > "Notes are the building blocks of knowledge."
@@ -119,7 +120,7 @@ We support all standard **Markdown** features:
         bgColor: 'bg-zinc-100',
         borderColor: 'border-zinc-300',
         gradient: 'from-zinc-400 to-zinc-600',
-        description: 'Embed beautiful, interactive Chart.js visualizations directly in your notes.',
+        description: 'Generate charts from your data instantly. Beautiful, interactive visualizations in your notes.',
         content: `## Data Visualization
 
 Turn your data into insights with interactive charts.
@@ -127,6 +128,27 @@ Turn your data into insights with interactive charts.
 <chart-diagram config='{"type":"bar","data":{"labels":["Jan","Feb","Mar","Apr","May"],"datasets":[{"label":"Revenue","data":[65,59,80,81,56],"backgroundColor":["rgba(99,102,241,0.5)","rgba(168,85,247,0.5)","rgba(236,72,153,0.5)","rgba(59,130,246,0.5)","rgba(16,185,129,0.5)"]}]}}'></chart-diagram>
 
 Supports bar, line, pie, radar, and more.
+`
+    },
+    {
+        id: 'semantic',
+        label: 'Smart References',
+        icon: AtSign,
+        color: 'text-zinc-900',
+        bgColor: 'bg-zinc-100',
+        borderColor: 'border-zinc-300',
+        gradient: 'from-zinc-400 to-zinc-600',
+        description: 'Direct the AI\'s attention with simple keyboard triggers.',
+        content: `## Control the Context
+
+Use contextual triggers to reference specific content:
+
+- **@** — Reference your highlights  
+- **#** — Jump to chapters
+- **%** — Link to your notes
+- **&** — Cross-reference other books
+
+Type a trigger and search instantly. The AI knows exactly what you're referring to.
 `
     }
 ];
@@ -341,7 +363,7 @@ export function LiveEditorPlayground() {
                         </span>
                     </h2>
                     <p className="text-xl text-zinc-600">
-                        A Markdown editor that writes with you. Diagram complex ideas, visualize data, and let the Agent draft using your library as source material.
+                        AI helps you draft notes from your books. Ask for summaries, comparisons, or diagrams—AI suggests the structure, you add your insights. Always your notes, your voice.
                     </p>
                 </motion.div>
 

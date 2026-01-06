@@ -27,7 +27,9 @@ _passage_embs_expected = os.path.join(DATA_DIR, "passage_embeddings.npy")
 PASSAGE_EMBS_FILE = _passage_embs_expected if os.path.exists(_passage_embs_expected) else _passage_embs_actual
 
 PASSAGES_FILE = os.path.join(DATA_DIR, "passages.json")
+PASSAGES_FILE = os.path.join(DATA_DIR, "passages.json")
 CHAPTER_SUMMARIES_FILE = os.path.join(DATA_DIR, "chapter_summaries.json")
+METADATA_FILE = os.path.join(DATA_DIR, "metadata.json")
 
 # Model Configuration
 EMBEDDING_MODEL_NAME = os.environ.get("EMBEDDING_MODEL", "jinaai/jina-embeddings-v2-small-en")
@@ -45,3 +47,28 @@ if not CEREBRAS_API_KEYS or CEREBRAS_API_KEYS == ['']:
 # Optimization
 CACHE_DIR = os.path.join(BASE_DIR, "opt")
 os.makedirs(CACHE_DIR, exist_ok=True)
+
+# Chapter Number Mapping
+WORD_TO_NUM = {
+    "one": "1", "first": "1", "1": "1",
+    "two": "2", "second": "2", "2": "2",
+    "three": "3", "third": "3", "3": "3",
+    "four": "4", "fourth": "4", "4": "4",
+    "five": "5", "fifth": "5", "5": "5",
+    "six": "6", "sixth": "6", "6": "6",
+    "seven": "7", "seventh": "7", "7": "7",
+    "eight": "8", "eighth": "8", "8": "8",
+    "nine": "9", "ninth": "9", "9": "9",
+    "ten": "10", "tenth": "10", "10": "10",
+    "eleven": "11", "11": "11",
+    "twelve": "12", "12": "12",
+    "thirteen": "13", "13": "13",
+    "fourteen": "14", "14": "14",
+    "fifteen": "15", "15": "15",
+    "sixteen": "16", "16": "16",
+    "seventeen": "17", "17": "17",
+    "eighteen": "18", "18": "18",
+    "nineteen": "19", "19": "19",
+    "twenty": "20", "20": "20", 
+    "twenty-one": "21", "twenty-two": "22", "twenty-three": "23", "twenty-four": "24"
+}

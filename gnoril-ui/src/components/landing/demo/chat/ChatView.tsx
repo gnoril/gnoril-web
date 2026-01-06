@@ -92,6 +92,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
     // --- Actions ---
 
     const handleSendMessage = async () => {
+        console.log("ChatView (Demo) handleSendMessage called", { inputValue, currentSessionId }); // DEBUG LOG
         if ((!inputValue.trim() && attachedImages.length === 0 && selectedSegments.length === 0) || !currentSessionId) return;
 
         const userMessage: Message = {
@@ -114,6 +115,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
         // Call RAG API
         try {
             const apiUrl = import.meta.env.VITE_RAG_API_URL || 'http://localhost:8081/';
+            console.log("Calling RAG API (Demo):", apiUrl); // DEBUG LOG
 
             // Prepare context (extract refs/segments if needed)
             const contextPayload = {
@@ -135,6 +137,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             }
 
             const data = await response.json();
+            console.log("RAG API Response (Demo):", data); // DEBUG LOG
 
             const aiMessage: Message = {
                 id: crypto.randomUUID(),
@@ -145,7 +148,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             await addMessage(currentBookId, currentSessionId, aiMessage);
 
         } catch (error) {
-            console.error("Chat API Error:", error);
+            console.error("Chat API Error (Demo):", error);
             const errorMessage: Message = {
                 id: crypto.randomUUID(),
                 role: 'assistant',

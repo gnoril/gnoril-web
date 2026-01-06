@@ -181,6 +181,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
     // Chat Message Handler
     const handleSendMessage = async (text: string, _images: string[], segments: { text: string; cfiRange: string }[], refs: Record<string, string>) => {
+        console.log("ChatSidebar handleSendMessage:", { text });
         // Just expand if needed
         if (isMobile && !isExpanded) {
             setIsExpanded(true);
@@ -253,6 +254,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             }
 
             const data = await response.json();
+            console.log("RAG API Response (Sidebar):", data);
 
             const aiMsg: Message = {
                 id: generateUUID(),

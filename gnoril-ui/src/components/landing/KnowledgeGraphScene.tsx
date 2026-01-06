@@ -1,7 +1,8 @@
-import { useState, useEffect, Suspense } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Html, Line, ContactShadows } from '@react-three/drei';
+import { useState, useEffect, Suspense, useRef } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { OrbitControls, Html, Line, ContactShadows, Environment, Float } from '@react-three/drei';
 import { forceSimulation, forceLink, forceManyBody, forceCenter } from 'd3-force-3d';
+import * as THREE from 'three';
 
 // --- Data Input in Triple Format ---
 const TRIPLES = [
@@ -77,7 +78,7 @@ function NetworkGraph() {
     useEffect(() => {
         const { nodes, links } = processTriples(TRIPLES);
 
-        // Very tight initial spread - nodes very close together
+        // Very tight initial spread
         nodes.forEach((node) => {
             node.x = (Math.random() - 0.5) * 2;
             node.y = (Math.random() - 0.5) * 2;
@@ -88,15 +89,15 @@ function NetworkGraph() {
         });
 
         const simulation = forceSimulation(nodes as any)
-            .force('link', forceLink(links).id((d: any) => d.id).distance(0.8).strength(0.6))
-            .force('charge', forceManyBody().strength(-25))
-            .force('center', forceCenter(0, 0, 0).strength(0.2))
+            .force('link', forceLink(links).id((d: any) => d.id).distance(0.8).strength(0.5)) // Slightly relaxed for cleaner spread
+            .force('charge', forceManyBody().strength(-30)) // Increased repulsion to prevent overlap
+            .force('center', forceCenter(5, 0, 0).strength(0.2)) // COMPOSITION: Shifted RIGHT (x=5)
             .numDimensions(3)
-            .alphaDecay(0.02)
+            .alphaDecay(0.01)
             .stop();
 
-        // Run a shorter simulation to avoid thread blocking
-        for (let i = 0; i < 80; ++i) {
+        // Run simulation
+        for (let i = 0; i < 150; ++i) { // More iterations for stability
             simulation.tick();
 
             const hasNaN = nodes.some(n =>
@@ -105,12 +106,12 @@ function NetworkGraph() {
             );
 
             if (hasNaN) {
-                // Fallback layout if simulation fails
+                // Fallback
                 nodes.forEach((node, idx) => {
                     const angle = (idx / nodes.length) * Math.PI * 2;
                     const tier = Math.floor(idx / 5);
                     const radius = 2 + tier * 0.5;
-                    node.x = Math.cos(angle) * radius;
+                    node.x = Math.cos(angle) * radius + 5; // Fallback offset
                     node.y = Math.sin(angle) * radius;
                     node.z = (tier - 1) * 1.5;
                 });
@@ -147,9 +148,9 @@ function NetworkGraph() {
                 );
                 const isRelated = hoveredNode ? (source.id === hoveredNode || target.id === hoveredNode || isConnected) : true;
 
-                const opacity = hoveredNode ? (isRelated ? 0.6 : 0.05) : 0.2;
-                const width = hoveredNode ? (isRelated ? 1.5 : 0.5) : 0.8;
-                const color = hoveredNode && isRelated ? "#3b82f6" : "#94a3b8";
+                const opacity = hoveredNode ? (isRelated ? 0.8 : 0.05) : 0.3;
+                const width = hoveredNode ? (isRelated ? 2 : 0.5) : 1;
+                const color = hoveredNode && isRelated ? "#60a5fa" : "#475569"; // Slate-600 default
 
                 return (
                     <Line
@@ -159,6 +160,7 @@ function NetworkGraph() {
                         lineWidth={width}
                         transparent
                         opacity={opacity}
+                        depthWrite={false} // Better for transparency
                     />
                 );
             })}
@@ -173,10 +175,13 @@ function NetworkGraph() {
                 const isNeighbor = hoveredNode && node.neighbors.has(hoveredNode);
                 const isDimmed = hoveredNode && !isHovered && !isNeighbor;
 
-                // Bigger nodes!
-                const baseSize = 0.35 + (node.degree * 0.08);
-                const size = isHovered ? baseSize * 1.5 : baseSize;
-                const color = isHovered ? "#2563eb" : (isNeighbor ? "#60a5fa" : (node.degree > 3 ? "#1e293b" : "#64748b"));
+                // Dynamic size based on importance (degree)
+                const baseSize = 0.4 + (node.degree * 0.1);
+                const size = isHovered ? baseSize * 1.2 : baseSize;
+
+                // Color Palette: Primary nodes darker blue, leaf nodes lighter
+                const baseColor = node.degree > 3 ? "#1e3a8a" : "#3b82f6"; // Blue-900 vs Blue-500
+                const color = isHovered ? "#60a5fa" : (isNeighbor ? "#93c5fd" : baseColor);
 
                 return (
                     <group
@@ -189,37 +194,38 @@ function NetworkGraph() {
                             <sphereGeometry args={[size, 64, 64]} />
                             <meshPhysicalMaterial
                                 color={color}
-                                emissive={isHovered ? "#2563eb" : "#000000"}
-                                emissiveIntensity={isHovered ? 0.5 : 0}
+                                emissive={isHovered ? "#60a5fa" : color}
+                                emissiveIntensity={isHovered ? 0.8 : 0.2}
                                 roughness={0.1}
-                                metalness={0.1}
+                                metalness={0.8} // High reflectivity
                                 clearcoat={1}
                                 clearcoatRoughness={0.1}
                                 reflectivity={1}
+                                envMapIntensity={2}
                                 transmission={0}
                             />
                         </mesh>
 
                         {!isDimmed && (
                             <Html
-                                position={[0, size + 0.15, 0]}
+                                position={[0, size + 0.2, 0]}
                                 center
                                 className="pointer-events-none select-none"
                                 style={{ opacity: isDimmed ? 0 : 1, transition: 'opacity 0.2s' }}
                             >
                                 <div
                                     style={{
-                                        color: '#0f172a',
-                                        fontSize: isHovered ? '12px' : '9px',
+                                        color: '#f8fafc',
+                                        fontSize: isHovered ? '12px' : '10px',
                                         fontWeight: isHovered ? '700' : '600',
                                         fontFamily: 'Inter, sans-serif',
-                                        background: 'rgba(255,255,255,0.85)',
-                                        backdropFilter: 'blur(4px)',
-                                        padding: '3px 8px',
-                                        borderRadius: '12px',
+                                        background: 'rgba(15, 23, 42, 0.8)', // Slate-900 transparent
+                                        backdropFilter: 'blur(8px)',
+                                        padding: '4px 10px',
+                                        borderRadius: '6px',
                                         whiteSpace: 'nowrap',
-                                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-                                        border: '1px solid rgba(255,255,255,0.5)'
+                                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.5)',
+                                        border: '1px solid rgba(148, 163, 184, 0.2)', // Slate-400 border
                                     }}
                                 >
                                     {node.id}
@@ -235,25 +241,36 @@ function NetworkGraph() {
 
 export default function KnowledgeGraphScene() {
     return (
-        <div className="absolute inset-0 z-0 h-full w-full bg-zinc-50">
+        <div className="absolute inset-0 z-0 h-full w-full bg-transparent">
             <Canvas
                 shadows
-                camera={{ position: [0, 0, 10], fov: 50 }}
+                camera={{ position: [0, 0, 15], fov: 45 }} // Moved camera back slightly
                 style={{ background: 'transparent' }}
+                dpr={[1, 2]} // High DPI
             >
                 <Suspense fallback={null}>
-                    {/* Environment removed to prevent fetch errors. Using lights for illumination. */}
-                    <ambientLight intensity={0.8} />
-                    <hemisphereLight intensity={0.5} groundColor="#f0f0f0" />
-                    <pointLight position={[20, 20, 20]} intensity={1.5} castShadow shadow-mapSize={[1024, 1024]} />
-                    <pointLight position={[-10, 10, -10]} intensity={0.8} color="#60a5fa" />
-                    <spotLight position={[0, 15, 0]} angle={0.3} penumbra={1} intensity={1} castShadow />
+                    {/* Realistic Lighting Environment */}
+                    <Environment preset="city" />
 
-                    <OrbitControls enableZoom={true} enablePan={true} autoRotate={true} autoRotateSpeed={0.2} maxDistance={30} minDistance={3} />
+                    {/* Additional Accent Lights */}
+                    <ambientLight intensity={0.2} />
+                    <pointLight position={[10, 10, 10]} intensity={1} color="#3b82f6" />
+                    <pointLight position={[-10, -10, -10]} intensity={0.5} color="#ec4899" /> {/* Subtle pink rim light */}
 
-                    <NetworkGraph />
+                    <Float speed={2} rotationIntensity={0.5} floatIntensity={0.5}>
+                        <NetworkGraph />
+                    </Float>
 
-                    <ContactShadows position={[0, -6, 0]} opacity={0.4} scale={30} blur={2} far={8} color="#000000" />
+                    <OrbitControls
+                        enableZoom={false}
+                        enablePan={false}
+                        autoRotate={true}
+                        autoRotateSpeed={0.5}
+                        maxPolarAngle={Math.PI / 1.5}
+                        minPolarAngle={Math.PI / 3}
+                    />
+
+                    <ContactShadows position={[0, -6, 0]} opacity={0.4} scale={40} blur={2.5} far={4.5} color="#000000" />
                 </Suspense>
             </Canvas>
         </div>

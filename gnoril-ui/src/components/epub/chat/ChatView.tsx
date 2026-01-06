@@ -241,7 +241,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                 <img src="/d.png" alt="Gnoril Logo" className="w-12 h-12 rounded-full opacity-50 grayscale" />
                             </div>
                             <div>
-                                <p className="text-sm font-medium text-foreground/50">No messages yet</p>
+                                <p className="text-sm font-medium text-foreground/50">Start a conversation</p>
                                 <p className="text-xs text-foreground/30 mt-1 max-w-[200px]">
                                     Ask questions about the book, or use tags like #Chapter1 or @Highlight to reference content.
                                 </p>

@@ -102,7 +102,7 @@ export const MentionSearch: React.FC<MentionSearchProps> = ({
                 )}
                 {(mode === 'notes' || mode === 'external_notes') && (
                     <>
-                        <div className="text-[10px] text-yellow-300/80 mb-1">📝 Note</div>
+                        <div className="text-[10px] text-yellow-600 dark:text-yellow-300/80 mb-1">📝 Note</div>
                         <div className="text-xs text-foreground/80 leading-relaxed">
                             {(item as Note).title || 'Untitled'}
                         </div>
@@ -118,11 +118,11 @@ export const MentionSearch: React.FC<MentionSearchProps> = ({
                             />
                         ) : (
                             <div className="w-10 h-14 bg-purple-500/20 rounded border border-border flex items-center justify-center shrink-0">
-                                <BookOpen size={16} className="text-purple-300/50" />
+                                <BookOpen size={16} className="text-purple-600 dark:text-purple-300/50" />
                             </div>
                         )}
                         <div className="flex-1 min-w-0 flex flex-col justify-center">
-                            <div className="text-[10px] text-purple-300/80 mb-0.5 uppercase tracking-wider">Book</div>
+                            <div className="text-[10px] text-purple-600 dark:text-purple-300/80 mb-0.5 uppercase tracking-wider">Book</div>
                             <div className="text-xs text-foreground/90 font-medium truncate leading-tight mb-0.5">
                                 {(item as any).label}
                             </div>
@@ -147,7 +147,7 @@ export const MentionSearch: React.FC<MentionSearchProps> = ({
     };
 
     return (
-        <div className="bg-background/60 backdrop-blur-sm border border-border rounded-xl p-1 animate-in fade-in zoom-in-95 duration-150 shadow-lg">
+        <div className="bg-white dark:bg-background/60 dark:backdrop-blur-sm border border-zinc-200 dark:border-border rounded-xl p-1 animate-in fade-in zoom-in-95 duration-150 shadow-lg">
             {/* Search Header */}
             <div className="flex items-center gap-1 mb-1">
                 <input
@@ -180,25 +180,25 @@ export const MentionSearch: React.FC<MentionSearchProps> = ({
                         if (isSelected) {
                             switch (mode) {
                                 case 'chapter':
-                                    activeClass = 'bg-blue-500/20 text-blue-100';
+                                    activeClass = 'bg-blue-500/20 !text-blue-800 dark:!text-blue-100';
                                     break;
                                 case 'highlight':
                                 case 'external_highlights':
-                                    activeClass = 'bg-green-500/20 text-green-100';
+                                    activeClass = 'bg-green-500/20 !text-green-800 dark:!text-green-100';
                                     break;
                                 case 'notes':
                                 case 'external_notes':
-                                    activeClass = 'bg-yellow-500/20 text-yellow-100';
+                                    activeClass = 'bg-yellow-500/20 !text-yellow-800 dark:!text-yellow-100';
                                     break;
                                 case 'books':
                                 case 'context_menu':
-                                    activeClass = 'bg-purple-500/20 text-purple-100';
+                                    activeClass = 'bg-purple-500/20 !text-purple-800 dark:!text-purple-100';
                                     break;
                                 default:
-                                    activeClass = 'bg-white/10 text-foreground';
+                                    activeClass = 'bg-muted text-foreground';
                             }
                         } else {
-                            activeClass = 'text-foreground/50 hover:bg-white/5 hover:text-foreground/90';
+                            activeClass = 'text-foreground/70 hover:bg-muted/50 hover:text-foreground';
                         }
 
                         return (

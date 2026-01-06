@@ -1,9 +1,11 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Navbar } from "./components/landing/Navbar";
 import { Hero } from "./components/landing/Hero";
-import { FeatureLayout } from "./components/landing/FeatureLayout";
-import { LiveEditorPlayground } from "./components/landing/LiveEditorPlayground";
 import { KnowledgeGraph } from "./components/landing/KnowledgeGraph";
+import { LiveEditorPlayground } from "./components/landing/LiveEditorPlayground";
+import { MemorySection } from "./components/landing/MemorySection";
+import { GroundedTruthSection } from "./components/landing/GroundedTruthSection";
+import { CTASection } from "./components/landing/CTASection";
 import { Footer } from "./components/landing/Footer";
 import { PrivacyPolicy } from "./components/legal/PrivacyPolicy";
 import { TermsOfService } from "./components/legal/TermsOfService";
@@ -14,9 +16,11 @@ function LandingPage() {
       <Navbar />
       <main>
         <Hero />
-        <FeatureLayout />
-        <LiveEditorPlayground />
         <KnowledgeGraph />
+        <GroundedTruthSection />
+        <MemorySection />
+        <LiveEditorPlayground />
+        <CTASection />
       </main>
       <Footer />
     </div>
