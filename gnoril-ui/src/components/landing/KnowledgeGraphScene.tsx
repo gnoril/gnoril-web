@@ -186,8 +186,6 @@ function NetworkGraph() {
                     <group
                         key={node.id}
                         position={[node.x, node.y, node.z || 0]}
-                        onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; setHoveredNode(node.id); }}
-                        onPointerOut={() => { document.body.style.cursor = 'auto'; setHoveredNode(null); }}
                     >
                         <mesh castShadow receiveShadow>
                             <sphereGeometry args={[size, 64, 64]} />
