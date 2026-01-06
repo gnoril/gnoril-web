@@ -5,17 +5,9 @@ import EpubReader from '@/components/EpubReader';
 import PdfReader from '@/components/PdfReader';
 import { fetchBook, fetchBooks } from '@/services/api';
 import { useBookStore } from '@/stores/bookStore';
-import { updateLastOpened, type StoredBook } from '@/utils/storage'; // Keep updateLastOpened/StoredBook for type compatibility or migration interaction if needed. 
-// Ideally we should move away from them. 
-// Re-defining StoredBook-like interface locally or importing UIBook if exported.
-// For now, let's just use 'any' or simple interface for availableBooks to avoid circular dep if I export UIBook from Library (which I didn't export).
+import { updateLastOpened } from '@/utils/storage'; // Keep updateLastOpened/StoredBook for type compatibility or migration interaction if needed. 
 
-interface UIBookReader {
-    id: string;
-    title: string;
-    coverImage?: string;
-    // ... minimal set needed for sidebar
-}
+// Removed unused interface UIBookReader
 
 export function BookReader() {
     const { bookId } = useParams<{ bookId: string }>();

@@ -261,9 +261,11 @@ export function PdfReader({
 
     // Sidebar state
     const isChatOpen = sidebarState?.type === 'chat' || sidebarState?.type === 'notes' || sidebarState?.type === 'highlights';
-    const currentSessionId = sidebarState?.type === 'chat' ? sidebarState.sessionId : undefined;
-    const currentNoteId = sidebarState?.type === 'notes' ? sidebarState.noteId : undefined;
-    const viewMode = (sidebarState?.type === 'notes' || sidebarState?.type === 'highlights') ? sidebarState.type : 'chat';
+
+    // Unused vars removed
+    // const currentSessionId = sidebarState?.type === 'chat' ? sidebarState.sessionId : undefined;
+    // const currentNoteId = sidebarState?.type === 'notes' ? sidebarState.noteId : undefined;
+    // const viewMode = (sidebarState?.type === 'notes' || sidebarState?.type === 'highlights') ? sidebarState.type : 'chat';
 
     // View mode handler
     const handleViewModeChange = (mode: 'chat' | 'notes' | 'highlights') => {
