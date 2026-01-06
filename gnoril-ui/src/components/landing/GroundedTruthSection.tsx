@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
-import { FileText, Binary, ShieldCheck, SearchCode } from "lucide-react";
+import { FileText, ShieldCheck, SearchCode } from "lucide-react";
 
-export function GroundedTruthSection() {
+export function FactCheckingSection() {
     return (
         <section className="relative min-h-[80vh] flex items-center bg-white overflow-hidden py-24">
 
@@ -19,22 +19,22 @@ export function GroundedTruthSection() {
 
 
                             <h2 className="text-4xl md:text-6xl font-bold tracking-tight mb-6 text-zinc-900 leading-tight">
-                                Truth, <br />
+                                Fact Check, <br />
                                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-zinc-700 to-zinc-400">
-                                    Verified.
+                                    Your Notes.
                                 </span>
                             </h2>
 
                             <p className="text-lg text-zinc-600 leading-relaxed mb-10 font-normal">
-                                Use AI without the fear of hallucinations. Every answer Gnoril gives is anchored in your library,
-                                with clickable citations that take you directly to the source paragraph.
+                                Verify your insights as you write. Gnoril scans your notes and anchors every claim in your library,
+                                identifying potential errors or missing context in real-time.
                             </p>
 
                             <div className="space-y-6">
                                 <FeatureItem
                                     icon={ShieldCheck}
                                     title="Zero Hallucinations"
-                                    desc="We restrict the AI to only answer from your uploaded books and documents. If it's not in the text, Gnoril won't make it up."
+                                    desc="We cross-reference your notes against your uploaded books and documents. If a claim isn't supported, we'll flag it."
                                 />
                                 <FeatureItem
                                     icon={SearchCode}
@@ -53,7 +53,7 @@ export function GroundedTruthSection() {
                     {/* Right: Abstract Visual - Citation Flow */}
                     <div className="order-1 lg:order-2 relative h-[500px] w-full flex flex-col justify-center items-center">
 
-                        {/* Mock Chat Bubble */}
+                        {/* Mock Chat Bubble (Now a user node) */}
                         <motion.div
                             initial={{ opacity: 0, x: 20 }}
                             whileInView={{ opacity: 1, x: 0 }}
@@ -62,8 +62,8 @@ export function GroundedTruthSection() {
                             className="bg-zinc-50 border border-zinc-200 p-6 rounded-2xl w-full max-w-md shadow-xl relative z-10 mb-8"
                         >
                             <div className="flex items-center gap-3 mb-4 border-b border-zinc-100 pb-4">
-                                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                                <span className="text-[10px] font-mono text-zinc-400 tracking-tighter uppercase">system_response_v1.0.4</span>
+                                <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+                                <span className="text-[10px] font-mono text-zinc-400 tracking-tighter uppercase">active_note_v1.0.4</span>
                             </div>
                             <p className="text-zinc-600 leading-relaxed text-sm">
                                 <span className="text-zinc-900 font-medium">Existentialism primarily emphasizes individual freedom</span> and the responsibility that comes with it. Sartre argues that existence precedes essence <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-zinc-900 text-white mx-1 cursor-pointer shadow-sm hover:bg-zinc-700 transition-colors">1</span>, meaning we define ourselves through our actions.

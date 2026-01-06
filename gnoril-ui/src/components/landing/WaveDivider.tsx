@@ -14,7 +14,6 @@ export function WaveDivider({
     fill,
     position = "bottom",
     className = "",
-    variant = "gentle",
     duration = 60,
     delay = 0,
     direction = "left"
