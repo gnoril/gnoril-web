@@ -31,6 +31,8 @@ type AuthHandler struct {
 	ExternalIssuer     string // External issuer for browser redirect (e.g., http://localhost:8084)
 	RedirectURI        string // This service's callback (e.g., http://localhost:8085/auth/callback)
 	PostLogoutRedirect string
+	FrontendURL        string
+	IsProduction       bool
 }
 
 func NewAuthHandler() *AuthHandler {
@@ -60,13 +62,23 @@ func NewAuthHandler() *AuthHandler {
 
 	projectID := os.Getenv("ZITADEL_PROJECT_ID")
 
+	frontendURL := os.Getenv("FRONTEND_URL")
+	if frontendURL == "" {
+		frontendURL = "http://localhost:5173"
+	}
+
+	appEnv := os.Getenv("APP_ENV")
+	isProduction := appEnv == "production"
+
 	return &AuthHandler{
 		ClientID:           clientID,
 		ProjectID:          projectID,
 		Issuer:             issuer,
 		ExternalIssuer:     externalIssuer,
 		RedirectURI:        redirectURI,
-		PostLogoutRedirect: "http://localhost:5173", // Assuming Vite default
+		PostLogoutRedirect: frontendURL, // Redirect to frontend root after logout
+		FrontendURL:        frontendURL,
+		IsProduction:       isProduction,
 	}
 }
 
@@ -231,7 +243,7 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		Path:     "/", // Valid for entire API
 		Expires:  time.Now().Add(time.Duration(tokenRes.ExpiresIn) * time.Second),
 		HttpOnly: true,
-		Secure:   false, // Set to true if using HTTPS
+		Secure:   h.IsProduction, // Set to true if using HTTPS
 		SameSite: http.SameSiteLaxMode,
 	})
 
@@ -242,7 +254,7 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 		Expires:  time.Now().Add(time.Duration(tokenRes.ExpiresIn) * time.Second),
 		HttpOnly: true,
-		Secure:   false,
+		Secure:   h.IsProduction,
 		SameSite: http.SameSiteLaxMode,
 	})
 
@@ -251,7 +263,7 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: PKCECookieName, MaxAge: -1, Path: "/"})
 
 	// 5. Redirect to Frontend Dashboard
-	http.Redirect(w, r, "http://localhost:5173/dashboard", http.StatusFound)
+	http.Redirect(w, r, h.FrontendURL+"/dashboard", http.StatusFound)
 }
 
 // Logout clears the session cookie and redirects to the frontend
