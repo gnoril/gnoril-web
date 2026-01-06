@@ -8,7 +8,8 @@ const getEnv = (key: string) => {
     return import.meta.env[key] || '';
 };
 
-const API_BASE_URL = getEnv('VITE_API_BASE_URL');
+const rawBaseUrl = getEnv('VITE_API_BASE_URL');
+const API_BASE_URL = rawBaseUrl.endsWith('/') ? rawBaseUrl.slice(0, -1) : rawBaseUrl;
 
 interface User {
     id: string;

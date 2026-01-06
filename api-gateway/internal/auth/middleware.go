@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/zitadel/zitadel-go/v3/pkg/authorization"
 	"github.com/zitadel/zitadel-go/v3/pkg/authorization/oauth"
@@ -46,8 +47,27 @@ func NewMiddleware() (*Middleware, error) {
 	}
 
 	// Check for Key JSON content first (friendly for Cloud Run / Env vars)
+	// Check for Key JSON content first (friendly for Cloud Run / Env vars)
 	keyJSON := os.Getenv("ZITADEL_KEY_JSON")
 	keyPath := os.Getenv("ZITADEL_KEY_PATH")
+
+	// Check generic ZITADEL_KEY
+	if keyJSON == "" && keyPath == "" {
+		val := os.Getenv("ZITADEL_KEY")
+		if val != "" {
+			if strings.HasPrefix(strings.TrimSpace(val), "{") {
+				keyJSON = val
+			} else {
+				keyPath = val
+			}
+		}
+	}
+
+	// Heuristic: If keyPath looks like JSON, treat it as JSON
+	if keyJSON == "" && keyPath != "" && strings.HasPrefix(strings.TrimSpace(keyPath), "{") {
+		keyJSON = keyPath
+		keyPath = ""
+	}
 
 	if keyJSON != "" {
 		// Create a specific temporary file for the key
