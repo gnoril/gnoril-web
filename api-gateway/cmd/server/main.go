@@ -17,18 +17,24 @@ import (
 )
 
 func main() {
+	log.Println("Starting API Gateway initialization...")
+
 	// Initialize Data Layer Client
+	log.Println("Initializing Data Layer Client...")
 	dlClient, err := client.NewDataLayerClient()
 	if err != nil {
-		log.Fatalf("Failed to connect to data layer: %v", err)
+		log.Fatalf("Critical: Failed to connect to data layer: %v", err)
 	}
 	defer dlClient.Close()
+	log.Println("Data Layer Client initialized successfully")
 
 	// Initialize Auth Middleware
+	log.Println("Initializing Auth Middleware...")
 	authMiddleware, err := auth.NewMiddleware()
 	if err != nil {
-		log.Fatalf("Failed to initialize auth middleware: %v", err)
+		log.Fatalf("Critical: Failed to initialize auth middleware: %v", err)
 	}
+	log.Println("Auth Middleware initialized successfully")
 
 	// Initialize Handlers
 	userHandler := handler.NewUserHandler(dlClient)
@@ -47,20 +53,33 @@ func main() {
 	// Basic Middleware
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+	// Public Routes
+	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("OK"))
+	})
+
+	// CORS Setup
+	frontendURL := os.Getenv("FRONTEND_URL")
+	if frontendURL == "" {
+		frontendURL = "http://localhost:5173"
+	}
+
+	authServerURL := os.Getenv("ZITADEL_EXTERNAL_ISSUER")
+	if authServerURL == "" {
+		authServerURL = "http://localhost:8084"
+	}
+
+	allowedOrigins := []string{frontendURL, authServerURL, "http://localhost:5173", "http://localhost:8085"}
+
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:5173", "http://localhost:8085"},
+		AllowedOrigins:   allowedOrigins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
 		ExposedHeaders:   []string{"Link"},
 		AllowCredentials: true,
 		MaxAge:           300,
 	}))
-
-	// Public Routes
-	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("OK"))
-	})
 
 	r.Route("/auth", func(r chi.Router) {
 		authHandler.RegisterRoutes(r)

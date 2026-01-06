@@ -4,7 +4,6 @@ import (
 	"context"
 	"log"
 	"os"
-	"time"
 
 	"golang.org/x/oauth2"
 	"google.golang.org/api/idtoken"
@@ -24,9 +23,6 @@ func NewDataLayerClient() (*DataLayerClient, error) {
 	if addr == "" {
 		addr = "localhost:50051"
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 
 	var opts []grpc.DialOption
 
@@ -48,7 +44,9 @@ func NewDataLayerClient() (*DataLayerClient, error) {
 			// Strip port if present for audience consistency? Usually https://service-url is enough.
 		}
 
-		tokenSource, err := idtoken.NewTokenSource(ctx, audience)
+		// Use a separate context for token source creation if needed, or background.
+		// NOTE: NewTokenSource might verify metadata immediately.
+		tokenSource, err := idtoken.NewTokenSource(context.Background(), audience)
 		if err != nil {
 			return nil, err
 		}
@@ -60,9 +58,12 @@ func NewDataLayerClient() (*DataLayerClient, error) {
 		opts = append(opts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	}
 
-	opts = append(opts, grpc.WithBlock())
+	// Remove WithBlock to allow startup even if data layer is not yet ready.
+	// Cloud Run requires the service to listen on PORT quickly.
+	// opts = append(opts, grpc.WithBlock())
 
-	conn, err := grpc.DialContext(ctx, addr, opts...)
+	// Use background context for Dial to avoid timeout during startup
+	conn, err := grpc.Dial(addr, opts...)
 	if err != nil {
 		return nil, err
 	}
