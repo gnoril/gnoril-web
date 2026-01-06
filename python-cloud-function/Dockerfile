@@ -18,8 +18,5 @@ ENV DATA_DIR /app/oz_hipporag_index
 WORKDIR $APP_HOME
 COPY . ./
 
-# Download models during build
-RUN python scripts/download_models.py
-
 # Run the web service on container startup.
 CMD exec uvicorn main:app --host 0.0.0.0 --port $PORT
