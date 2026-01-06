@@ -72,7 +72,6 @@ const processTriples = (triples: typeof TRIPLES) => {
 
 function NetworkGraph() {
     const [data, setData] = useState<{ nodes: NodeData[], links: LinkData[] } | null>(null);
-    const [hoveredNode, setHoveredNode] = useState<string | null>(null);
 
     useEffect(() => {
         const { nodes, links } = processTriples(TRIPLES);
@@ -140,16 +139,9 @@ function NetworkGraph() {
                     return null;
                 }
 
-                const isConnected = hoveredNode && (
-                    (source.id === hoveredNode && target.id === hoveredNode) ||
-                    (source.id === hoveredNode && target.neighbors.has(hoveredNode)) ||
-                    (target.id === hoveredNode && source.neighbors.has(hoveredNode))
-                );
-                const isRelated = hoveredNode ? (source.id === hoveredNode || target.id === hoveredNode || isConnected) : true;
-
-                const opacity = hoveredNode ? (isRelated ? 0.8 : 0.05) : 0.3;
-                const width = hoveredNode ? (isRelated ? 2 : 0.5) : 1;
-                const color = hoveredNode && isRelated ? "#60a5fa" : "#475569"; // Slate-600 default
+                const opacity = 0.3;
+                const width = 1;
+                const color = "#475569"; // Slate-600 default
 
                 return (
                     <Line
@@ -170,17 +162,12 @@ function NetworkGraph() {
                     return null;
                 }
 
-                const isHovered = hoveredNode === node.id;
-                const isNeighbor = hoveredNode && node.neighbors.has(hoveredNode);
-                const isDimmed = hoveredNode && !isHovered && !isNeighbor;
-
                 // Dynamic size based on importance (degree)
                 const baseSize = 0.4 + (node.degree * 0.1);
-                const size = isHovered ? baseSize * 1.2 : baseSize;
+                const size = baseSize;
 
                 // Color Palette: Primary nodes darker blue, leaf nodes lighter
-                const baseColor = node.degree > 3 ? "#1e3a8a" : "#3b82f6"; // Blue-900 vs Blue-500
-                const color = isHovered ? "#60a5fa" : (isNeighbor ? "#93c5fd" : baseColor);
+                const color = node.degree > 3 ? "#1e3a8a" : "#3b82f6"; // Blue-900 vs Blue-500
 
                 return (
                     <group
@@ -191,8 +178,8 @@ function NetworkGraph() {
                             <sphereGeometry args={[size, 64, 64]} />
                             <meshPhysicalMaterial
                                 color={color}
-                                emissive={isHovered ? "#60a5fa" : color}
-                                emissiveIntensity={isHovered ? 0.8 : 0.2}
+                                emissive={color}
+                                emissiveIntensity={0.2}
                                 roughness={0.1}
                                 metalness={0.8} // High reflectivity
                                 clearcoat={1}
@@ -203,32 +190,29 @@ function NetworkGraph() {
                             />
                         </mesh>
 
-                        {!isDimmed && (
-                            <Html
-                                position={[0, size + 0.2, 0]}
-                                center
-                                className="pointer-events-none select-none"
-                                style={{ opacity: isDimmed ? 0 : 1, transition: 'opacity 0.2s' }}
+                        <Html
+                            position={[0, size + 0.2, 0]}
+                            center
+                            className="pointer-events-none select-none"
+                        >
+                            <div
+                                style={{
+                                    color: '#f8fafc',
+                                    fontSize: '10px',
+                                    fontWeight: '600',
+                                    fontFamily: 'Inter, sans-serif',
+                                    background: 'rgba(15, 23, 42, 0.8)', // Slate-900 transparent
+                                    backdropFilter: 'blur(8px)',
+                                    padding: '4px 10px',
+                                    borderRadius: '6px',
+                                    whiteSpace: 'nowrap',
+                                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.5)',
+                                    border: '1px solid rgba(148, 163, 184, 0.2)', // Slate-400 border
+                                }}
                             >
-                                <div
-                                    style={{
-                                        color: '#f8fafc',
-                                        fontSize: isHovered ? '12px' : '10px',
-                                        fontWeight: isHovered ? '700' : '600',
-                                        fontFamily: 'Inter, sans-serif',
-                                        background: 'rgba(15, 23, 42, 0.8)', // Slate-900 transparent
-                                        backdropFilter: 'blur(8px)',
-                                        padding: '4px 10px',
-                                        borderRadius: '6px',
-                                        whiteSpace: 'nowrap',
-                                        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.5)',
-                                        border: '1px solid rgba(148, 163, 184, 0.2)', // Slate-400 border
-                                    }}
-                                >
-                                    {node.id}
-                                </div>
-                            </Html>
-                        )}
+                                {node.id}
+                            </div>
+                        </Html>
                     </group>
                 );
             })}
