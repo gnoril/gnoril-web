@@ -21,30 +21,30 @@ export function FactCheckingSection() {
                             <h2 className="text-4xl md:text-6xl font-bold tracking-tight mb-6 text-zinc-900 leading-tight">
                                 Fact Check, <br />
                                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-zinc-700 to-zinc-400">
-                                    Your Notes.
+                                    Your Writing.
                                 </span>
                             </h2>
 
                             <p className="text-lg text-zinc-600 leading-relaxed mb-10 font-normal">
-                                Verify your insights as you write. Gnoril scans your notes and anchors every claim in your library,
-                                identifying potential errors or missing context in real-time.
+                                Turn your notes into a dialogue with the truth. Gnoril scans every sentence you draft,
+                                linking your insights to the source material to prevent accidental misinterpretations.
                             </p>
 
                             <div className="space-y-6">
                                 <FeatureItem
                                     icon={ShieldCheck}
-                                    title="Zero Hallucinations"
-                                    desc="We cross-reference your notes against your uploaded books and documents. If a claim isn't supported, we'll flag it."
+                                    title="Verified Insights"
+                                    desc="Gnoril flags claims in your notes that drift from the source material, ensuring your arguments remain grounded in evidence."
                                 />
                                 <FeatureItem
                                     icon={SearchCode}
-                                    title="Instant Verification"
-                                    desc="Don't just take our word for it. Click any [1] citation to open the book and read the highlights in context."
+                                    title="Real-time Anchoring"
+                                    desc="As you type, the system automatically identifies relevant chapters and paragraphs, providing instant context for your draft."
                                 />
                                 <FeatureItem
                                     icon={FileText}
-                                    title="Academic Standard"
-                                    desc="Designed for rigorous research where accuracy isn't optional. Perfect for thesis work, technical analysis, and legal review."
+                                    title="Note Integrity"
+                                    desc="Submit work with total confidence. Every bullet point and summary is cross-referenced against your library for bulletproof accuracy."
                                 />
                             </div>
                         </motion.div>
@@ -61,9 +61,15 @@ export function FactCheckingSection() {
                             transition={{ delay: 0.2 }}
                             className="bg-zinc-50 border border-zinc-200 p-6 rounded-2xl w-full max-w-md shadow-xl relative z-10 mb-8"
                         >
-                            <div className="flex items-center gap-3 mb-4 border-b border-zinc-100 pb-4">
-                                <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-                                <span className="text-[10px] font-mono text-zinc-400 tracking-tighter uppercase">active_note_v1.0.4</span>
+                            <div className="flex items-center justify-between mb-4 border-b border-zinc-100 pb-4">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
+                                    <span className="text-[10px] font-mono text-zinc-400 tracking-tighter uppercase">NOTE_VERIFIED_v1.0</span>
+                                </div>
+                                <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-blue-50 border border-blue-100">
+                                    <ShieldCheck className="w-3 h-3 text-blue-500" />
+                                    <span className="text-[9px] font-bold text-blue-600 uppercase tracking-tight">Verified</span>
+                                </div>
                             </div>
                             <p className="text-zinc-600 leading-relaxed text-sm">
                                 <span className="text-zinc-900 font-medium">Existentialism primarily emphasizes individual freedom</span> and the responsibility that comes with it. Sartre argues that existence precedes essence <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-zinc-900 text-white mx-1 cursor-pointer shadow-sm hover:bg-zinc-700 transition-colors">1</span>, meaning we define ourselves through our actions.
