@@ -53,11 +53,6 @@ func main() {
 	// Basic Middleware
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
-	// Public Routes
-	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("OK"))
-	})
 
 	// CORS Setup
 	frontendURL := os.Getenv("FRONTEND_URL")
@@ -80,6 +75,12 @@ func main() {
 		AllowCredentials: true,
 		MaxAge:           300,
 	}))
+
+	// Public Routes
+	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("OK"))
+	})
 
 	r.Route("/auth", func(r chi.Router) {
 		authHandler.RegisterRoutes(r)
