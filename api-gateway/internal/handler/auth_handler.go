@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -40,15 +41,20 @@ func NewAuthHandler() *AuthHandler {
 	// Defaults for local development
 	clientID := os.Getenv("ZITADEL_CLIENT_ID")
 
-	issuer := os.Getenv("ZITADEL_ISSUER")
-	if issuer == "" {
-		issuer = "http://zitadel:8080"
-	}
-
 	externalIssuer := os.Getenv("ZITADEL_EXTERNAL_ISSUER")
 	if externalIssuer == "" {
 		// Fallback to localhost:8084 if not set
 		externalIssuer = "http://localhost:8084"
+	}
+
+	// Internal issuer for server-to-server token exchange
+	// In production, this should be the same as external issuer
+	// In Docker, it uses the internal service name
+	issuer := os.Getenv("ZITADEL_ISSUER")
+	if issuer == "" {
+		// Default to external issuer (works for production)
+		// For Docker, set ZITADEL_ISSUER=http://zitadel:8080 explicitly
+		issuer = externalIssuer
 	}
 
 	port := os.Getenv("PORT")
@@ -113,8 +119,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		Name:     StateCookieName,
 		Value:    state,
 		Path:     "/",
+		Domain:   h.CookieDomain,
 		MaxAge:   600, // 10 minutes
 		HttpOnly: true,
+		Secure:   h.IsProduction,
 		SameSite: http.SameSiteLaxMode,
 	})
 
@@ -122,8 +130,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		Name:     PKCECookieName,
 		Value:    verifier,
 		Path:     "/",
+		Domain:   h.CookieDomain,
 		MaxAge:   600, // 10 minutes
 		HttpOnly: true,
+		Secure:   h.IsProduction,
 		SameSite: http.SameSiteLaxMode,
 	})
 
@@ -241,6 +251,8 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	log.Printf("Token exchange successful, setting cookies with domain=%s, secure=%v", h.CookieDomain, h.IsProduction)
+
 	// 4. Create Session Cookie (HttpOnly)
 	// We store the access token directly. In production, use an encrypted session ID.
 	http.SetCookie(w, &http.Cookie{
@@ -266,9 +278,11 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 	})
 
-	// Clean up temporary cookies
-	http.SetCookie(w, &http.Cookie{Name: StateCookieName, MaxAge: -1, Path: "/"})
-	http.SetCookie(w, &http.Cookie{Name: PKCECookieName, MaxAge: -1, Path: "/"})
+	// Clean up temporary cookies (must match Domain used when setting)
+	http.SetCookie(w, &http.Cookie{Name: StateCookieName, MaxAge: -1, Path: "/", Domain: h.CookieDomain})
+	http.SetCookie(w, &http.Cookie{Name: PKCECookieName, MaxAge: -1, Path: "/", Domain: h.CookieDomain})
+
+	log.Printf("Callback complete, redirecting to %s/dashboard", h.FrontendURL)
 
 	// 5. Redirect to Frontend Dashboard
 	http.Redirect(w, r, h.FrontendURL+"/dashboard", http.StatusFound)
