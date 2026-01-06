@@ -152,7 +152,10 @@ class RagEngine:
              self.initialize()
         
         # Construct input state
-        inputs = {"messages": [HumanMessage(content=query)]}
+        inputs = {
+            "messages": [HumanMessage(content=query)],
+            "original_query": query
+        }
         
         # Run graph
         try:

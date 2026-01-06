@@ -93,9 +93,9 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
                             </a>
                         );
                     },
-                    p: ({ children }) => <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>,
-                    ul: ({ children }) => <ul className="list-disc pl-4 mb-2 space-y-1">{children}</ul>,
-                    ol: ({ children }) => <ol className="list-decimal pl-4 mb-2 space-y-1">{children}</ol>,
+                    p: ({ children }) => <p className="mb-1 last:mb-0 leading-relaxed">{children}</p>,
+                    ul: ({ children }) => <ul className="list-disc pl-4 mb-1 -mt-1 space-y-0">{children}</ul>,
+                    ol: ({ children }) => <ol className="list-decimal pl-4 mb-1 -mt-1 space-y-0">{children}</ol>,
                     li: ({ children }) => <li className="pl-1">{children}</li>,
                     h1: ({ children }) => <h1 className="text-lg font-bold mt-3 mb-2">{children}</h1>,
                     h2: ({ children }) => <h2 className="text-base font-bold mt-2 mb-1">{children}</h2>,
