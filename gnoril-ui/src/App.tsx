@@ -4,7 +4,7 @@ import { Hero } from "./components/landing/Hero";
 import { KnowledgeGraph } from "./components/landing/KnowledgeGraph";
 import { LiveEditorPlayground } from "./components/landing/LiveEditorPlayground";
 import { MemorySection } from "./components/landing/MemorySection";
-import { GroundedTruthSection } from "./components/landing/GroundedTruthSection";
+import { FactCheckingSection } from "./components/landing/GroundedTruthSection";
 import { CTASection } from "./components/landing/CTASection";
 import { Footer } from "./components/landing/Footer";
 import { PrivacyPolicy } from "./components/legal/PrivacyPolicy";
@@ -17,7 +17,7 @@ function LandingPage() {
       <main>
         <Hero />
         <KnowledgeGraph />
-        <GroundedTruthSection />
+        <FactCheckingSection />
         <MemorySection />
         <LiveEditorPlayground />
         <CTASection />

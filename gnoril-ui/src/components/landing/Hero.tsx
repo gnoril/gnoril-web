@@ -1,10 +1,9 @@
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "../ui/button";
-// import { ArrowRight } from "lucide-react";
 import { HeroVisual } from "./HeroVisual";
-import { useState, useEffect } from "react";
 
-const WORDS = ["Study", "Read", "Research"];
+const WORDS = ["studying", "reading", "writing", "researching"];
 
 function AnimatedWord() {
     const [index, setIndex] = useState(0);
@@ -18,7 +17,7 @@ function AnimatedWord() {
     }, []);
 
     return (
-        <span className="inline-block align-baseline" style={{ minWidth: '11rem' }}>
+        <span className="inline-block align-baseline" style={{ minWidth: '9rem' }}>
             <AnimatePresence mode="wait">
                 <motion.span
                     key={WORDS[index]}
@@ -50,8 +49,8 @@ export function Hero() {
                         <span>v0.0.34 Alpha</span>
                     </div>
                     <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-zinc-900 mb-6">
-                        Your AI <br className="hidden md:block" />
-                        <span className="inline-block bg-gradient-to-br from-zinc-800 via-zinc-500 to-zinc-800 bg-clip-text text-transparent pb-2">Study Workspace</span>
+                        Your AI <AnimatedWord /> <br className="hidden md:block" />
+                        <span className="inline-block bg-gradient-to-br from-zinc-800 via-zinc-500 to-zinc-800 bg-clip-text text-transparent pb-2">Workspace</span>
                     </h1>
                     <p className="text-lg md:text-xl text-zinc-600 max-w-2xl mx-auto mb-16 leading-relaxed">
                         Read, write, research, and remember—all in one place. AI helps you understand deeply and retain what matters.

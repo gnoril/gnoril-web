@@ -1,8 +1,7 @@
-import { useState, useEffect, Suspense, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { useState, useEffect, Suspense } from 'react';
+import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Html, Line, ContactShadows, Environment, Float } from '@react-three/drei';
 import { forceSimulation, forceLink, forceManyBody, forceCenter } from 'd3-force-3d';
-import * as THREE from 'three';
 
 // --- Data Input in Triple Format ---
 const TRIPLES = [

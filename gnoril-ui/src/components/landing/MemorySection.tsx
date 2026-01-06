@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Terminal, History, ReplyAll, Sparkles, ChevronRight, Bot } from "lucide-react";
+import { History, ReplyAll, Sparkles, ChevronRight, Bot } from "lucide-react";
 import { WaveDivider } from "./WaveDivider";
 
 export function MemorySection() {

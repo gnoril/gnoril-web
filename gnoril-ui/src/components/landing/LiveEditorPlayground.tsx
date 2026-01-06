@@ -14,7 +14,8 @@ import {
     Sigma,
     FileText,
     BarChart3,
-    AtSign
+    AtSign,
+    Sparkles
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -254,6 +255,11 @@ function StreamingEditor({ content, isInView }: { content: string; isInView: boo
                     <button className="p-1.5 text-zinc-500 hover:bg-zinc-100 rounded transition-colors text-xs font-semibold">H1</button>
                     <button className="p-1.5 text-zinc-500 hover:bg-zinc-100 rounded transition-colors text-xs font-semibold">H2</button>
                     <div className="w-px h-4 bg-zinc-300 mx-1" />
+                    <button className="flex items-center gap-1.5 px-2 py-1 bg-zinc-900 border border-zinc-700 text-white rounded text-[10px] font-bold uppercase transition-all hover:bg-zinc-800 hover:shadow-lg">
+                        <Sparkles className="w-2.5 h-2.5" />
+                        Organize
+                    </button>
+                    <div className="w-px h-4 bg-zinc-300 mx-1" />
                     <button className="p-1.5 text-zinc-500 hover:bg-zinc-100 rounded transition-colors">
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" /></svg>
                     </button>
@@ -363,7 +369,7 @@ export function LiveEditorPlayground() {
                         </span>
                     </h2>
                     <p className="text-xl text-zinc-600">
-                        AI helps you draft notes from your books. Ask for summaries, comparisons, or diagrams—AI suggests the structure, you add your insights. Always your notes, your voice.
+                        AI helps you draft notes from your books. Ask for summaries, comparisons, or diagrams—AI suggests the structure, you add your insights.
                     </p>
                 </motion.div>
 
