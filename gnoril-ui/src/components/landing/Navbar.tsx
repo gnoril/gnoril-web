@@ -14,6 +14,16 @@ export function Navbar() {
             </div>
 
             <div className="flex items-center gap-4">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    className="hidden sm:inline-flex"
+                    asChild
+                >
+                    <a href="https://dev-app.gnoril.com" target="_blank" rel="noopener noreferrer">
+                        Try Dev App
+                    </a>
+                </Button>
                 <Button variant="default" size="sm" className="hidden sm:inline-flex cursor-not-allowed bg-black text-white hover:bg-black/90 disabled:opacity-100" disabled>
                     Join Waitlist
                 </Button>
