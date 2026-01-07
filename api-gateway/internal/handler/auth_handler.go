@@ -88,8 +88,9 @@ func NewAuthHandler() *AuthHandler {
 		ExternalIssuer: externalIssuer,
 		RedirectURI:    redirectURI,
 		// PostLogoutRedirect: frontendURL, // Redirect to frontend root after logout
-		// Changed to redirect to /auth/login to force a fresh login flow (or at least hit the login endpoint)
-		PostLogoutRedirect: strings.Replace(redirectURI, "/callback", "/login", 1),
+		// Changed to redirect to /auth/login?prompt=login to force a fresh login flow
+		// The prompt=login parameter tells Zitadel to always show the login screen
+		PostLogoutRedirect: strings.Replace(redirectURI, "/callback", "/login?prompt=login", 1),
 		FrontendURL:        frontendURL,
 		CookieDomain:       cookieDomain,
 		IsProduction:       isProduction,
