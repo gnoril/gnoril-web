@@ -21,7 +21,7 @@ export function Navbar() {
                     asChild
                 >
                     <a href="https://dev-app.gnoril.com" target="_blank" rel="noopener noreferrer">
-                        Try Dev App
+                        Login
                     </a>
                 </Button>
                 <Button variant="default" size="sm" className="hidden sm:inline-flex cursor-not-allowed bg-black text-white hover:bg-black/90 disabled:opacity-100" disabled>
