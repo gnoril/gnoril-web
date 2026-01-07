@@ -1,11 +1,12 @@
 package main
 
 import (
-	"fmt"
 	"log"
-	"net"
+	"net/http"
 	"os"
 
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/h2c"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
@@ -81,26 +82,44 @@ func main() {
 	)
 
 	// Setup gRPC server
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "50051"
-	}
-
-	lis, err := net.Listen("tcp", fmt.Sprintf(":%s", port))
-	if err != nil {
-		log.Fatalf("Failed to listen: %v", err)
-	}
-
-	s := grpc.NewServer()
+	grpcServer := grpc.NewServer()
 
 	// Register the service
-	pb.RegisterDataLayerServiceServer(s, dataLayerHandler)
+	pb.RegisterDataLayerServiceServer(grpcServer, dataLayerHandler)
 
 	// Enable reflection for grpc-ui
-	reflection.Register(s)
+	reflection.Register(grpcServer)
 
-	log.Printf("Starting data-layer server on port %s", port)
-	if err := s.Serve(lis); err != nil {
+	// Get port from environment (Cloud Run sets PORT)
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+
+	// Create HTTP handler that routes gRPC requests to grpcServer
+	// This is required for Cloud Run h2c (HTTP/2 cleartext) support
+	httpHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Check if this is a gRPC request
+		if r.ProtoMajor == 2 && r.Header.Get("Content-Type") == "application/grpc" {
+			grpcServer.ServeHTTP(w, r)
+			return
+		}
+		// For non-gRPC requests, return a simple health check
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("data-layer service is running"))
+	})
+
+	// Wrap with h2c handler for HTTP/2 cleartext support (required by Cloud Run)
+	h2cHandler := h2c.NewHandler(httpHandler, &http2.Server{})
+
+	// Create HTTP server
+	httpServer := &http.Server{
+		Addr:    ":" + port,
+		Handler: h2cHandler,
+	}
+
+	log.Printf("Starting data-layer server with h2c support on port %s", port)
+	if err := httpServer.ListenAndServe(); err != nil {
 		log.Fatalf("Failed to serve: %v", err)
 	}
 }
