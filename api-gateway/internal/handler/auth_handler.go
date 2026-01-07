@@ -338,7 +338,22 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("Logout: Redirecting to %s", endSessionURL)
 
-	http.Redirect(w, r, endSessionURL, http.StatusFound)
+	// Use client-side redirect to ensure cookies are sent to Zitadel (cross-domain)
+	// Server-side 302 redirects sometimes fail to send SameSite=Lax cookies for cross-site requests
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprintf(w, `
+		<!DOCTYPE html>
+		<html>
+		<head>
+			<title>Logging out...</title>
+			<meta http-equiv="refresh" content="0;url=%s">
+		</head>
+		<body>
+			<p>Logging out, please wait...</p>
+			<script>window.location.replace("%s");</script>
+		</body>
+		</html>
+	`, endSessionURL, endSessionURL)
 }
 
 func (h *AuthHandler) RegisterRoutes(r chi.Router) {
