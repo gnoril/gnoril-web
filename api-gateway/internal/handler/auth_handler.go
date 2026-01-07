@@ -82,12 +82,14 @@ func NewAuthHandler() *AuthHandler {
 	// If not set, cookies will only work on the exact domain that sets them
 
 	return &AuthHandler{
-		ClientID:           clientID,
-		ProjectID:          projectID,
-		Issuer:             issuer,
-		ExternalIssuer:     externalIssuer,
-		RedirectURI:        redirectURI,
-		PostLogoutRedirect: frontendURL, // Redirect to frontend root after logout
+		ClientID:       clientID,
+		ProjectID:      projectID,
+		Issuer:         issuer,
+		ExternalIssuer: externalIssuer,
+		RedirectURI:    redirectURI,
+		// PostLogoutRedirect: frontendURL, // Redirect to frontend root after logout
+		// Changed to redirect to /auth/login to force a fresh login flow (or at least hit the login endpoint)
+		PostLogoutRedirect: strings.Replace(redirectURI, "/callback", "/login", 1),
 		FrontendURL:        frontendURL,
 		CookieDomain:       cookieDomain,
 		IsProduction:       isProduction,
