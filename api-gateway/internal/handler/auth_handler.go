@@ -318,37 +318,46 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	// 2. Redirect to Zitadel to end the OIDC session
 	// postLogoutURI := h.PostLogoutRedirect
 
-	// FALLBACK: The standard OIDC end_session endpoint proved unreliable
-	// (session persisted even with correct parameters).
-	// Switching to the "Nuclear Option": Zitadel's native UI Console logout.
-	// This endpoint (/ui/console/logout) reliably kills the browser session.
-	// It doesn't support the standard OIDC redirect params in the same way,
-	// but it ensures the user is logged out.
+	// BACK TO BASICS strategy:
+	// 1. Use the standard OIDC endpoint (/oidc/v1/end_session).
+	// 2. Send ONLY client_id (safest option per docs).
+	// 3. REMOVE post_logout_redirect_uri. If this URI doesn't match the allowlist exactly,
+	//    Zitadel might fail the logout silently. Removing it ensures we just land on the
+	//    Zitadel logout confirmation page (stopping the loop).
+	// 4. Use "no-referrer" to mimic a manual typed URL.
 
-	// Construct the URL: https://dev-auth.gnoril.com/ui/console/logout
-	// We extract the base domain from ExternalIssuer (e.g. https://dev-auth.gnoril.com)
-	parsedIssuer, _ := url.Parse(h.ExternalIssuer)
-	endSessionURL := fmt.Sprintf("%s://%s/ui/console/logout", parsedIssuer.Scheme, parsedIssuer.Host)
+	endSessionURL := fmt.Sprintf("%s/oidc/v1/end_session?client_id=%s",
+		h.ExternalIssuer,
+		url.QueryEscape(h.ClientID))
 
 	// Debug logging
-	log.Printf("Logout: Redirecting to UI Console Logout: %s", endSessionURL)
+	log.Printf("Logout: Redirecting to Simplified End Session: %s", endSessionURL)
 
-	// Use client-side redirect to ensure cookies are sent to Zitadel (cross-domain)
-	// Server-side 302 redirects sometimes fail to send SameSite=Lax cookies for cross-site requests
+	// Prevent caching of this intermediate page
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("Expires", "0")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	// Use client-side redirect with NO REFERRER to mimic manual navigation
 	fmt.Fprintf(w, `
 		<!DOCTYPE html>
 		<html>
 		<head>
 			<title>Logging out...</title>
-			<meta http-equiv="refresh" content="0;url=%s">
+			<meta name="referrer" content="no-referrer">
 		</head>
 		<body>
 			<p>Logging out, please wait...</p>
-			<script>window.location.replace("%s");</script>
+			<script>
+				// Small delay to ensure browser processes headers/cookies
+				setTimeout(function() {
+					window.location.replace("%s");
+				}, 100);
+			</script>
 		</body>
 		</html>
-	`, endSessionURL, endSessionURL)
+	`, endSessionURL)
 }
 
 func (h *AuthHandler) RegisterRoutes(r chi.Router) {
