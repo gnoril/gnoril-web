@@ -320,24 +320,22 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, deleteCookie(PKCECookieName))
 
 	// 2. Redirect to Zitadel to end the OIDC session
-	postLogoutURI := h.PostLogoutRedirect
+	// postLogoutURI := h.PostLogoutRedirect
 
-	// We also include client_id to ensure redirection works
-	// EXPERIMENT: Removed id_token_hint. Sometimes passing a stale/mismatched token
-	// causes the logout to fail. We rely on the browser cookie to identify the session.
-	endSessionURL := fmt.Sprintf("%s/oidc/v1/end_session?post_logout_redirect_uri=%s&client_id=%s",
-		h.ExternalIssuer,
-		url.QueryEscape(postLogoutURI),
-		// url.QueryEscape(idToken), // Removing ID token hint
-		url.QueryEscape(h.ClientID))
+	// FALLBACK: The standard OIDC end_session endpoint proved unreliable
+	// (session persisted even with correct parameters).
+	// Switching to the "Nuclear Option": Zitadel's native UI Console logout.
+	// This endpoint (/ui/console/logout) reliably kills the browser session.
+	// It doesn't support the standard OIDC redirect params in the same way,
+	// but it ensures the user is logged out.
+
+	// Construct the URL: https://dev-auth.gnoril.com/ui/console/logout
+	// We extract the base domain from ExternalIssuer (e.g. https://dev-auth.gnoril.com)
+	parsedIssuer, _ := url.Parse(h.ExternalIssuer)
+	endSessionURL := fmt.Sprintf("%s://%s/ui/console/logout", parsedIssuer.Scheme, parsedIssuer.Host)
 
 	// Debug logging
-	if idToken == "" {
-		log.Printf("WARNING: Logout called but ID token cookie was not found.")
-	} else {
-		log.Printf("Logout: Found ID token (ignoring for redirect), directing to end_session")
-	}
-	log.Printf("Logout: Redirecting to %s", endSessionURL)
+	log.Printf("Logout: Redirecting to UI Console Logout: %s", endSessionURL)
 
 	// Use client-side redirect to ensure cookies are sent to Zitadel (cross-domain)
 	// Server-side 302 redirects sometimes fail to send SameSite=Lax cookies for cross-site requests
