@@ -19,6 +19,8 @@ import (
 const (
 	// SessionCookieName is the name of the cookie used to store the access token
 	SessionCookieName = "gnoril_session"
+	// IDTokenCookieName stores the OIDC ID Token
+	IDTokenCookieName = "gnoril_id_token"
 	// PKCECookieName stores the code verifier during the flow
 	PKCECookieName = "gnoril_pkce"
 	// StateCookieName stores the state to prevent CSRF
@@ -309,7 +311,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 
 	// Clear ALL auth-related cookies
 	http.SetCookie(w, deleteCookie(SessionCookieName))
-	http.SetCookie(w, deleteCookie("gnoril_id_token"))
+	http.SetCookie(w, deleteCookie(IDTokenCookieName))
 	http.SetCookie(w, deleteCookie(StateCookieName))
 	http.SetCookie(w, deleteCookie(PKCECookieName))
 
