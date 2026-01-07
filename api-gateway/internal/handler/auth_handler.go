@@ -284,7 +284,7 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: StateCookieName, MaxAge: -1, Path: "/", Domain: h.CookieDomain})
 	http.SetCookie(w, &http.Cookie{Name: PKCECookieName, MaxAge: -1, Path: "/", Domain: h.CookieDomain})
 
-	log.Printf("Callback complete, redirecting to %s/https://dev-app.gnoril.com/auth/login?prompt=loginboard", h.FrontendURL)
+	log.Printf("Callback complete, redirecting to %s/dashboard", h.FrontendURL)
 
 	// 5. Redirect to Frontend Dashboard
 	http.Redirect(w, r, h.FrontendURL+"/dashboard", http.StatusFound)
