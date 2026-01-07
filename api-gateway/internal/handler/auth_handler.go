@@ -284,7 +284,7 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: StateCookieName, MaxAge: -1, Path: "/", Domain: h.CookieDomain})
 	http.SetCookie(w, &http.Cookie{Name: PKCECookieName, MaxAge: -1, Path: "/", Domain: h.CookieDomain})
 
-	log.Printf("Callback complete, redirecting to %s/dashboard", h.FrontendURL)
+	log.Printf("Callback complete, redirecting to %s/https://dev-app.gnoril.com/auth/login?prompt=loginboard", h.FrontendURL)
 
 	// 5. Redirect to Frontend Dashboard
 	http.Redirect(w, r, h.FrontendURL+"/dashboard", http.StatusFound)
@@ -331,6 +331,14 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		url.QueryEscape(postLogoutURI),
 		url.QueryEscape(idToken),
 		url.QueryEscape(h.ClientID))
+
+	// Debug logging
+	if idToken == "" {
+		log.Printf("WARNING: Logout called but ID token cookie was not found. Zitadel session may not be properly ended.")
+	} else {
+		log.Printf("Logout: Found ID token, redirecting to end_session")
+	}
+	log.Printf("Logout: Redirecting to %s", endSessionURL)
 
 	http.Redirect(w, r, endSessionURL, http.StatusFound)
 }
