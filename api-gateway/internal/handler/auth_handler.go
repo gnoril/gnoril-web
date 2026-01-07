@@ -292,34 +292,32 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 
 // Logout clears the session cookie and redirects to the frontend
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
-	// 1. Clear the session cookie (must match Domain/Path/Secure used when setting)
-	http.SetCookie(w, &http.Cookie{
-		Name:     SessionCookieName,
-		Value:    "",
-		Path:     "/",
-		Domain:   h.CookieDomain, // Must match the domain used when setting
-		MaxAge:   -1,             // Delete the cookie
-		HttpOnly: true,
-		Secure:   h.IsProduction,
-		SameSite: http.SameSiteLaxMode,
-	})
+	// Helper to create a cookie deletion - must match all attributes used when setting
+	deleteCookie := func(name string) *http.Cookie {
+		return &http.Cookie{
+			Name:     name,
+			Value:    "",
+			Path:     "/",
+			Domain:   h.CookieDomain,
+			MaxAge:   -1,              // Delete immediately
+			Expires:  time.Unix(0, 0), // Belt and suspenders: also set expired date
+			HttpOnly: true,
+			Secure:   h.IsProduction,
+			SameSite: http.SameSiteLaxMode,
+		}
+	}
 
-	// Get ID Token hint before deleting
+	// Get ID Token hint before deleting the cookie
 	idToken := ""
 	if c, err := r.Cookie("gnoril_id_token"); err == nil {
 		idToken = c.Value
 	}
 
-	http.SetCookie(w, &http.Cookie{
-		Name:     "gnoril_id_token",
-		Value:    "",
-		Path:     "/",
-		Domain:   h.CookieDomain,
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   h.IsProduction,
-		SameSite: http.SameSiteLaxMode,
-	})
+	// Clear ALL auth-related cookies
+	http.SetCookie(w, deleteCookie(SessionCookieName))
+	http.SetCookie(w, deleteCookie("gnoril_id_token"))
+	http.SetCookie(w, deleteCookie(StateCookieName))
+	http.SetCookie(w, deleteCookie(PKCECookieName))
 
 	// 2. Redirect to Zitadel to end the OIDC session
 	postLogoutURI := h.PostLogoutRedirect
