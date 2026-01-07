@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/authStore';
 
 function App() {
   const checkAuth = useAuthStore(state => state.checkAuth);
+  const loginUrl = useAuthStore(state => state.loginUrl);
 
   useEffect(() => {
     // 1. Check for logout intent (from "Logout" flow)
@@ -18,8 +19,9 @@ function App() {
       // Clear the intent
       sessionStorage.removeItem('gnoril_logout_intent');
 
-      // Navigate to the login page with forced prompt
-      window.location.href = '/auth/login?prompt=login';
+      // Navigate to the API login endpoint with forced prompt
+      // Use full URL to api-gateway, not relative path
+      window.location.href = `${loginUrl}?prompt=login`;
       return;
     }
 
