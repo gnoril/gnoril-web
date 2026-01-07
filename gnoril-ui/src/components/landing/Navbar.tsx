@@ -24,7 +24,14 @@ export function Navbar() {
                         Login
                     </a>
                 </Button>
-                <Button variant="default" size="sm" className="hidden sm:inline-flex cursor-not-allowed bg-black text-white hover:bg-black/90 disabled:opacity-100" disabled>
+                <Button
+                    variant="default"
+                    size="sm"
+                    className="hidden sm:inline-flex bg-black text-white hover:bg-black/90"
+                    onClick={() => {
+                        document.getElementById('join-waitlist')?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                >
                     Join Waitlist
                 </Button>
             </div>
