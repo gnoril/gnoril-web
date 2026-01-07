@@ -322,19 +322,20 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	// 2. Redirect to Zitadel to end the OIDC session
 	postLogoutURI := h.PostLogoutRedirect
 
-	// We also include client_id to ensure redirection works even if id_token_hint is missing
-	// (e.g. for sessions created before we started storing the ID token)
-	endSessionURL := fmt.Sprintf("%s/oidc/v1/end_session?post_logout_redirect_uri=%s&id_token_hint=%s&client_id=%s",
+	// We also include client_id to ensure redirection works
+	// EXPERIMENT: Removed id_token_hint. Sometimes passing a stale/mismatched token
+	// causes the logout to fail. We rely on the browser cookie to identify the session.
+	endSessionURL := fmt.Sprintf("%s/oidc/v1/end_session?post_logout_redirect_uri=%s&client_id=%s",
 		h.ExternalIssuer,
 		url.QueryEscape(postLogoutURI),
-		url.QueryEscape(idToken),
+		// url.QueryEscape(idToken), // Removing ID token hint
 		url.QueryEscape(h.ClientID))
 
 	// Debug logging
 	if idToken == "" {
-		log.Printf("WARNING: Logout called but ID token cookie was not found. Zitadel session may not be properly ended.")
+		log.Printf("WARNING: Logout called but ID token cookie was not found.")
 	} else {
-		log.Printf("Logout: Found ID token, redirecting to end_session")
+		log.Printf("Logout: Found ID token (ignoring for redirect), directing to end_session")
 	}
 	log.Printf("Logout: Redirecting to %s", endSessionURL)
 
