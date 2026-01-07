@@ -87,10 +87,9 @@ func NewAuthHandler() *AuthHandler {
 		Issuer:         issuer,
 		ExternalIssuer: externalIssuer,
 		RedirectURI:    redirectURI,
-		// PostLogoutRedirect: frontendURL, // Redirect to frontend root after logout
-		// Changed to redirect to /auth/login?prompt=login to force a fresh login flow
-		// The prompt=login parameter tells Zitadel to always show the login screen
-		PostLogoutRedirect: strings.Replace(redirectURI, "/callback", "/login?prompt=login", 1),
+		// PostLogoutRedirect to frontend - the frontend App.tsx checks sessionStorage for
+		// 'gnoril_logout_intent' and redirects to /auth/login?prompt=login if set
+		PostLogoutRedirect: frontendURL,
 		FrontendURL:        frontendURL,
 		CookieDomain:       cookieDomain,
 		IsProduction:       isProduction,
@@ -293,13 +292,15 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 
 // Logout clears the session cookie and redirects to the frontend
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
-	// 1. Clear the session cookie
+	// 1. Clear the session cookie (must match Domain/Path/Secure used when setting)
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
 		Value:    "",
 		Path:     "/",
-		MaxAge:   -1, // Delete the cookie
+		Domain:   h.CookieDomain, // Must match the domain used when setting
+		MaxAge:   -1,             // Delete the cookie
 		HttpOnly: true,
+		Secure:   h.IsProduction,
 		SameSite: http.SameSiteLaxMode,
 	})
 
@@ -313,8 +314,10 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		Name:     "gnoril_id_token",
 		Value:    "",
 		Path:     "/",
+		Domain:   h.CookieDomain,
 		MaxAge:   -1,
 		HttpOnly: true,
+		Secure:   h.IsProduction,
 		SameSite: http.SameSiteLaxMode,
 	})
 
