@@ -87,6 +87,8 @@ func NewMiddleware() (*Middleware, error) {
 		// For secure connections, no port option needed - uses standard HTTPS (443)
 	}
 
+	slog.Info("Creating Zitadel authorizer", "domain", domain, "keyPath", keyPath, "insecure", insecure)
+
 	authZ, err := authorization.New[*oauth.IntrospectionContext](
 		context.Background(),
 		zitadel.New(domain, zitadelOpts...),
@@ -147,8 +149,13 @@ func (m *Middleware) Authenticate(next http.Handler) http.Handler {
 		if r.Header.Get("Authorization") == "" {
 			cookie, err := r.Cookie("gnoril_session")
 			if err == nil && cookie.Value != "" {
+				slog.Info("Injecting token from cookie", "cookieLen", len(cookie.Value))
 				r.Header.Set("Authorization", "Bearer "+cookie.Value)
+			} else {
+				slog.Warn("No gnoril_session cookie found", "err", err)
 			}
+		} else {
+			slog.Info("Authorization header already present")
 		}
 
 		// B. Run Zitadel Validator
