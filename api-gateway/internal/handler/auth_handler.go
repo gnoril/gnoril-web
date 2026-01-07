@@ -307,12 +307,6 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Get ID Token hint before deleting the cookie
-	idToken := ""
-	if c, err := r.Cookie("gnoril_id_token"); err == nil {
-		idToken = c.Value
-	}
-
 	// Clear ALL auth-related cookies
 	http.SetCookie(w, deleteCookie(SessionCookieName))
 	http.SetCookie(w, deleteCookie("gnoril_id_token"))
