@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"os"
+	"strings"
 
 	"golang.org/x/oauth2"
 	"google.golang.org/api/idtoken"
@@ -30,6 +31,14 @@ func NewDataLayerClient() (*DataLayerClient, error) {
 	if os.Getenv("DATA_LAYER_ADDR") != "" && os.Getenv("DATA_LAYER_ADDR") != "localhost:50051" {
 		// Use TLS for remote connections
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(nil)))
+
+		// Add authority header for Cloud Run routing (required for proper routing)
+		// Strip port from address for authority
+		authority := addr
+		if idx := strings.Index(addr, ":"); idx > 0 {
+			authority = addr[:idx]
+		}
+		opts = append(opts, grpc.WithAuthority(authority))
 
 		// Create an ID token source for the target audience (the service URL)
 		// The audience must match the service URL (http/https scheme is stripped by the library usually,

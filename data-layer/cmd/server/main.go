@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 
 	"golang.org/x/net/http2"
 	"golang.org/x/net/http2/h2c"
@@ -99,8 +100,8 @@ func main() {
 	// Create HTTP handler that routes gRPC requests to grpcServer
 	// This is required for Cloud Run h2c (HTTP/2 cleartext) support
 	httpHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Check if this is a gRPC request
-		if r.ProtoMajor == 2 && r.Header.Get("Content-Type") == "application/grpc" {
+		// Check if this is a gRPC request (Content-Type starts with application/grpc)
+		if r.ProtoMajor == 2 && strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc") {
 			grpcServer.ServeHTTP(w, r)
 			return
 		}
