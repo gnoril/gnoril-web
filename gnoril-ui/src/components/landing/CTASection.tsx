@@ -4,7 +4,7 @@ import { WaveDivider } from "./WaveDivider";
 
 export function CTASection() {
     return (
-        <section className="relative bg-zinc-950 py-64 overflow-hidden">
+        <section id="join-waitlist" className="relative bg-zinc-950 py-64 overflow-hidden">
             {/* Top Wave (Transition from Light editor section) */}
             <WaveDivider fill="fill-zinc-50" position="top" duration={100} delay={-10} direction="right" />
 
