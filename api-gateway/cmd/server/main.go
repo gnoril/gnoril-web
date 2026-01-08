@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"gnoril/api-gateway/internal/auth"
 	"gnoril/api-gateway/internal/client"
 	"gnoril/api-gateway/internal/handler"
+	"gnoril/api-gateway/internal/job"
+	"gnoril/api-gateway/internal/storage"
 )
 
 func main() {
@@ -36,16 +39,43 @@ func main() {
 	}
 	log.Println("Auth Middleware initialized successfully")
 
+	// Initialize Job Scheduler
+	bookProcessorURL := os.Getenv("BOOK_PROCESSOR_URL")
+	if bookProcessorURL == "" {
+		bookProcessorURL = "http://book-processor:8080"
+	}
+	jobScheduler := job.NewHTTPJobScheduler(bookProcessorURL)
+
 	// Initialize Handlers
 	userHandler := handler.NewUserHandler(dlClient)
-	bookHandler := handler.NewBookHandler(dlClient)
+	bookHandler := handler.NewBookHandler(dlClient, jobScheduler)
 	annotationHandler := handler.NewAnnotationHandler(dlClient)
 	noteHandler := handler.NewNoteHandler(dlClient)
 	chatHandler := handler.NewChatHandler(dlClient)
 	settingsHandler := handler.NewSettingsHandler(dlClient)
 
 	authHandler := handler.NewAuthHandler()
-	fileHandler := handler.NewFileHandler()
+
+	// Initialize Storage
+	var storageProvider storage.Provider
+	if os.Getenv("APP_ENV") == "production" {
+		log.Println("Initializing GCS Storage...")
+		bucketName := os.Getenv("GCS_BUCKET_NAME")
+		if bucketName == "" {
+			log.Fatalf("GCS_BUCKET_NAME is required in production")
+		}
+		// Using context.Background() for initialization might be okay or create a new one
+		gcs, err := storage.NewGCSStorage(context.Background(), bucketName)
+		if err != nil {
+			log.Fatalf("Failed to initialize GCS storage: %v", err)
+		}
+		storageProvider = gcs
+	} else {
+		log.Println("Initializing Local Storage...")
+		storageProvider = storage.NewLocalStorage("./uploads", "/uploads")
+	}
+
+	fileHandler := handler.NewFileHandler(storageProvider)
 
 	// Setup Router
 	r := chi.NewRouter()

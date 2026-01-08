@@ -63,6 +63,7 @@ type UserRepository interface {
 	GetByEmail(ctx context.Context, email string) (*model.User, error)
 	Create(ctx context.Context, user *model.User) error
 	Update(ctx context.Context, user *model.User) error
+	AddTokens(ctx context.Context, userID string, tokens int64) error
 	Delete(ctx context.Context, id string) error
 }
 
@@ -122,4 +123,11 @@ type TagUsageRepository interface {
 type UserSettingsRepository interface {
 	Get(ctx context.Context, userID string) (*model.UserSettings, error)
 	Upsert(ctx context.Context, settings *model.UserSettings) error
+}
+
+// JobRepository defines the interface for job processing data access
+type JobRepository interface {
+	CreateJob(job *model.ProcessingJob) (*model.ProcessingJob, error)
+	GetJob(id string) (*model.ProcessingJob, error)
+	UpdateJobStatus(id string, status string, bookID *string, errorMessage string) (*model.ProcessingJob, error)
 }
