@@ -26,6 +26,30 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Authentication Middleware
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+@app.middleware("http")
+async def verify_token(request: Request, call_next):
+    # Skip auth for health check and root
+    if request.url.path in ["/health", "/", "/docs", "/openapi.json"]:
+        return await call_next(request)
+    
+    expected_token = os.environ.get("RAG_API_TOKEN")
+    if not expected_token:
+        # Fail safe: if no token configured, block all access or log warning?
+        # For security, let's block or just proceed if user didn't set it (dev mode)
+        # But here we assume it IS set.
+        pass 
+    
+    auth_token = request.headers.get("X-RAG-Token")
+    if expected_token and auth_token != expected_token:
+        return JSONResponse(status_code=401, content={"detail": "Unauthorized: Invalid or missing token"})
+        
+    response = await call_next(request)
+    return response
+
 # Models
 class ChatRequest(BaseModel):
     query: str

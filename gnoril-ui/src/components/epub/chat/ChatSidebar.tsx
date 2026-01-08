@@ -226,7 +226,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
         // 4. Call RAG API
         try {
-            const apiUrl = import.meta.env.VITE_RAG_API_URL || 'http://localhost:8081/';
+            const baseUrl = import.meta.env.VITE_RAG_API_URL || 'http://localhost:8081';
+            const apiUrl = baseUrl.endsWith('/') ? `${baseUrl}rag_chat` : `${baseUrl}/rag_chat`;
 
             // Prepare context
             const history = (activeId === effectiveSessionId ? messages : [])
@@ -242,7 +243,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
             const response = await fetch(apiUrl, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-RAG-Token': import.meta.env.VITE_RAG_API_TOKEN || (window as any).ENV?.VITE_RAG_API_TOKEN || ''
+                },
                 body: JSON.stringify({
                     query: text,
                     context: JSON.stringify(contextPayload)

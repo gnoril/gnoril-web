@@ -11,7 +11,8 @@ echo "window.ENV = {" >> /usr/share/nginx/html/env.js
 # Providing defaults if missing to avoid "undefined" string
 
 echo "  VITE_API_BASE_URL: \"${VITE_API_BASE_URL:-}\"," >> /usr/share/nginx/html/env.js
-echo "  VITE_RAG_API_URL: \"${VITE_RAG_API_URL:-}\"" >> /usr/share/nginx/html/env.js
+echo "  VITE_RAG_API_URL: \"${VITE_RAG_API_URL:-}\"," >> /usr/share/nginx/html/env.js
+echo "  VITE_RAG_API_TOKEN: \"${VITE_RAG_API_TOKEN:-}\"" >> /usr/share/nginx/html/env.js
 
 echo "};" >> /usr/share/nginx/html/env.js
 
