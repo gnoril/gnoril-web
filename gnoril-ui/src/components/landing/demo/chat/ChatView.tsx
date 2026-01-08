@@ -114,7 +114,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
         // Call RAG API
         try {
-            const apiUrl = import.meta.env.VITE_RAG_API_URL || 'http://localhost:8081/';
+            const baseUrl = import.meta.env.VITE_RAG_API_URL || 'http://localhost:8081';
+            const apiUrl = baseUrl.endsWith('/') ? `${baseUrl}rag_chat` : `${baseUrl}/rag_chat`;
             console.log("Calling RAG API (Demo):", apiUrl); // DEBUG LOG
 
             // Prepare context (extract refs/segments if needed)
@@ -125,7 +126,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
             const response = await fetch(apiUrl, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-RAG-Token': import.meta.env.VITE_RAG_API_TOKEN || (window as any).ENV?.VITE_RAG_API_TOKEN || ''
+                },
                 body: JSON.stringify({
                     query: inputValue, // Use the captured input value
                     context: JSON.stringify(contextPayload)
