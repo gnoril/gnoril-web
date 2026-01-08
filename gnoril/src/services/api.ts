@@ -89,11 +89,20 @@ export async function updateReadingProgress(bookId: string, progress: {
 export async function fetchReadingProgress(bookId: string) {
     const response = await fetchWithAuth(`/books/${bookId}/progress`);
     if (!response.ok) {
-        // 404 usually means no progress saved yet
-        if (response.status === 404) return null;
         throw new Error('Failed to fetch reading progress');
     }
-    return response.json();
+    // Handle 204 No Content or empty JSON which backend might send
+    if (response.status === 204) return null;
+
+    try {
+        const data = await response.json();
+        // If backend sends { "progress": null } or empty object
+        if (!data || Object.keys(data).length === 0) return null;
+        return data;
+    } catch (e) {
+        // If parsing fails (e.g. empty body), assume no progress
+        return null;
+    }
 }
 
 export async function deleteBook(id: string) {

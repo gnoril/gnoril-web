@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -51,6 +51,9 @@ export const ReaderSettings: React.FC<ReaderSettingsProps> = ({ settings, onSett
             <SheetContent side="right" className="w-80 bg-background border-l border-white/10 text-foreground shadow-2xl">
                 <SheetHeader>
                     <SheetTitle className="text-foreground/90">Appearance Settings</SheetTitle>
+                    <SheetDescription className="sr-only">
+                        Customize the reading experience, including font size, layout, and theme.
+                    </SheetDescription>
                 </SheetHeader>
                 <ScrollArea className="h-[calc(100vh-5rem)] pr-4">
                     <div className="space-y-6 py-6">

@@ -27,6 +27,7 @@ type DataLayerHandler struct {
 	chatMessageRepo  repository.ChatMessageRepository
 	tagUsageRepo     repository.TagUsageRepository
 	userSettingsRepo repository.UserSettingsRepository
+	jobRepo          repository.JobRepository
 }
 
 // NewDataLayerHandler creates a new handler with all repositories
@@ -40,6 +41,7 @@ func NewDataLayerHandler(
 	chatMessageRepo repository.ChatMessageRepository,
 	tagUsageRepo repository.TagUsageRepository,
 	userSettingsRepo repository.UserSettingsRepository,
+	jobRepo repository.JobRepository,
 ) *DataLayerHandler {
 	return &DataLayerHandler{
 		userRepo:         userRepo,
@@ -51,6 +53,7 @@ func NewDataLayerHandler(
 		chatMessageRepo:  chatMessageRepo,
 		tagUsageRepo:     tagUsageRepo,
 		userSettingsRepo: userSettingsRepo,
+		jobRepo:          jobRepo,
 	}
 }
 
@@ -637,6 +640,63 @@ func (h *DataLayerHandler) UpdateUserSettings(ctx context.Context, req *pb.Updat
 	return userSettingsToProto(settings), nil
 }
 
+// --- Processing Jobs ---
+
+func (h *DataLayerHandler) CreateProcessingJob(ctx context.Context, req *pb.CreateProcessingJobRequest) (*pb.ProcessingJob, error) {
+	if req.UserId == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
+	}
+
+	job := &model.ProcessingJob{
+		UserID:   req.UserId,
+		FileURL:  req.FileUrl,
+		FileType: req.FileType,
+		Title:    req.Title,
+		Author:   req.Author,
+		Status:   "pending",
+	}
+
+	if _, err := h.jobRepo.CreateJob(job); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to create job: %v", err)
+	}
+
+	return jobToProto(job), nil
+}
+
+func (h *DataLayerHandler) GetProcessingJob(ctx context.Context, req *pb.GetProcessingJobRequest) (*pb.ProcessingJob, error) {
+	if req.Id == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid job ID: empty")
+	}
+
+	job, err := h.jobRepo.GetJob(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get job: %v", err)
+	}
+	if job == nil {
+		return nil, status.Errorf(codes.NotFound, "job not found")
+	}
+
+	return jobToProto(job), nil
+}
+
+func (h *DataLayerHandler) UpdateProcessingJobStatus(ctx context.Context, req *pb.UpdateProcessingJobStatusRequest) (*pb.ProcessingJob, error) {
+	if req.Id == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid job ID: empty")
+	}
+
+	var errorMessage string
+	if req.ErrorMessage != nil {
+		errorMessage = *req.ErrorMessage
+	}
+
+	job, err := h.jobRepo.UpdateJobStatus(req.Id, req.Status, req.BookId, errorMessage)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to update job: %v", err)
+	}
+
+	return jobToProto(job), nil
+}
+
 // --- Converters ---
 
 func userToProto(u *model.User) *pb.User {
@@ -646,6 +706,8 @@ func userToProto(u *model.User) *pb.User {
 		HomeShard:         u.HomeShard,
 		PreferredLanguage: u.PreferredLanguage,
 		Tier:              u.Tier,
+		UsedTokens:        u.UsedTokens,
+		AllowedTokens:     u.AllowedTokens,
 		StorageUsedBytes:  u.StorageUsedBytes,
 		Version:           int32(u.Version),
 		CreatedAt:         timestamppb.New(u.CreatedAt),
@@ -749,4 +811,23 @@ func userSettingsToProto(s *model.UserSettings) *pb.UserSettings {
 		ReaderConfigJson: s.ReaderConfigJSON,
 		Version:          int32(s.Version),
 	}
+}
+
+func jobToProto(j *model.ProcessingJob) *pb.ProcessingJob {
+	pbJob := &pb.ProcessingJob{
+		Id:           j.ID,
+		UserId:       j.UserID,
+		FileUrl:      j.FileURL,
+		FileType:     j.FileType,
+		Title:        j.Title,
+		Author:       j.Author,
+		Status:       j.Status,
+		ErrorMessage: j.ErrorMessage,
+		CreatedAt:    timestamppb.New(j.CreatedAt),
+		UpdatedAt:    timestamppb.New(j.UpdatedAt),
+	}
+	if j.BookID != nil {
+		pbJob.BookId = *j.BookID
+	}
+	return pbJob
 }

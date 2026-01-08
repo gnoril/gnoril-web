@@ -27,40 +27,35 @@ func NewDataLayerClient() (*DataLayerClient, error) {
 
 	var opts []grpc.DialOption
 
-	// If connecting to a remote Cloud Run service (assumed if not localhost), use ID token auth
-	if os.Getenv("DATA_LAYER_ADDR") != "" && os.Getenv("DATA_LAYER_ADDR") != "localhost:50051" {
+	// If connecting to a remote Cloud Run service AND not explicitly insecure
+	// (Check for specific address or env var to determine mode)
+	insecureEnv := os.Getenv("DATA_LAYER_INSECURE")
+	isRemote := os.Getenv("DATA_LAYER_ADDR") != "" &&
+		os.Getenv("DATA_LAYER_ADDR") != "localhost:50051" &&
+		insecureEnv != "true"
+
+	if isRemote {
 		// Use TLS for remote connections
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(nil)))
 
-		// Add authority header for Cloud Run routing (required for proper routing)
-		// Strip port from address for authority
+		// Add authority header for Cloud Run routing
 		authority := addr
 		if idx := strings.Index(addr, ":"); idx > 0 {
 			authority = addr[:idx]
 		}
 		opts = append(opts, grpc.WithAuthority(authority))
 
-		// Create an ID token source for the target audience (the service URL)
-		// The audience must match the service URL (http/https scheme is stripped by the library usually,
-		// but providing the full URL is safer if known, here we assume addr serves as audience or we derive it).
-		// For Cloud Run, audience is usually the https service URL.
-		// NOTE: The user must provide the full service URL including https:// in DATA_LAYER_AUDIENCE env var
-		// if it differs from the address, or we can just use the address if it's the domain.
+		// Create an ID token source for the target audience
 		audience := os.Getenv("DATA_LAYER_AUDIENCE")
 		if audience == "" {
-			// Fallback: assume addr is the domain e.g. service-xyz.run.app:443
 			audience = "https://" + addr
-			// Strip port if present for audience consistency? Usually https://service-url is enough.
 		}
 
-		// Use a separate context for token source creation if needed, or background.
-		// NOTE: NewTokenSource might verify metadata immediately.
 		tokenSource, err := idtoken.NewTokenSource(context.Background(), audience)
 		if err != nil {
 			return nil, err
 		}
 
-		// ... (in NewDataLayerClient)
 		opts = append(opts, grpc.WithPerRPCCredentials(&idTokenCreds{tokenSource: tokenSource}))
 	} else {
 		// Local development: insecure

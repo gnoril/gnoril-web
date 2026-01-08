@@ -3,35 +3,32 @@ package handler
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
-	"path/filepath"
-	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"gnoril/api-gateway/internal/auth"
+	"gnoril/api-gateway/internal/storage"
 )
 
 type FileHandler struct {
-	BaseUploadPath string
-	BaseURL        string
+	storage storage.Provider
 }
 
-func NewFileHandler() *FileHandler {
-	// Ensure upload directory exists
-	uploadPath := "./uploads"
-	if err := os.MkdirAll(uploadPath, 0755); err != nil {
-		fmt.Printf("Failed to create upload directory: %v\n", err)
-	}
-
+func NewFileHandler(storage storage.Provider) *FileHandler {
 	return &FileHandler{
-		BaseUploadPath: uploadPath,
-		BaseURL:        "/uploads",
+		storage: storage,
 	}
 }
 
 func (h *FileHandler) UploadFile(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	userID := auth.GetUserID(ctx)
+	if userID == "" {
+		http.Error(w, `{"error": "unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+
 	// Parse multipart form
 	// Max upload size: 50MB
 	r.ParseMultipartForm(50 << 20)
@@ -43,28 +40,14 @@ func (h *FileHandler) UploadFile(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	// Create unique filename
-	ext := filepath.Ext(header.Filename)
-	filename := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), strings.TrimSuffix(header.Filename, ext), ext)
-
-	// Sanitize filename (basic)
-	filename = strings.ReplaceAll(filename, " ", "_")
-
-	dstPath := filepath.Join(h.BaseUploadPath, filename)
-	dst, err := os.Create(dstPath)
+	// Upload using provider
+	contentType := header.Header.Get("Content-Type")
+	fileURL, err := h.storage.UploadFile(ctx, file, header.Filename, userID, contentType)
 	if err != nil {
+		fmt.Printf("Upload failed: %v\n", err)
 		http.Error(w, `{"error": "failed to save file"}`, http.StatusInternalServerError)
 		return
 	}
-	defer dst.Close()
-
-	if _, err := io.Copy(dst, file); err != nil {
-		http.Error(w, `{"error": "failed to write file content"}`, http.StatusInternalServerError)
-		return
-	}
-
-	// Return the URL
-	fileURL := fmt.Sprintf("%s/%s", h.BaseURL, filename)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{

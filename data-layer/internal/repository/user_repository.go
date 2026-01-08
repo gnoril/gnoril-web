@@ -71,3 +71,17 @@ func (r *PostgresUserRepository) Update(ctx context.Context, user *model.User) e
 func (r *PostgresUserRepository) Delete(ctx context.Context, id string) error {
 	return r.db.WithContext(ctx).Delete(&model.User{}, "id = ?", id).Error
 }
+
+func (r *PostgresUserRepository) AddTokens(ctx context.Context, userID string, tokens int64) error {
+	result := r.db.WithContext(ctx).Model(&model.User{}).
+		Where("id = ?", userID).
+		Update("used_tokens", gorm.Expr("used_tokens + ?", tokens))
+
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

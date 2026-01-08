@@ -47,6 +47,7 @@ func main() {
 		&model.ChatMessage{},
 		&model.TagUsage{},
 		&model.UserSettings{},
+		&model.ProcessingJob{},
 	)
 	if err != nil {
 		log.Fatalf("Failed to run migrations: %v", err)
@@ -68,6 +69,7 @@ func main() {
 	chatMessageRepo := repository.NewPostgresChatMessageRepository(db)
 	tagUsageRepo := repository.NewPostgresTagUsageRepository(db)
 	userSettingsRepo := repository.NewPostgresUserSettingsRepository(db)
+	jobRepo := repository.NewPostgresJobRepository(db)
 
 	// Create handler with all repositories
 	dataLayerHandler := handler.NewDataLayerHandler(
@@ -80,6 +82,7 @@ func main() {
 		chatMessageRepo,
 		tagUsageRepo,
 		userSettingsRepo,
+		jobRepo,
 	)
 
 	// Setup gRPC server

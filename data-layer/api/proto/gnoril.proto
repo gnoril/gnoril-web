@@ -12,6 +12,7 @@ service DataLayerService {
   rpc GetUser(GetUserRequest) returns (User);
   rpc CreateUser(CreateUserRequest) returns (User);
   rpc UpdateUser(UpdateUserRequest) returns (User);
+  rpc AddUserTokens(AddUserTokensRequest) returns (User);
 
   // Books
   rpc GetBook(GetBookRequest) returns (Book);
@@ -46,6 +47,11 @@ service DataLayerService {
   // User Settings
   rpc GetUserSettings(GetUserSettingsRequest) returns (UserSettings);
   rpc UpdateUserSettings(UpdateUserSettingsRequest) returns (UserSettings);
+
+  // Processing Jobs
+  rpc CreateProcessingJob(CreateProcessingJobRequest) returns (ProcessingJob);
+  rpc GetProcessingJob(GetProcessingJobRequest) returns (ProcessingJob);
+  rpc UpdateProcessingJobStatus(UpdateProcessingJobStatusRequest) returns (ProcessingJob);
 }
 
 // --- Users ---
@@ -56,10 +62,12 @@ message User {
   string home_shard = 3;
   string preferred_language = 4;
   string tier = 5;
-  int64 storage_used_bytes = 6;
-  int32 version = 7;
-  google.protobuf.Timestamp created_at = 8;
-  google.protobuf.Timestamp updated_at = 9;
+  int64 used_tokens = 6;
+  int64 storage_used_bytes = 7;
+  int32 version = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  int64 allowed_tokens = 11;
 }
 
 message GetUserRequest {
@@ -77,6 +85,11 @@ message UpdateUserRequest {
   optional string preferred_language = 2;
   optional string tier = 3;
   int32 current_version = 4; // For Optimistic Locking
+}
+
+message AddUserTokensRequest {
+  string id = 1;
+  int64 tokens = 2;
 }
 
 // --- Books ---
@@ -347,4 +360,39 @@ message UpdateUserSettingsRequest {
   optional bool sidebar_collapsed = 3;
   string reader_config_json = 4;
   int32 current_version = 5;
+}
+
+// --- Processing Jobs ---
+
+message ProcessingJob {
+  string id = 1;
+  string user_id = 2;
+  string file_url = 3;
+  string file_type = 4;
+  string title = 5;
+  string author = 6;
+  string status = 7; // 'pending', 'processing', 'completed', 'failed'
+  string book_id = 8;
+  string error_message = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message CreateProcessingJobRequest {
+  string user_id = 1;
+  string file_url = 2;
+  string file_type = 3;
+  string title = 4;
+  string author = 5;
+}
+
+message GetProcessingJobRequest {
+  string id = 1;
+}
+
+message UpdateProcessingJobStatusRequest {
+  string id = 1;
+  string status = 2;
+  optional string book_id = 3;
+  optional string error_message = 4;
 }

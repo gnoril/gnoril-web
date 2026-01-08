@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -9,18 +10,23 @@ import (
 
 	"gnoril/api-gateway/internal/auth"
 	"gnoril/api-gateway/internal/client"
+	"gnoril/api-gateway/internal/job"
 	pb "gnoril/data-layer/pkg/api/v1"
 )
 
 type BookHandler struct {
 	dataLayer *client.DataLayerClient
+	scheduler job.Scheduler
 }
 
-func NewBookHandler(dataLayer *client.DataLayerClient) *BookHandler {
-	return &BookHandler{dataLayer: dataLayer}
+func NewBookHandler(dataLayer *client.DataLayerClient, scheduler job.Scheduler) *BookHandler {
+	return &BookHandler{
+		dataLayer: dataLayer,
+		scheduler: scheduler,
+	}
 }
 
-// CreateBook uploads a new book metadata
+// CreateBook uploads a new book metadata and triggers processing
 func (h *BookHandler) CreateBook(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	userID := auth.GetUserID(ctx)
@@ -29,7 +35,7 @@ func (h *BookHandler) CreateBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req pb.CreateBookRequest
+	var req pb.CreateProcessingJobRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, `{"error": "invalid request body"}`, http.StatusBadRequest)
 		return
@@ -37,14 +43,23 @@ func (h *BookHandler) CreateBook(w http.ResponseWriter, r *http.Request) {
 	req.UserId = userID
 
 	dlClient := pb.NewDataLayerServiceClient(h.dataLayer.GetConnection())
-	book, err := dlClient.CreateBook(ctx, &req)
+	job, err := dlClient.CreateProcessingJob(ctx, &req)
 	if err != nil {
-		http.Error(w, `{"error": "failed to create book: `+err.Error()+`"}`, http.StatusInternalServerError)
+		http.Error(w, `{"error": "failed to create processing job: `+err.Error()+`"}`, http.StatusInternalServerError)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(book)
+	json.NewEncoder(w).Encode(job)
+
+	// Trigger background processing
+	go func() {
+		if err := h.scheduler.TriggerJob(job.Id); err != nil {
+			fmt.Printf("Failed to trigger processing for job %s: %v\n", job.Id, err)
+		} else {
+			fmt.Printf("Successfully triggered processing for job %s\n", job.Id)
+		}
+	}()
 }
 
 // ListBooks retrieves books for the user
@@ -143,8 +158,10 @@ func (h *BookHandler) GetReadingProgress(w http.ResponseWriter, r *http.Request)
 		UserId: userID,
 	})
 	if err != nil {
-		// Return 404 if not found, to let frontend handle "no progress yet" gracefully
-		http.Error(w, `{"error": "progress not found"}`, http.StatusNotFound)
+		// Return 200 with empty JSON if not found, to let frontend handle "no progress yet" gracefully without 404 error
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("{}"))
 		return
 	}
 

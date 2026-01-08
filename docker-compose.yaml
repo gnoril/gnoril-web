@@ -61,6 +61,7 @@ services:
       DB_PASSWORD: password
       DB_NAME: gnoril
       SEED_DATA: "true"
+      PORT: 50051
     depends_on:
       postgres:
         condition: service_healthy
@@ -76,13 +77,16 @@ services:
     environment:
       PORT: 8085
       DATA_LAYER_ADDR: data-layer:50051
+      DATA_LAYER_INSECURE: "true"
       ZITADEL_DOMAIN: zitadel
+      ZITADEL_INSECURE: "true"
       ZITADEL_PORT: "8080"
       ZITADEL_ISSUER: http://zitadel:8080
       ZITADEL_EXTERNAL_ISSUER: http://zitadel:8084
       ZITADEL_CLIENT_ID: "353458918921338887"
       ZITADEL_PROJECT_ID: "353458623441010695"
       ZITADEL_KEY_PATH: "/app/zitadel-key.json"
+      BOOK_PROCESSOR_URL: "http://book-processor:8080"
     volumes:
       - ./api-gateway/internal/auth/353466493129719816.json:/app/zitadel-key.json
       - ./uploads:/app/uploads
@@ -139,6 +143,23 @@ services:
       - ./python-cloud-function/main.py:/app/main.py
     restart: always
 
+  # Book Processor (Python Hybrid Service)
+  book-processor:
+    build:
+      context: ./book-processor
+      dockerfile: Dockerfile
+    ports:
+      - "8086:8080"
+    environment:
+      DATA_LAYER_ADDR: data-layer:50051
+      PORT: 8080
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      - data-layer
+    restart: always
+
   # Mailpit (Local SMTP for development)
   mailpit:
     image: axllent/mailpit:latest
@@ -152,4 +173,3 @@ services:
 
 volumes:
   postgres_data:
-  cockroach_data:

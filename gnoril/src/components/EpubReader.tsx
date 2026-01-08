@@ -634,11 +634,15 @@ export default function EpubReader({
 
         newBook.loaded.navigation.then((nav) => {
             setToc(nav.toc);
+        }).catch(err => {
+            console.warn("Failed to load TOC", err);
         });
 
         // Generate locations for progress tracking
         (newBook as any).ready.then(() => {
             (newBook as any).locations.generate(1000);
+        }).catch((err: any) => {
+            console.warn("Failed to generate locations", err);
         });
 
         let loadedAnnotations: Annotation[] = [];
@@ -675,6 +679,8 @@ export default function EpubReader({
             }
 
             loadedAnnotations = loadAnnotations(bKey, storeBookId);
+        }).catch(err => {
+            console.error("Failed to load book metadata", err);
         });
 
         setRendition(newRendition);
