@@ -1,5 +1,6 @@
-import type { Message } from '@/types/chat'; // Assuming types moved to @/types/chat
+import type { Message } from '@/types/chat';
 import { TagRenderer } from './TagRenderer';
+import { MarkdownRenderer } from './MarkdownRenderer';
 
 interface MessageBubbleProps {
     message: Message;
@@ -39,13 +40,30 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 )}
 
                 {/* Message Content */}
-                <div className="text-sm leading-relaxed break-words whitespace-pre-wrap">
-                    <TagRenderer
-                        content={message.content}
-                        refs={message.refs}
-                        onTagClick={onTagClick}
-                        getTooltip={getTooltip}
-                    />
+                <div className="text-sm leading-relaxed break-words">
+                    {isUser ? (
+                        <TagRenderer
+                            content={message.content}
+                            refs={message.refs}
+                            onTagClick={onTagClick}
+                            getTooltip={getTooltip}
+                        />
+                    ) : (
+                        <>
+                            <MarkdownRenderer content={message.content} />
+                            {message.isStreaming && (
+                                <>
+                                    <style>
+                                        {`@keyframes slowBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }`}
+                                    </style>
+                                    <span
+                                        className="inline-block w-2 h-4 bg-primary/70 ml-0.5 align-middle rounded-sm"
+                                        style={{ animation: 'slowBlink 1.5s ease-in-out infinite' }}
+                                    />
+                                </>
+                            )}
+                        </>
+                    )}
                 </div>
             </div>
         </div>

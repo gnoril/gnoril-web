@@ -109,6 +109,8 @@ interface BookStore {
 
     // ============ Messages ============
     addMessage: (bookId: string, sessionId: string, message: Message) => void;
+    addLocalMessage: (bookId: string, sessionId: string, message: Message) => void;
+    updateMessage: (bookId: string, sessionId: string, messageId: string, updates: Partial<Message>) => void;
     getMessages: (bookId: string, sessionId: string) => Message[];
 
     // ============ Tag Usage ============
@@ -511,7 +513,7 @@ export const useBookStore = create<BookStore>((set, get) => ({
                             ...bookData,
                             chatSessions: bookData.chatSessions.map(s =>
                                 s.id === sessionId
-                                    ? { ...s, messages: [...s.messages, finalMsg], updatedAt: Date.now() }
+                                    ? { ...s, messages: [...(s.messages || []), finalMsg], updatedAt: Date.now() }
                                     : s
                             ),
                         },
@@ -521,6 +523,52 @@ export const useBookStore = create<BookStore>((set, get) => ({
         } catch (e) {
             console.error("Failed to send message", e);
         }
+    },
+
+    // Add message locally without API call (for streaming placeholders)
+    addLocalMessage: (bookId, sessionId, message) => {
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        chatSessions: bookData.chatSessions.map(s =>
+                            s.id === sessionId
+                                ? { ...s, messages: [...(s.messages || []), message], updatedAt: Date.now() }
+                                : s
+                        ),
+                    },
+                },
+            };
+        });
+    },
+
+    updateMessage: (bookId, sessionId, messageId, updates) => {
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        chatSessions: bookData.chatSessions.map(s =>
+                            s.id === sessionId
+                                ? {
+                                    ...s,
+                                    messages: (s.messages || []).map(m =>
+                                        m.id === messageId ? { ...m, ...updates } : m
+                                    )
+                                }
+                                : s
+                        ),
+                    },
+                },
+            };
+        });
     },
 
     getMessages: (bookId, sessionId) => {

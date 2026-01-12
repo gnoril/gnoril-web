@@ -39,6 +39,16 @@ func main() {
 	}
 	log.Println("Auth Middleware initialized successfully")
 
+	// Initialize AI Service Client
+	log.Println("Initializing AI Service Client...")
+	aiClient, err := client.NewAIServiceClient()
+	if err != nil {
+		log.Printf("Warning: Failed to connect to AI service: %v (chat streaming will not work)", err)
+	} else {
+		defer aiClient.Close()
+		log.Println("AI Service Client initialized successfully")
+	}
+
 	// Initialize Job Scheduler
 	bookProcessorURL := os.Getenv("BOOK_PROCESSOR_URL")
 	if bookProcessorURL == "" {
@@ -51,7 +61,7 @@ func main() {
 	bookHandler := handler.NewBookHandler(dlClient, jobScheduler)
 	annotationHandler := handler.NewAnnotationHandler(dlClient)
 	noteHandler := handler.NewNoteHandler(dlClient)
-	chatHandler := handler.NewChatHandler(dlClient)
+	chatHandler := handler.NewChatHandler(dlClient, aiClient)
 	settingsHandler := handler.NewSettingsHandler(dlClient)
 
 	authHandler := handler.NewAuthHandler()

@@ -83,9 +83,10 @@ func (h *DataLayerHandler) CreateUser(ctx context.Context, req *pb.CreateUserReq
 	}
 
 	user := &model.User{
-		ID:        id,
-		Email:     req.Email,
-		HomeShard: req.HomeShard,
+		ID:            id,
+		Email:         req.Email,
+		HomeShard:     req.HomeShard,
+		AllowedTokens: 450000, // Default token allowance for new users
 	}
 
 	if err := h.userRepo.Create(ctx, user); err != nil {
@@ -127,6 +128,29 @@ func (h *DataLayerHandler) UpdateUser(ctx context.Context, req *pb.UpdateUserReq
 			return nil, status.Errorf(codes.Aborted, "version conflict")
 		}
 		return nil, status.Errorf(codes.Internal, "failed to update user: %v", err)
+	}
+
+	return userToProto(user), nil
+}
+
+func (h *DataLayerHandler) AddUserTokens(ctx context.Context, req *pb.AddUserTokensRequest) (*pb.User, error) {
+	id := req.Id
+	if id == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
+	}
+
+	// Add tokens to user's used_tokens
+	if err := h.userRepo.AddTokens(ctx, id, req.Tokens); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "user not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to add tokens: %v", err)
+	}
+
+	// Fetch updated user to return
+	user, err := h.userRepo.Get(ctx, id)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get user after token update: %v", err)
 	}
 
 	return userToProto(user), nil
@@ -689,12 +713,35 @@ func (h *DataLayerHandler) UpdateProcessingJobStatus(ctx context.Context, req *p
 		errorMessage = *req.ErrorMessage
 	}
 
-	job, err := h.jobRepo.UpdateJobStatus(req.Id, req.Status, req.BookId, errorMessage)
+	var costBreakdownJSON *string
+	if req.CostBreakdownJson != nil {
+		costBreakdownJSON = req.CostBreakdownJson
+	}
+
+	job, err := h.jobRepo.UpdateJobStatus(req.Id, req.Status, req.BookId, errorMessage, req.TokensUsed, costBreakdownJSON)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to update job: %v", err)
 	}
 
 	return jobToProto(job), nil
+}
+
+func (h *DataLayerHandler) ListProcessingJobs(ctx context.Context, req *pb.ListProcessingJobsRequest) (*pb.ListProcessingJobsResponse, error) {
+	if req.UserId == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
+	}
+
+	jobs, err := h.jobRepo.ListByUser(req.UserId)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list jobs: %v", err)
+	}
+
+	pbJobs := make([]*pb.ProcessingJob, len(jobs))
+	for i, job := range jobs {
+		pbJobs[i] = jobToProto(job)
+	}
+
+	return &pb.ListProcessingJobsResponse{Jobs: pbJobs}, nil
 }
 
 // --- Converters ---

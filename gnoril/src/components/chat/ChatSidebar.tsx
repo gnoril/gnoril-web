@@ -5,6 +5,7 @@ import type { TOCItem } from '@/types/book';
 import type { Annotation } from '@/types/annotation';
 import type { Message } from '@/types/chat';
 import { generateUUID } from '@/lib/utils';
+import { fetchWithAuth } from '@/services/api';
 import { ChatView } from './ChatView';
 import { NotesView } from './NotesView';
 import { HighlightsView } from './HighlightsView';
@@ -70,10 +71,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     const {
         createSession,
         addMessage,
+        addLocalMessage,
+        updateChatSession,
         deleteChatSession,
         addNote,
         updateNote,
         deleteNote,
+        setCurrentSessionId,
+        loadBookData,
     } = useBookStore();
 
     const {
@@ -87,6 +92,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
     const effectiveBookId = bookKey || 'default-book';
 
+    // Load book data (sessions) when book changes
+    useEffect(() => {
+        if (effectiveBookId) {
+            loadBookData(effectiveBookId);
+        }
+    }, [effectiveBookId, loadBookData]);
+
     // Priority: URL Prop > Store State > Default
     const effectiveViewMode = urlViewMode || storeViewMode || 'chat';
     const effectiveActiveNoteId = urlNoteId || storeActiveNoteId;
@@ -94,22 +106,21 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     const [currentSessionIdLocal, setCurrentSessionIdLocal] = useState<string | null>(null);
     const effectiveSessionId = urlSessionId || currentSessionIdLocal;
 
-    // Data Selection
+    // Data Selection - Subscribe directly to session messages for reactivity
     const notes = useBookStore(state => state.books[effectiveBookId]?.notes) || [];
     const sessions = useBookStore(state => state.books[effectiveBookId]?.chatSessions) || [];
-    const [messages, setMessages] = useState<Message[]>([]);
 
-    // --- Effects ---
+    // Direct subscription to current session's messages for reactive streaming updates
+    // Use the session's actual messages array to maintain stable reference
+    const currentSession = sessions.find(s => s.id === effectiveSessionId);
+    const messages = (currentSession?.messages || []) as Message[];
 
-    // Sync messages from store for the active session
+    // Trigger message fetch when session changes (setCurrentSessionId fetches from API if empty)
     useEffect(() => {
-        const session = sessions.find(s => s.id === effectiveSessionId);
-        if (session) {
-            setMessages(session.messages as Message[] || []);
-        } else {
-            setMessages([]);
+        if (effectiveBookId && effectiveSessionId) {
+            setCurrentSessionId(effectiveBookId, effectiveSessionId);
         }
-    }, [effectiveSessionId, sessions]);
+    }, [effectiveBookId, effectiveSessionId, setCurrentSessionId]);
 
     // --- Handlers ---
 
@@ -162,62 +173,122 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
         // 2. Add User Message
         const userMsg: Message = {
-            id: generateUUID(), // Placeholder, store uses API ID
+            id: generateUUID(),
             role: 'user',
             content: text,
             refs: refs || {},
             segments: segments.length > 0 ? segments : undefined
         };
 
-        // Clear global segments selection after sending
         if (selectedSegments.length > 0) {
             onClearSegments();
         }
 
-        // 3. Update Store (Async)
+        // 3. Update session title to first message (if this is the first message)
+        const currentSession = sessions.find(s => s.id === activeId);
+        if (currentSession && (!currentSession.messages || currentSession.messages.length === 0)) {
+            // Truncate to 50 chars for title
+            const title = text.length > 50 ? text.substring(0, 47) + '...' : text;
+            updateChatSession(effectiveBookId, activeId, { title });
+        }
+
+        // 4. Update Store (Optimistic)
         await addMessage(effectiveBookId, activeId, userMsg);
 
-        // 4. Simulate Agent Response (Mock)
-
-        // 4. Call RAG API
+        // 4. Call Streaming API
         try {
-            // Helper to get env vars from window.ENV (runtime) or import.meta.env (build time/dev)
-            const getEnv = (key: string) => {
-                if (typeof window !== 'undefined' && (window as any).ENV && (window as any).ENV[key]) {
-                    return (window as any).ENV[key];
-                }
-                return import.meta.env[key] || '';
-            };
-            const apiUrl = getEnv('VITE_RAG_API_URL') || 'http://localhost:8081/rag_chat';
 
-            // Prepare context
-            const contextPayload = {
-                segments,
-                refs
+            // Create initial assistant message placeholder (use addLocalMessage to preserve client-generated ID)
+            const assistantMsgId = generateUUID();
+            const initialAssistantMsg: Message = {
+                id: assistantMsgId,
+                role: 'assistant',
+                content: '', // Empty initially
+                refs: {},
+                isStreaming: true
             };
+            addLocalMessage(effectiveBookId, activeId!, initialAssistantMsg);
 
-            const response = await fetch(apiUrl, {
+            // Fetch with streaming (use fetchWithAuth to include credentials)
+            const response = await fetchWithAuth('/chat/stream', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    query: text,
-                    context: JSON.stringify(contextPayload)
+                    session_id: activeId,
+                    book_id: effectiveBookId,
+                    query: text
                 })
             });
 
-            if (!response.ok) {
-                throw new Error('Failed to fetch response');
+            if (!response.ok || !response.body) {
+                console.error('Chat stream failed:', {
+                    status: response.status,
+                    statusText: response.statusText,
+                    hasBody: !!response.body,
+                    url: response.url
+                });
+                throw new Error(`Failed to fetch response: ${response.status} ${response.statusText}`);
             }
 
-            const data = await response.json();
+            console.log('Chat stream started, reading response body...');
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let accumulatedContent = '';
+            let currentReferences: Record<string, string> = {};
 
-            const aiMsg: Message = {
-                id: generateUUID(),
-                role: 'assistant',
-                content: data.answer || "Sorry, I couldn't generate an answer.",
-                // You might want to store sources here if Message type supports it
-            };
-            await addMessage(effectiveBookId, activeId!, aiMsg);
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+
+                const chunk = decoder.decode(value, { stream: true });
+                const lines = chunk.split('\n');
+
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        try {
+                            const jsonStr = line.slice(6);
+                            if (jsonStr.trim() === '{"done": true}') continue;
+
+                            const data = JSON.parse(jsonStr);
+
+                            if (data.error) {
+                                throw new Error(data.error);
+                            }
+
+                            if (data.delta) {
+                                accumulatedContent += data.delta;
+                                // Update store incrementally
+                                // Note: addMessage might be too heavy for per-token updates if it triggers re-renders.
+                                //Ideally we'd update a local state, but for now we update store.
+                                // Optimization: Debounce or throttle this if needed.
+                                useBookStore.getState().updateMessage(effectiveBookId, activeId!, assistantMsgId, {
+                                    content: accumulatedContent
+                                });
+                            }
+
+                            if (data.references) {
+                                // data.references is array of {id, score, metadata}
+                                // We need to map it to Record<string, string> for Message.refs
+                                // Logic: key=ID, value=metadata (or just ID)
+                                data.references.forEach((ref: any) => {
+                                    // Assuming ref.id matches TOC or Node ID
+                                    currentReferences[ref.id] = ref.id;
+                                });
+                                useBookStore.getState().updateMessage(effectiveBookId, activeId!, assistantMsgId, {
+                                    refs: currentReferences
+                                });
+                            }
+
+                        } catch (e) {
+                            console.warn("Failed to parse SSE line:", line, e);
+                        }
+                    }
+                }
+            }
+
+            // Stream complete - turn off cursor
+            useBookStore.getState().updateMessage(effectiveBookId, activeId!, assistantMsgId, {
+                isStreaming: false
+            } as any);
 
         } catch (error) {
             console.error("Chat API Error:", error);

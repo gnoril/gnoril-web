@@ -54,11 +54,24 @@ func ConnectDatabase(cfg Config) (*gorm.DB, error) {
 		},
 	)
 
-	db, err := gorm.Open(postgres.Open(cfg.DSN()), &gorm.Config{
-		Logger: gormLogger,
-	})
+	// Retry configuration
+	maxRetries := 5
+	var err error
+	var db *gorm.DB
+
+	for i := 0; i < maxRetries; i++ {
+		db, err = gorm.Open(postgres.Open(cfg.DSN()), &gorm.Config{
+			Logger: gormLogger,
+		})
+		if err == nil {
+			break
+		}
+		log.Printf("Failed to connect to database (attempt %d/%d): %v. Retrying in 2 seconds...", i+1, maxRetries, err)
+		time.Sleep(2 * time.Second)
+	}
+
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect to database: %w", err)
+		return nil, fmt.Errorf("failed to connect to database after %d attempts: %w", maxRetries, err)
 	}
 
 	// Configure connection pool

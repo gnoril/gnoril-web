@@ -2807,20 +2807,22 @@ func (x *UpdateUserSettingsRequest) GetCurrentVersion() int32 {
 }
 
 type ProcessingJob struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	FileUrl       string                 `protobuf:"bytes,3,opt,name=file_url,json=fileUrl,proto3" json:"file_url,omitempty"`
-	FileType      string                 `protobuf:"bytes,4,opt,name=file_type,json=fileType,proto3" json:"file_type,omitempty"`
-	Title         string                 `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
-	Author        string                 `protobuf:"bytes,6,opt,name=author,proto3" json:"author,omitempty"`
-	Status        string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"` // 'pending', 'processing', 'completed', 'failed'
-	BookId        string                 `protobuf:"bytes,8,opt,name=book_id,json=bookId,proto3" json:"book_id,omitempty"`
-	ErrorMessage  string                 `protobuf:"bytes,9,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	UserId            string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	FileUrl           string                 `protobuf:"bytes,3,opt,name=file_url,json=fileUrl,proto3" json:"file_url,omitempty"`
+	FileType          string                 `protobuf:"bytes,4,opt,name=file_type,json=fileType,proto3" json:"file_type,omitempty"`
+	Title             string                 `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
+	Author            string                 `protobuf:"bytes,6,opt,name=author,proto3" json:"author,omitempty"`
+	Status            string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"` // 'pending', 'processing', 'completed', 'failed'
+	BookId            string                 `protobuf:"bytes,8,opt,name=book_id,json=bookId,proto3" json:"book_id,omitempty"`
+	ErrorMessage      string                 `protobuf:"bytes,9,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	TokensUsed        int64                  `protobuf:"varint,12,opt,name=tokens_used,json=tokensUsed,proto3" json:"tokens_used,omitempty"`
+	CostBreakdownJson string                 `protobuf:"bytes,13,opt,name=cost_breakdown_json,json=costBreakdownJson,proto3" json:"cost_breakdown_json,omitempty"` // JSON with activity-level cost breakdown
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ProcessingJob) Reset() {
@@ -2928,6 +2930,20 @@ func (x *ProcessingJob) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *ProcessingJob) GetTokensUsed() int64 {
+	if x != nil {
+		return x.TokensUsed
+	}
+	return 0
+}
+
+func (x *ProcessingJob) GetCostBreakdownJson() string {
+	if x != nil {
+		return x.CostBreakdownJson
+	}
+	return ""
 }
 
 type CreateProcessingJobRequest struct {
@@ -3051,13 +3067,15 @@ func (x *GetProcessingJobRequest) GetId() string {
 }
 
 type UpdateProcessingJobStatusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
-	BookId        *string                `protobuf:"bytes,3,opt,name=book_id,json=bookId,proto3,oneof" json:"book_id,omitempty"`
-	ErrorMessage  *string                `protobuf:"bytes,4,opt,name=error_message,json=errorMessage,proto3,oneof" json:"error_message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Status            string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	BookId            *string                `protobuf:"bytes,3,opt,name=book_id,json=bookId,proto3,oneof" json:"book_id,omitempty"`
+	ErrorMessage      *string                `protobuf:"bytes,4,opt,name=error_message,json=errorMessage,proto3,oneof" json:"error_message,omitempty"`
+	TokensUsed        *int64                 `protobuf:"varint,5,opt,name=tokens_used,json=tokensUsed,proto3,oneof" json:"tokens_used,omitempty"`
+	CostBreakdownJson *string                `protobuf:"bytes,6,opt,name=cost_breakdown_json,json=costBreakdownJson,proto3,oneof" json:"cost_breakdown_json,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *UpdateProcessingJobStatusRequest) Reset() {
@@ -3114,6 +3132,377 @@ func (x *UpdateProcessingJobStatusRequest) GetBookId() string {
 func (x *UpdateProcessingJobStatusRequest) GetErrorMessage() string {
 	if x != nil && x.ErrorMessage != nil {
 		return *x.ErrorMessage
+	}
+	return ""
+}
+
+func (x *UpdateProcessingJobStatusRequest) GetTokensUsed() int64 {
+	if x != nil && x.TokensUsed != nil {
+		return *x.TokensUsed
+	}
+	return 0
+}
+
+func (x *UpdateProcessingJobStatusRequest) GetCostBreakdownJson() string {
+	if x != nil && x.CostBreakdownJson != nil {
+		return *x.CostBreakdownJson
+	}
+	return ""
+}
+
+type ListProcessingJobsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProcessingJobsRequest) Reset() {
+	*x = ListProcessingJobsRequest{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProcessingJobsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProcessingJobsRequest) ProtoMessage() {}
+
+func (x *ListProcessingJobsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProcessingJobsRequest.ProtoReflect.Descriptor instead.
+func (*ListProcessingJobsRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *ListProcessingJobsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type ListProcessingJobsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Jobs          []*ProcessingJob       `protobuf:"bytes,1,rep,name=jobs,proto3" json:"jobs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProcessingJobsResponse) Reset() {
+	*x = ListProcessingJobsResponse{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProcessingJobsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProcessingJobsResponse) ProtoMessage() {}
+
+func (x *ListProcessingJobsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProcessingJobsResponse.ProtoReflect.Descriptor instead.
+func (*ListProcessingJobsResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *ListProcessingJobsResponse) GetJobs() []*ProcessingJob {
+	if x != nil {
+		return x.Jobs
+	}
+	return nil
+}
+
+type StreamChatRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	UserQuery     string                 `protobuf:"bytes,2,opt,name=user_query,json=userQuery,proto3" json:"user_query,omitempty"`
+	BookId        string                 `protobuf:"bytes,3,opt,name=book_id,json=bookId,proto3" json:"book_id,omitempty"` // Context scope
+	History       []*ChatMessage         `protobuf:"bytes,4,rep,name=history,proto3" json:"history,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamChatRequest) Reset() {
+	*x = StreamChatRequest{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamChatRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamChatRequest) ProtoMessage() {}
+
+func (x *StreamChatRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamChatRequest.ProtoReflect.Descriptor instead.
+func (*StreamChatRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *StreamChatRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *StreamChatRequest) GetUserQuery() string {
+	if x != nil {
+		return x.UserQuery
+	}
+	return ""
+}
+
+func (x *StreamChatRequest) GetBookId() string {
+	if x != nil {
+		return x.BookId
+	}
+	return ""
+}
+
+func (x *StreamChatRequest) GetHistory() []*ChatMessage {
+	if x != nil {
+		return x.History
+	}
+	return nil
+}
+
+type StreamChatResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ContentDelta  string                 `protobuf:"bytes,1,opt,name=content_delta,json=contentDelta,proto3" json:"content_delta,omitempty"` // Streamed token
+	References    []*NodeResult          `protobuf:"bytes,2,rep,name=references,proto3" json:"references,omitempty"`                         // Sent only in first/last chunk
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamChatResponse) Reset() {
+	*x = StreamChatResponse{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamChatResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamChatResponse) ProtoMessage() {}
+
+func (x *StreamChatResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamChatResponse.ProtoReflect.Descriptor instead.
+func (*StreamChatResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *StreamChatResponse) GetContentDelta() string {
+	if x != nil {
+		return x.ContentDelta
+	}
+	return ""
+}
+
+func (x *StreamChatResponse) GetReferences() []*NodeResult {
+	if x != nil {
+		return x.References
+	}
+	return nil
+}
+
+type EmbedQueryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbedQueryRequest) Reset() {
+	*x = EmbedQueryRequest{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbedQueryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbedQueryRequest) ProtoMessage() {}
+
+func (x *EmbedQueryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbedQueryRequest.ProtoReflect.Descriptor instead.
+func (*EmbedQueryRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *EmbedQueryRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type EmbedQueryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Embedding     []float32              `protobuf:"fixed32,1,rep,packed,name=embedding,proto3" json:"embedding,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbedQueryResponse) Reset() {
+	*x = EmbedQueryResponse{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbedQueryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbedQueryResponse) ProtoMessage() {}
+
+func (x *EmbedQueryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbedQueryResponse.ProtoReflect.Descriptor instead.
+func (*EmbedQueryResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *EmbedQueryResponse) GetEmbedding() []float32 {
+	if x != nil {
+		return x.Embedding
+	}
+	return nil
+}
+
+// Node result from graph search
+type NodeResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Score         float32                `protobuf:"fixed32,2,opt,name=score,proto3" json:"score,omitempty"`
+	MetadataJson  string                 `protobuf:"bytes,3,opt,name=metadata_json,json=metadataJson,proto3" json:"metadata_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NodeResult) Reset() {
+	*x = NodeResult{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NodeResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NodeResult) ProtoMessage() {}
+
+func (x *NodeResult) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NodeResult.ProtoReflect.Descriptor instead.
+func (*NodeResult) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *NodeResult) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *NodeResult) GetScore() float32 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *NodeResult) GetMetadataJson() string {
+	if x != nil {
+		return x.MetadataJson
 	}
 	return ""
 }
@@ -3377,7 +3766,7 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"\x11sidebar_collapsed\x18\x03 \x01(\bH\x00R\x10sidebarCollapsed\x88\x01\x01\x12,\n" +
 	"\x12reader_config_json\x18\x04 \x01(\tR\x10readerConfigJson\x12'\n" +
 	"\x0fcurrent_version\x18\x05 \x01(\x05R\x0ecurrentVersionB\x14\n" +
-	"\x12_sidebar_collapsed\"\xea\x02\n" +
+	"\x12_sidebar_collapsed\"\xbb\x03\n" +
 	"\rProcessingJob\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x19\n" +
@@ -3392,7 +3781,10 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x9b\x01\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
+	"\vtokens_used\x18\f \x01(\x03R\n" +
+	"tokensUsed\x12.\n" +
+	"\x13cost_breakdown_json\x18\r \x01(\tR\x11costBreakdownJson\"\x9b\x01\n" +
 	"\x1aCreateProcessingJobRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x19\n" +
 	"\bfile_url\x18\x02 \x01(\tR\afileUrl\x12\x1b\n" +
@@ -3400,15 +3792,45 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x16\n" +
 	"\x06author\x18\x05 \x01(\tR\x06author\")\n" +
 	"\x17GetProcessingJobRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xb0\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xb3\x02\n" +
 	" UpdateProcessingJobStatusRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x1c\n" +
 	"\abook_id\x18\x03 \x01(\tH\x00R\x06bookId\x88\x01\x01\x12(\n" +
-	"\rerror_message\x18\x04 \x01(\tH\x01R\ferrorMessage\x88\x01\x01B\n" +
+	"\rerror_message\x18\x04 \x01(\tH\x01R\ferrorMessage\x88\x01\x01\x12$\n" +
+	"\vtokens_used\x18\x05 \x01(\x03H\x02R\n" +
+	"tokensUsed\x88\x01\x01\x123\n" +
+	"\x13cost_breakdown_json\x18\x06 \x01(\tH\x03R\x11costBreakdownJson\x88\x01\x01B\n" +
 	"\n" +
 	"\b_book_idB\x10\n" +
-	"\x0e_error_message2\x9a\x14\n" +
+	"\x0e_error_messageB\x0e\n" +
+	"\f_tokens_usedB\x16\n" +
+	"\x14_cost_breakdown_json\"4\n" +
+	"\x19ListProcessingJobsRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"T\n" +
+	"\x1aListProcessingJobsResponse\x126\n" +
+	"\x04jobs\x18\x01 \x03(\v2\".gnoril.datalayer.v1.ProcessingJobR\x04jobs\"\xa6\x01\n" +
+	"\x11StreamChatRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
+	"\n" +
+	"user_query\x18\x02 \x01(\tR\tuserQuery\x12\x17\n" +
+	"\abook_id\x18\x03 \x01(\tR\x06bookId\x12:\n" +
+	"\ahistory\x18\x04 \x03(\v2 .gnoril.datalayer.v1.ChatMessageR\ahistory\"z\n" +
+	"\x12StreamChatResponse\x12#\n" +
+	"\rcontent_delta\x18\x01 \x01(\tR\fcontentDelta\x12?\n" +
+	"\n" +
+	"references\x18\x02 \x03(\v2\x1f.gnoril.datalayer.v1.NodeResultR\n" +
+	"references\"'\n" +
+	"\x11EmbedQueryRequest\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"2\n" +
+	"\x12EmbedQueryResponse\x12\x1c\n" +
+	"\tembedding\x18\x01 \x03(\x02R\tembedding\"W\n" +
+	"\n" +
+	"NodeResult\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05score\x18\x02 \x01(\x02R\x05score\x12#\n" +
+	"\rmetadata_json\x18\x03 \x01(\tR\fmetadataJson2\x91\x15\n" +
 	"\x10DataLayerService\x12I\n" +
 	"\aGetUser\x12#.gnoril.datalayer.v1.GetUserRequest\x1a\x19.gnoril.datalayer.v1.User\x12O\n" +
 	"\n" +
@@ -3443,7 +3865,13 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"\x12UpdateUserSettings\x12..gnoril.datalayer.v1.UpdateUserSettingsRequest\x1a!.gnoril.datalayer.v1.UserSettings\x12j\n" +
 	"\x13CreateProcessingJob\x12/.gnoril.datalayer.v1.CreateProcessingJobRequest\x1a\".gnoril.datalayer.v1.ProcessingJob\x12d\n" +
 	"\x10GetProcessingJob\x12,.gnoril.datalayer.v1.GetProcessingJobRequest\x1a\".gnoril.datalayer.v1.ProcessingJob\x12v\n" +
-	"\x19UpdateProcessingJobStatus\x125.gnoril.datalayer.v1.UpdateProcessingJobStatusRequest\x1a\".gnoril.datalayer.v1.ProcessingJobB*Z(gnoril/data-layer/pkg/api/v1;datalayerv1b\x06proto3"
+	"\x19UpdateProcessingJobStatus\x125.gnoril.datalayer.v1.UpdateProcessingJobStatusRequest\x1a\".gnoril.datalayer.v1.ProcessingJob\x12u\n" +
+	"\x12ListProcessingJobs\x12..gnoril.datalayer.v1.ListProcessingJobsRequest\x1a/.gnoril.datalayer.v1.ListProcessingJobsResponse2\xcb\x01\n" +
+	"\tAIService\x12_\n" +
+	"\n" +
+	"StreamChat\x12&.gnoril.datalayer.v1.StreamChatRequest\x1a'.gnoril.datalayer.v1.StreamChatResponse0\x01\x12]\n" +
+	"\n" +
+	"EmbedQuery\x12&.gnoril.datalayer.v1.EmbedQueryRequest\x1a'.gnoril.datalayer.v1.EmbedQueryResponseB*Z(gnoril/data-layer/pkg/api/v1;datalayerv1b\x06proto3"
 
 var (
 	file_api_proto_gnoril_proto_rawDescOnce sync.Once
@@ -3457,7 +3885,7 @@ func file_api_proto_gnoril_proto_rawDescGZIP() []byte {
 	return file_api_proto_gnoril_proto_rawDescData
 }
 
-var file_api_proto_gnoril_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
+var file_api_proto_gnoril_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_api_proto_gnoril_proto_goTypes = []any{
 	(*User)(nil),                             // 0: gnoril.datalayer.v1.User
 	(*GetUserRequest)(nil),                   // 1: gnoril.datalayer.v1.GetUserRequest
@@ -3502,92 +3930,108 @@ var file_api_proto_gnoril_proto_goTypes = []any{
 	(*CreateProcessingJobRequest)(nil),       // 40: gnoril.datalayer.v1.CreateProcessingJobRequest
 	(*GetProcessingJobRequest)(nil),          // 41: gnoril.datalayer.v1.GetProcessingJobRequest
 	(*UpdateProcessingJobStatusRequest)(nil), // 42: gnoril.datalayer.v1.UpdateProcessingJobStatusRequest
-	(*timestamppb.Timestamp)(nil),            // 43: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),                    // 44: google.protobuf.Empty
+	(*ListProcessingJobsRequest)(nil),        // 43: gnoril.datalayer.v1.ListProcessingJobsRequest
+	(*ListProcessingJobsResponse)(nil),       // 44: gnoril.datalayer.v1.ListProcessingJobsResponse
+	(*StreamChatRequest)(nil),                // 45: gnoril.datalayer.v1.StreamChatRequest
+	(*StreamChatResponse)(nil),               // 46: gnoril.datalayer.v1.StreamChatResponse
+	(*EmbedQueryRequest)(nil),                // 47: gnoril.datalayer.v1.EmbedQueryRequest
+	(*EmbedQueryResponse)(nil),               // 48: gnoril.datalayer.v1.EmbedQueryResponse
+	(*NodeResult)(nil),                       // 49: gnoril.datalayer.v1.NodeResult
+	(*timestamppb.Timestamp)(nil),            // 50: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),                    // 51: google.protobuf.Empty
 }
 var file_api_proto_gnoril_proto_depIdxs = []int32{
-	43, // 0: gnoril.datalayer.v1.User.created_at:type_name -> google.protobuf.Timestamp
-	43, // 1: gnoril.datalayer.v1.User.updated_at:type_name -> google.protobuf.Timestamp
-	43, // 2: gnoril.datalayer.v1.Book.created_at:type_name -> google.protobuf.Timestamp
-	43, // 3: gnoril.datalayer.v1.Book.last_opened_at:type_name -> google.protobuf.Timestamp
-	43, // 4: gnoril.datalayer.v1.Book.updated_at:type_name -> google.protobuf.Timestamp
+	50, // 0: gnoril.datalayer.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	50, // 1: gnoril.datalayer.v1.User.updated_at:type_name -> google.protobuf.Timestamp
+	50, // 2: gnoril.datalayer.v1.Book.created_at:type_name -> google.protobuf.Timestamp
+	50, // 3: gnoril.datalayer.v1.Book.last_opened_at:type_name -> google.protobuf.Timestamp
+	50, // 4: gnoril.datalayer.v1.Book.updated_at:type_name -> google.protobuf.Timestamp
 	5,  // 5: gnoril.datalayer.v1.ListBooksResponse.books:type_name -> gnoril.datalayer.v1.Book
-	43, // 6: gnoril.datalayer.v1.ReadingProgress.last_read_at:type_name -> google.protobuf.Timestamp
-	43, // 7: gnoril.datalayer.v1.ReadingProgress.created_at:type_name -> google.protobuf.Timestamp
-	43, // 8: gnoril.datalayer.v1.ReadingProgress.updated_at:type_name -> google.protobuf.Timestamp
-	43, // 9: gnoril.datalayer.v1.Annotation.created_at:type_name -> google.protobuf.Timestamp
-	43, // 10: gnoril.datalayer.v1.Annotation.updated_at:type_name -> google.protobuf.Timestamp
+	50, // 6: gnoril.datalayer.v1.ReadingProgress.last_read_at:type_name -> google.protobuf.Timestamp
+	50, // 7: gnoril.datalayer.v1.ReadingProgress.created_at:type_name -> google.protobuf.Timestamp
+	50, // 8: gnoril.datalayer.v1.ReadingProgress.updated_at:type_name -> google.protobuf.Timestamp
+	50, // 9: gnoril.datalayer.v1.Annotation.created_at:type_name -> google.protobuf.Timestamp
+	50, // 10: gnoril.datalayer.v1.Annotation.updated_at:type_name -> google.protobuf.Timestamp
 	14, // 11: gnoril.datalayer.v1.ListAnnotationsResponse.annotations:type_name -> gnoril.datalayer.v1.Annotation
-	43, // 12: gnoril.datalayer.v1.Note.created_at:type_name -> google.protobuf.Timestamp
-	43, // 13: gnoril.datalayer.v1.Note.updated_at:type_name -> google.protobuf.Timestamp
+	50, // 12: gnoril.datalayer.v1.Note.created_at:type_name -> google.protobuf.Timestamp
+	50, // 13: gnoril.datalayer.v1.Note.updated_at:type_name -> google.protobuf.Timestamp
 	18, // 14: gnoril.datalayer.v1.ListNotesResponse.notes:type_name -> gnoril.datalayer.v1.Note
-	43, // 15: gnoril.datalayer.v1.ChatSession.created_at:type_name -> google.protobuf.Timestamp
-	43, // 16: gnoril.datalayer.v1.ChatSession.updated_at:type_name -> google.protobuf.Timestamp
+	50, // 15: gnoril.datalayer.v1.ChatSession.created_at:type_name -> google.protobuf.Timestamp
+	50, // 16: gnoril.datalayer.v1.ChatSession.updated_at:type_name -> google.protobuf.Timestamp
 	24, // 17: gnoril.datalayer.v1.ListChatSessionsResponse.sessions:type_name -> gnoril.datalayer.v1.ChatSession
-	43, // 18: gnoril.datalayer.v1.ChatMessage.created_at:type_name -> google.protobuf.Timestamp
+	50, // 18: gnoril.datalayer.v1.ChatMessage.created_at:type_name -> google.protobuf.Timestamp
 	28, // 19: gnoril.datalayer.v1.ListChatMessagesResponse.messages:type_name -> gnoril.datalayer.v1.ChatMessage
 	32, // 20: gnoril.datalayer.v1.ListTopTagsResponse.tags:type_name -> gnoril.datalayer.v1.TagUsage
-	43, // 21: gnoril.datalayer.v1.ProcessingJob.created_at:type_name -> google.protobuf.Timestamp
-	43, // 22: gnoril.datalayer.v1.ProcessingJob.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 23: gnoril.datalayer.v1.DataLayerService.GetUser:input_type -> gnoril.datalayer.v1.GetUserRequest
-	2,  // 24: gnoril.datalayer.v1.DataLayerService.CreateUser:input_type -> gnoril.datalayer.v1.CreateUserRequest
-	3,  // 25: gnoril.datalayer.v1.DataLayerService.UpdateUser:input_type -> gnoril.datalayer.v1.UpdateUserRequest
-	4,  // 26: gnoril.datalayer.v1.DataLayerService.AddUserTokens:input_type -> gnoril.datalayer.v1.AddUserTokensRequest
-	6,  // 27: gnoril.datalayer.v1.DataLayerService.GetBook:input_type -> gnoril.datalayer.v1.GetBookRequest
-	7,  // 28: gnoril.datalayer.v1.DataLayerService.ListBooks:input_type -> gnoril.datalayer.v1.ListBooksRequest
-	9,  // 29: gnoril.datalayer.v1.DataLayerService.CreateBook:input_type -> gnoril.datalayer.v1.CreateBookRequest
-	10, // 30: gnoril.datalayer.v1.DataLayerService.DeleteBook:input_type -> gnoril.datalayer.v1.DeleteBookRequest
-	12, // 31: gnoril.datalayer.v1.DataLayerService.UpdateReadingProgress:input_type -> gnoril.datalayer.v1.UpdateReadingProgressRequest
-	13, // 32: gnoril.datalayer.v1.DataLayerService.GetReadingProgress:input_type -> gnoril.datalayer.v1.GetReadingProgressRequest
-	15, // 33: gnoril.datalayer.v1.DataLayerService.CreateAnnotation:input_type -> gnoril.datalayer.v1.CreateAnnotationRequest
-	16, // 34: gnoril.datalayer.v1.DataLayerService.ListAnnotations:input_type -> gnoril.datalayer.v1.ListAnnotationsRequest
-	19, // 35: gnoril.datalayer.v1.DataLayerService.CreateNote:input_type -> gnoril.datalayer.v1.CreateNoteRequest
-	20, // 36: gnoril.datalayer.v1.DataLayerService.ListNotes:input_type -> gnoril.datalayer.v1.ListNotesRequest
-	22, // 37: gnoril.datalayer.v1.DataLayerService.UpdateNote:input_type -> gnoril.datalayer.v1.UpdateNoteRequest
-	23, // 38: gnoril.datalayer.v1.DataLayerService.DeleteNote:input_type -> gnoril.datalayer.v1.DeleteNoteRequest
-	25, // 39: gnoril.datalayer.v1.DataLayerService.CreateChatSession:input_type -> gnoril.datalayer.v1.CreateChatSessionRequest
-	26, // 40: gnoril.datalayer.v1.DataLayerService.ListChatSessions:input_type -> gnoril.datalayer.v1.ListChatSessionsRequest
-	29, // 41: gnoril.datalayer.v1.DataLayerService.CreateChatMessage:input_type -> gnoril.datalayer.v1.CreateChatMessageRequest
-	30, // 42: gnoril.datalayer.v1.DataLayerService.ListChatMessages:input_type -> gnoril.datalayer.v1.ListChatMessagesRequest
-	33, // 43: gnoril.datalayer.v1.DataLayerService.UpdateTagUsage:input_type -> gnoril.datalayer.v1.UpdateTagUsageRequest
-	34, // 44: gnoril.datalayer.v1.DataLayerService.ListTopTags:input_type -> gnoril.datalayer.v1.ListTopTagsRequest
-	37, // 45: gnoril.datalayer.v1.DataLayerService.GetUserSettings:input_type -> gnoril.datalayer.v1.GetUserSettingsRequest
-	38, // 46: gnoril.datalayer.v1.DataLayerService.UpdateUserSettings:input_type -> gnoril.datalayer.v1.UpdateUserSettingsRequest
-	40, // 47: gnoril.datalayer.v1.DataLayerService.CreateProcessingJob:input_type -> gnoril.datalayer.v1.CreateProcessingJobRequest
-	41, // 48: gnoril.datalayer.v1.DataLayerService.GetProcessingJob:input_type -> gnoril.datalayer.v1.GetProcessingJobRequest
-	42, // 49: gnoril.datalayer.v1.DataLayerService.UpdateProcessingJobStatus:input_type -> gnoril.datalayer.v1.UpdateProcessingJobStatusRequest
-	0,  // 50: gnoril.datalayer.v1.DataLayerService.GetUser:output_type -> gnoril.datalayer.v1.User
-	0,  // 51: gnoril.datalayer.v1.DataLayerService.CreateUser:output_type -> gnoril.datalayer.v1.User
-	0,  // 52: gnoril.datalayer.v1.DataLayerService.UpdateUser:output_type -> gnoril.datalayer.v1.User
-	0,  // 53: gnoril.datalayer.v1.DataLayerService.AddUserTokens:output_type -> gnoril.datalayer.v1.User
-	5,  // 54: gnoril.datalayer.v1.DataLayerService.GetBook:output_type -> gnoril.datalayer.v1.Book
-	8,  // 55: gnoril.datalayer.v1.DataLayerService.ListBooks:output_type -> gnoril.datalayer.v1.ListBooksResponse
-	5,  // 56: gnoril.datalayer.v1.DataLayerService.CreateBook:output_type -> gnoril.datalayer.v1.Book
-	44, // 57: gnoril.datalayer.v1.DataLayerService.DeleteBook:output_type -> google.protobuf.Empty
-	11, // 58: gnoril.datalayer.v1.DataLayerService.UpdateReadingProgress:output_type -> gnoril.datalayer.v1.ReadingProgress
-	11, // 59: gnoril.datalayer.v1.DataLayerService.GetReadingProgress:output_type -> gnoril.datalayer.v1.ReadingProgress
-	14, // 60: gnoril.datalayer.v1.DataLayerService.CreateAnnotation:output_type -> gnoril.datalayer.v1.Annotation
-	17, // 61: gnoril.datalayer.v1.DataLayerService.ListAnnotations:output_type -> gnoril.datalayer.v1.ListAnnotationsResponse
-	18, // 62: gnoril.datalayer.v1.DataLayerService.CreateNote:output_type -> gnoril.datalayer.v1.Note
-	21, // 63: gnoril.datalayer.v1.DataLayerService.ListNotes:output_type -> gnoril.datalayer.v1.ListNotesResponse
-	18, // 64: gnoril.datalayer.v1.DataLayerService.UpdateNote:output_type -> gnoril.datalayer.v1.Note
-	44, // 65: gnoril.datalayer.v1.DataLayerService.DeleteNote:output_type -> google.protobuf.Empty
-	24, // 66: gnoril.datalayer.v1.DataLayerService.CreateChatSession:output_type -> gnoril.datalayer.v1.ChatSession
-	27, // 67: gnoril.datalayer.v1.DataLayerService.ListChatSessions:output_type -> gnoril.datalayer.v1.ListChatSessionsResponse
-	28, // 68: gnoril.datalayer.v1.DataLayerService.CreateChatMessage:output_type -> gnoril.datalayer.v1.ChatMessage
-	31, // 69: gnoril.datalayer.v1.DataLayerService.ListChatMessages:output_type -> gnoril.datalayer.v1.ListChatMessagesResponse
-	32, // 70: gnoril.datalayer.v1.DataLayerService.UpdateTagUsage:output_type -> gnoril.datalayer.v1.TagUsage
-	35, // 71: gnoril.datalayer.v1.DataLayerService.ListTopTags:output_type -> gnoril.datalayer.v1.ListTopTagsResponse
-	36, // 72: gnoril.datalayer.v1.DataLayerService.GetUserSettings:output_type -> gnoril.datalayer.v1.UserSettings
-	36, // 73: gnoril.datalayer.v1.DataLayerService.UpdateUserSettings:output_type -> gnoril.datalayer.v1.UserSettings
-	39, // 74: gnoril.datalayer.v1.DataLayerService.CreateProcessingJob:output_type -> gnoril.datalayer.v1.ProcessingJob
-	39, // 75: gnoril.datalayer.v1.DataLayerService.GetProcessingJob:output_type -> gnoril.datalayer.v1.ProcessingJob
-	39, // 76: gnoril.datalayer.v1.DataLayerService.UpdateProcessingJobStatus:output_type -> gnoril.datalayer.v1.ProcessingJob
-	50, // [50:77] is the sub-list for method output_type
-	23, // [23:50] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	50, // 21: gnoril.datalayer.v1.ProcessingJob.created_at:type_name -> google.protobuf.Timestamp
+	50, // 22: gnoril.datalayer.v1.ProcessingJob.updated_at:type_name -> google.protobuf.Timestamp
+	39, // 23: gnoril.datalayer.v1.ListProcessingJobsResponse.jobs:type_name -> gnoril.datalayer.v1.ProcessingJob
+	28, // 24: gnoril.datalayer.v1.StreamChatRequest.history:type_name -> gnoril.datalayer.v1.ChatMessage
+	49, // 25: gnoril.datalayer.v1.StreamChatResponse.references:type_name -> gnoril.datalayer.v1.NodeResult
+	1,  // 26: gnoril.datalayer.v1.DataLayerService.GetUser:input_type -> gnoril.datalayer.v1.GetUserRequest
+	2,  // 27: gnoril.datalayer.v1.DataLayerService.CreateUser:input_type -> gnoril.datalayer.v1.CreateUserRequest
+	3,  // 28: gnoril.datalayer.v1.DataLayerService.UpdateUser:input_type -> gnoril.datalayer.v1.UpdateUserRequest
+	4,  // 29: gnoril.datalayer.v1.DataLayerService.AddUserTokens:input_type -> gnoril.datalayer.v1.AddUserTokensRequest
+	6,  // 30: gnoril.datalayer.v1.DataLayerService.GetBook:input_type -> gnoril.datalayer.v1.GetBookRequest
+	7,  // 31: gnoril.datalayer.v1.DataLayerService.ListBooks:input_type -> gnoril.datalayer.v1.ListBooksRequest
+	9,  // 32: gnoril.datalayer.v1.DataLayerService.CreateBook:input_type -> gnoril.datalayer.v1.CreateBookRequest
+	10, // 33: gnoril.datalayer.v1.DataLayerService.DeleteBook:input_type -> gnoril.datalayer.v1.DeleteBookRequest
+	12, // 34: gnoril.datalayer.v1.DataLayerService.UpdateReadingProgress:input_type -> gnoril.datalayer.v1.UpdateReadingProgressRequest
+	13, // 35: gnoril.datalayer.v1.DataLayerService.GetReadingProgress:input_type -> gnoril.datalayer.v1.GetReadingProgressRequest
+	15, // 36: gnoril.datalayer.v1.DataLayerService.CreateAnnotation:input_type -> gnoril.datalayer.v1.CreateAnnotationRequest
+	16, // 37: gnoril.datalayer.v1.DataLayerService.ListAnnotations:input_type -> gnoril.datalayer.v1.ListAnnotationsRequest
+	19, // 38: gnoril.datalayer.v1.DataLayerService.CreateNote:input_type -> gnoril.datalayer.v1.CreateNoteRequest
+	20, // 39: gnoril.datalayer.v1.DataLayerService.ListNotes:input_type -> gnoril.datalayer.v1.ListNotesRequest
+	22, // 40: gnoril.datalayer.v1.DataLayerService.UpdateNote:input_type -> gnoril.datalayer.v1.UpdateNoteRequest
+	23, // 41: gnoril.datalayer.v1.DataLayerService.DeleteNote:input_type -> gnoril.datalayer.v1.DeleteNoteRequest
+	25, // 42: gnoril.datalayer.v1.DataLayerService.CreateChatSession:input_type -> gnoril.datalayer.v1.CreateChatSessionRequest
+	26, // 43: gnoril.datalayer.v1.DataLayerService.ListChatSessions:input_type -> gnoril.datalayer.v1.ListChatSessionsRequest
+	29, // 44: gnoril.datalayer.v1.DataLayerService.CreateChatMessage:input_type -> gnoril.datalayer.v1.CreateChatMessageRequest
+	30, // 45: gnoril.datalayer.v1.DataLayerService.ListChatMessages:input_type -> gnoril.datalayer.v1.ListChatMessagesRequest
+	33, // 46: gnoril.datalayer.v1.DataLayerService.UpdateTagUsage:input_type -> gnoril.datalayer.v1.UpdateTagUsageRequest
+	34, // 47: gnoril.datalayer.v1.DataLayerService.ListTopTags:input_type -> gnoril.datalayer.v1.ListTopTagsRequest
+	37, // 48: gnoril.datalayer.v1.DataLayerService.GetUserSettings:input_type -> gnoril.datalayer.v1.GetUserSettingsRequest
+	38, // 49: gnoril.datalayer.v1.DataLayerService.UpdateUserSettings:input_type -> gnoril.datalayer.v1.UpdateUserSettingsRequest
+	40, // 50: gnoril.datalayer.v1.DataLayerService.CreateProcessingJob:input_type -> gnoril.datalayer.v1.CreateProcessingJobRequest
+	41, // 51: gnoril.datalayer.v1.DataLayerService.GetProcessingJob:input_type -> gnoril.datalayer.v1.GetProcessingJobRequest
+	42, // 52: gnoril.datalayer.v1.DataLayerService.UpdateProcessingJobStatus:input_type -> gnoril.datalayer.v1.UpdateProcessingJobStatusRequest
+	43, // 53: gnoril.datalayer.v1.DataLayerService.ListProcessingJobs:input_type -> gnoril.datalayer.v1.ListProcessingJobsRequest
+	45, // 54: gnoril.datalayer.v1.AIService.StreamChat:input_type -> gnoril.datalayer.v1.StreamChatRequest
+	47, // 55: gnoril.datalayer.v1.AIService.EmbedQuery:input_type -> gnoril.datalayer.v1.EmbedQueryRequest
+	0,  // 56: gnoril.datalayer.v1.DataLayerService.GetUser:output_type -> gnoril.datalayer.v1.User
+	0,  // 57: gnoril.datalayer.v1.DataLayerService.CreateUser:output_type -> gnoril.datalayer.v1.User
+	0,  // 58: gnoril.datalayer.v1.DataLayerService.UpdateUser:output_type -> gnoril.datalayer.v1.User
+	0,  // 59: gnoril.datalayer.v1.DataLayerService.AddUserTokens:output_type -> gnoril.datalayer.v1.User
+	5,  // 60: gnoril.datalayer.v1.DataLayerService.GetBook:output_type -> gnoril.datalayer.v1.Book
+	8,  // 61: gnoril.datalayer.v1.DataLayerService.ListBooks:output_type -> gnoril.datalayer.v1.ListBooksResponse
+	5,  // 62: gnoril.datalayer.v1.DataLayerService.CreateBook:output_type -> gnoril.datalayer.v1.Book
+	51, // 63: gnoril.datalayer.v1.DataLayerService.DeleteBook:output_type -> google.protobuf.Empty
+	11, // 64: gnoril.datalayer.v1.DataLayerService.UpdateReadingProgress:output_type -> gnoril.datalayer.v1.ReadingProgress
+	11, // 65: gnoril.datalayer.v1.DataLayerService.GetReadingProgress:output_type -> gnoril.datalayer.v1.ReadingProgress
+	14, // 66: gnoril.datalayer.v1.DataLayerService.CreateAnnotation:output_type -> gnoril.datalayer.v1.Annotation
+	17, // 67: gnoril.datalayer.v1.DataLayerService.ListAnnotations:output_type -> gnoril.datalayer.v1.ListAnnotationsResponse
+	18, // 68: gnoril.datalayer.v1.DataLayerService.CreateNote:output_type -> gnoril.datalayer.v1.Note
+	21, // 69: gnoril.datalayer.v1.DataLayerService.ListNotes:output_type -> gnoril.datalayer.v1.ListNotesResponse
+	18, // 70: gnoril.datalayer.v1.DataLayerService.UpdateNote:output_type -> gnoril.datalayer.v1.Note
+	51, // 71: gnoril.datalayer.v1.DataLayerService.DeleteNote:output_type -> google.protobuf.Empty
+	24, // 72: gnoril.datalayer.v1.DataLayerService.CreateChatSession:output_type -> gnoril.datalayer.v1.ChatSession
+	27, // 73: gnoril.datalayer.v1.DataLayerService.ListChatSessions:output_type -> gnoril.datalayer.v1.ListChatSessionsResponse
+	28, // 74: gnoril.datalayer.v1.DataLayerService.CreateChatMessage:output_type -> gnoril.datalayer.v1.ChatMessage
+	31, // 75: gnoril.datalayer.v1.DataLayerService.ListChatMessages:output_type -> gnoril.datalayer.v1.ListChatMessagesResponse
+	32, // 76: gnoril.datalayer.v1.DataLayerService.UpdateTagUsage:output_type -> gnoril.datalayer.v1.TagUsage
+	35, // 77: gnoril.datalayer.v1.DataLayerService.ListTopTags:output_type -> gnoril.datalayer.v1.ListTopTagsResponse
+	36, // 78: gnoril.datalayer.v1.DataLayerService.GetUserSettings:output_type -> gnoril.datalayer.v1.UserSettings
+	36, // 79: gnoril.datalayer.v1.DataLayerService.UpdateUserSettings:output_type -> gnoril.datalayer.v1.UserSettings
+	39, // 80: gnoril.datalayer.v1.DataLayerService.CreateProcessingJob:output_type -> gnoril.datalayer.v1.ProcessingJob
+	39, // 81: gnoril.datalayer.v1.DataLayerService.GetProcessingJob:output_type -> gnoril.datalayer.v1.ProcessingJob
+	39, // 82: gnoril.datalayer.v1.DataLayerService.UpdateProcessingJobStatus:output_type -> gnoril.datalayer.v1.ProcessingJob
+	44, // 83: gnoril.datalayer.v1.DataLayerService.ListProcessingJobs:output_type -> gnoril.datalayer.v1.ListProcessingJobsResponse
+	46, // 84: gnoril.datalayer.v1.AIService.StreamChat:output_type -> gnoril.datalayer.v1.StreamChatResponse
+	48, // 85: gnoril.datalayer.v1.AIService.EmbedQuery:output_type -> gnoril.datalayer.v1.EmbedQueryResponse
+	56, // [56:86] is the sub-list for method output_type
+	26, // [26:56] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_api_proto_gnoril_proto_init() }
@@ -3608,9 +4052,9 @@ func file_api_proto_gnoril_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_gnoril_proto_rawDesc), len(file_api_proto_gnoril_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   43,
+			NumMessages:   50,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_api_proto_gnoril_proto_goTypes,
 		DependencyIndexes: file_api_proto_gnoril_proto_depIdxs,

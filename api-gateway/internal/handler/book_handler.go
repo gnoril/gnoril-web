@@ -201,9 +201,32 @@ func ptr(s string) *string {
 	return &s
 }
 
+// ListProcessingJobs lists all processing jobs for the authenticated user
+func (h *BookHandler) ListProcessingJobs(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	userID := auth.GetUserID(ctx)
+	if userID == "" {
+		http.Error(w, `{"error": "unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+
+	dlClient := pb.NewDataLayerServiceClient(h.dataLayer.GetConnection())
+	resp, err := dlClient.ListProcessingJobs(ctx, &pb.ListProcessingJobsRequest{
+		UserId: userID,
+	})
+	if err != nil {
+		http.Error(w, `{"error": "failed to list jobs"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
+}
+
 func (h *BookHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/", h.ListBooks)
 	r.Post("/", h.CreateBook)
+	r.Get("/jobs", h.ListProcessingJobs)
 	r.Get("/{id}", h.GetBook)
 	r.Get("/{id}/progress", h.GetReadingProgress)
 	r.Put("/{id}/progress", h.UpdateReadingProgress)

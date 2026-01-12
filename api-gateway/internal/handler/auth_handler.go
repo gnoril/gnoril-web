@@ -73,7 +73,7 @@ func NewAuthHandler() *AuthHandler {
 
 	frontendURL := os.Getenv("FRONTEND_URL")
 	if frontendURL == "" {
-		frontendURL = "http://localhost:5173"
+		frontendURL = "http://localhost:8090"
 	}
 
 	appEnv := os.Getenv("APP_ENV")
@@ -255,41 +255,26 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("Token exchange successful, setting cookies with domain=%s, secure=%v", h.CookieDomain, h.IsProduction)
+	log.Printf("Token exchange successful, redirecting to frontend with tokens")
 
-	// 4. Create Session Cookie (HttpOnly)
-	// We store the access token directly. In production, use an encrypted session ID.
-	http.SetCookie(w, &http.Cookie{
-		Name:     SessionCookieName,
-		Value:    tokenRes.AccessToken,
-		Path:     "/",            // Valid for entire API
-		Domain:   h.CookieDomain, // For cross-subdomain (e.g., ".gnoril.com")
-		Expires:  time.Now().Add(time.Duration(tokenRes.ExpiresIn) * time.Second),
-		HttpOnly: true,
-		Secure:   h.IsProduction, // Set to true if using HTTPS
-		SameSite: http.SameSiteLaxMode,
-	})
+	// 4. Redirect to Frontend with Tokens
+	// We pass tokens via URL fragment (more secure than query params as fragments aren't sent to server)
+	// But since we are redirecting to a specific route that parses them, query params are also okay if over HTTPS.
+	// Let's use Query params for simplicity with standard router parsing, or fragment if we want to be fancy.
+	// Query params are easier to parse in React Router without custom hash parsing logic.
+	redirectURL := fmt.Sprintf("%s/auth/token?access_token=%s&refresh_token=%s&id_token=%s&expires_in=%d",
+		h.FrontendURL,
+		url.QueryEscape(tokenRes.AccessToken),
+		url.QueryEscape(tokenRes.RefreshToken),
+		url.QueryEscape(tokenRes.IDToken),
+		tokenRes.ExpiresIn,
+	)
 
-	// Store ID Token for Logout hints
-	http.SetCookie(w, &http.Cookie{
-		Name:     "gnoril_id_token",
-		Value:    tokenRes.IDToken,
-		Path:     "/",
-		Domain:   h.CookieDomain,
-		Expires:  time.Now().Add(time.Duration(tokenRes.ExpiresIn) * time.Second),
-		HttpOnly: true,
-		Secure:   h.IsProduction,
-		SameSite: http.SameSiteLaxMode,
-	})
-
-	// Clean up temporary cookies (must match Domain used when setting)
+	// Clean up temporary cookies validation cookies
 	http.SetCookie(w, &http.Cookie{Name: StateCookieName, MaxAge: -1, Path: "/", Domain: h.CookieDomain})
 	http.SetCookie(w, &http.Cookie{Name: PKCECookieName, MaxAge: -1, Path: "/", Domain: h.CookieDomain})
 
-	log.Printf("Callback complete, redirecting to %s/dashboard", h.FrontendURL)
-
-	// 5. Redirect to Frontend Dashboard
-	http.Redirect(w, r, h.FrontendURL+"/dashboard", http.StatusFound)
+	http.Redirect(w, r, redirectURL, http.StatusFound)
 }
 
 // Logout clears the session cookie and redirects to the frontend
@@ -330,8 +315,24 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		h.ExternalIssuer,
 		url.QueryEscape(h.ClientID))
 
+	// If id_token_hint is provided (passed from frontend), log it for debug
+	idTokenHint := r.URL.Query().Get("id_token_hint")
+	log.Printf("Logout: id_token_hint received: '%s...' (len=%d)", safeSubstring(idTokenHint, 20), len(idTokenHint))
+
+	// REMOVED id_token_hint from end_session URL because of Internal vs External Issuer mismatch.
+	// (Internal: http://zitadel:8080, External: http://zitadel:8084)
+	// Zitadel rejects the token if the issuer doesn't match the request context.
+	// Without hint, Zitadel will show "Do you want to log out?" prompt, which works reliably.
+	/*
+		if idTokenHint != "" {
+			endSessionURL += fmt.Sprintf("&id_token_hint=%s", url.QueryEscape(idTokenHint))
+		}
+	*/
+
+	log.Printf("Logout WARNING: id_token_hint skipped to avoid issuer mismatch error.")
+
 	// Debug logging
-	log.Printf("Logout: Redirecting to Simplified End Session: %s", endSessionURL)
+	log.Printf("Logout: Full End Session URL: %s", endSessionURL)
 
 	// Prevent caching of this intermediate page
 	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
@@ -374,4 +375,12 @@ func generateRandomString(n int) (string, error) {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+// safeSubstring returns a substring up to maxLen, or the whole string if shorter
+func safeSubstring(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen]
 }

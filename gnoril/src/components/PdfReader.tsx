@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { FiChevronLeft, FiChevronRight, FiZoomIn, FiZoomOut } from 'react-icons/fi';
 import { Button } from './ui/button';
@@ -23,10 +22,8 @@ import { LinkConfirmDialog } from './reader/LinkConfirmDialog';
 import 'react-pdf/dist/Page/TextLayer.css';
 import 'react-pdf/dist/Page/AnnotationLayer.css';
 
-// Configure PDF.js worker
-// Use the version bundled with react-pdf to ensure compatibility
-// Configure PDF.js worker
-// Use the dynamic import URL from Vite to avoid fake worker / CORS issues
+// Configure PDF.js worker using Vite's ?url import suffix
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 

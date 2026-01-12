@@ -60,6 +60,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
     initialSelectedSegments = []
 }) => {
     // Input State
+    console.log('ChatView rendered, messages count:', messages.length, 'Last msg:', messages[messages.length - 1]);
     const [inputValue, setInputValue] = useState('');
     const [attachedImages, setAttachedImages] = useState<string[]>([]);
     const [selectedSegments, setSelectedSegments] = useState<SelectedSegment[]>(initialSelectedSegments);
@@ -222,15 +223,15 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
     return (
         <div className="flex flex-col h-full overflow-hidden">
-            {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-4 scrollbar-none">
+            {/* Messages Area - min-h-0 fixes flex overflow, flex-1 fills space */}
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 scrollbar-none">
                 <style>{`.scrollbar-none::-webkit-scrollbar { display: none; }`}</style>
 
                 {/* Session List (Sticky or Scrolled?) - Original was above input. */}
                 {/* We render messages here */}
 
                 {messages.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-foreground/30 text-center p-8 space-y-4">
+                    <div className="flex flex-col items-center justify-center text-foreground/30 text-center p-8 space-y-4 h-full">
                         <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-2">
                             <MessageSquare size={32} className="opacity-50" />
                         </div>

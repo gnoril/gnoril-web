@@ -87,12 +87,14 @@ services:
       ZITADEL_PROJECT_ID: "353458623441010695"
       ZITADEL_KEY_PATH: "/app/zitadel-key.json"
       BOOK_PROCESSOR_URL: "http://book-processor:8080"
+      AI_SERVICE_ADDR: "ai-service:50053"
     volumes:
       - ./api-gateway/internal/auth/353466493129719816.json:/app/zitadel-key.json
       - ./uploads:/app/uploads
     depends_on:
       - data-layer
       - zitadel
+      - ai-service
     restart: always
 
   # pgAdmin
@@ -150,14 +152,18 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8086:8080"
+    env_file:
+      - ./book-processor/.env
     environment:
       DATA_LAYER_ADDR: data-layer:50051
+      CPP_INDEXER_ADDR: cpp-indexer:50052
       PORT: 8080
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./uploads:/app/uploads
     depends_on:
       - data-layer
+      - cpp-indexer
     restart: always
 
   # Mailpit (Local SMTP for development)
@@ -171,5 +177,56 @@ services:
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
     restart: always
 
+  # C++ Graph Indexer (USearch + LMDB)
+  cpp-indexer:
+    build:
+      context: ./cpp-indexer
+    ports:
+      - "50052:50052"
+    environment:
+      GRPC_PORT: "50052"
+      DATA_PATH: /app/data
+      VECTOR_DIMENSION: "512"
+    volumes:
+      - ./uploads:/app/uploads:ro
+      - cpp_index_data:/app/data
+    restart: always
+
+  # AI Service (Python gRPC - RAG & Chat)
+  ai-service:
+    build:
+      context: ./ai-service
+    ports:
+      - "50053:50053"
+    env_file:
+      - ./ai-service/.env
+    environment:
+      PORT: "50053"
+      CPP_INDEXER_ADDR: cpp-indexer:50052
+      DATA_LAYER_ADDR: data-layer:50051
+      GEMINI_API_KEY: "${GEMINI_API_KEY}"
+      FASTEMBED_CACHE_PATH: "/app/fastembed_cache"
+    volumes:
+      - ai_model_cache:/app/fastembed_cache
+    depends_on:
+      - cpp-indexer
+      - data-layer
+    restart: always
+
+  # Gnoril Frontend (React + Vite)
+  gnoril:
+    build: ./gnoril
+    ports:
+      - "8090:80"
+    volumes:
+      - ./uploads:/app/uploads:ro
+    environment:
+      - VITE_API_BASE_URL=/api
+    depends_on:
+      - api-gateway
+    restart: always
+
 volumes:
   postgres_data:
+  cpp_index_data:
+  ai_model_cache:
