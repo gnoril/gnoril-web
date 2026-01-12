@@ -52,6 +52,7 @@ service DataLayerService {
   rpc CreateProcessingJob(CreateProcessingJobRequest) returns (ProcessingJob);
   rpc GetProcessingJob(GetProcessingJobRequest) returns (ProcessingJob);
   rpc UpdateProcessingJobStatus(UpdateProcessingJobStatusRequest) returns (ProcessingJob);
+  rpc ListProcessingJobs(ListProcessingJobsRequest) returns (ListProcessingJobsResponse);
 }
 
 // --- Users ---
@@ -376,6 +377,8 @@ message ProcessingJob {
   string error_message = 9;
   google.protobuf.Timestamp created_at = 10;
   google.protobuf.Timestamp updated_at = 11;
+  int64 tokens_used = 12;
+  string cost_breakdown_json = 13; // JSON with activity-level cost breakdown
 }
 
 message CreateProcessingJobRequest {
@@ -395,4 +398,51 @@ message UpdateProcessingJobStatusRequest {
   string status = 2;
   optional string book_id = 3;
   optional string error_message = 4;
+  optional int64 tokens_used = 5;
+  optional string cost_breakdown_json = 6;
+}
+
+message ListProcessingJobsRequest {
+  string user_id = 1;
+}
+
+message ListProcessingJobsResponse {
+  repeated ProcessingJob jobs = 1;
+}
+
+// --- AI Service (RAG & Chat) ---
+
+service AIService {
+  // RAG Chat Stream
+  rpc StreamChat(StreamChatRequest) returns (stream StreamChatResponse);
+  
+  // Utility: Generate Embeddings
+  rpc EmbedQuery(EmbedQueryRequest) returns (EmbedQueryResponse);
+}
+
+message StreamChatRequest {
+  string session_id = 1;
+  string user_query = 2;
+  string book_id = 3; // Context scope
+  repeated ChatMessage history = 4;
+}
+
+message StreamChatResponse {
+  string content_delta = 1; // Streamed token
+  repeated NodeResult references = 2; // Sent only in first/last chunk
+}
+
+message EmbedQueryRequest {
+  string text = 1;
+}
+
+message EmbedQueryResponse {
+  repeated float embedding = 1;
+}
+
+// Node result from graph search
+message NodeResult {
+  string id = 1;
+  float score = 2;
+  string metadata_json = 3;
 }

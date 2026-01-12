@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { fetchBooks, uploadFile, createBook, deleteBook } from '@/services/api';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { fetchBooks, uploadFile, createBook, deleteBook, fetchProcessingJobs, type ProcessingJob } from '@/services/api';
 import { useBookStore, type Note, type Annotation } from '@/stores/bookStore';
 import { useAuthStore } from '@/stores/authStore';
 import {
@@ -18,7 +18,11 @@ import {
     FiMoon,
     FiChevronLeft,
     FiChevronRight,
-    FiUser
+    FiUser,
+    FiCpu,
+    FiAlertCircle,
+    FiCheckCircle,
+    FiLoader
 } from 'react-icons/fi';
 
 
@@ -55,16 +59,25 @@ interface UIBook {
 
 type ViewMode = 'grid' | 'list';
 type FilterType = 'all' | 'epub' | 'pdf' | 'recent';
-type TabType = 'library' | 'notes' | 'highlights';
+type TabType = 'library' | 'notes' | 'highlights' | 'processing';
 
 export function Library() {
     const navigate = useNavigate();
+    const location = useLocation();
     const [books, setBooks] = useState<UIBook[]>([]);
     const [viewMode, setViewMode] = useState<ViewMode>('grid');
     const [searchQuery, setSearchQuery] = useState('');
     const [filter, setFilter] = useState<FilterType>('all');
     const [isDragging, setIsDragging] = useState(false);
-    const [activeTab, setActiveTab] = useState<TabType>('library');
+
+    // Derived active tab from URL path
+    const activeTab: TabType = useMemo(() => {
+        const path = location.pathname;
+        if (path.includes('/notes')) return 'notes';
+        if (path.includes('/highlights')) return 'highlights';
+        if (path.includes('/processing')) return 'processing';
+        return 'library';
+    }, [location.pathname]);
     const [showSettings, setShowSettings] = useState(false);
     const [theme, setTheme] = useState<'light' | 'dark'>('dark');
     // Sidebar collapse state
@@ -73,6 +86,7 @@ export function Library() {
         return saved ? JSON.parse(saved) : false;
     });
     const [isUploading, setIsUploading] = useState(false);
+    const [processingJobs, setProcessingJobs] = useState<ProcessingJob[]>([]);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     // Fix PDF worker import for Vite
@@ -120,9 +134,21 @@ export function Library() {
         }
     };
 
+    const loadProcessingJobs = useCallback(async () => {
+        try {
+            const data = await fetchProcessingJobs();
+            setProcessingJobs(data.jobs || []);
+        } catch (error) {
+            console.error('Failed to load processing jobs:', error);
+        }
+    }, []);
+
     useEffect(() => {
         loadBooks();
-    }, []);
+        if (activeTab === 'processing') {
+            loadProcessingJobs();
+        }
+    }, [loadProcessingJobs, activeTab]);
 
     const loadBooks = async () => {
         try {
@@ -390,7 +416,7 @@ export function Library() {
                 <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto">
                     <SidebarButton
                         active={activeTab === 'library'}
-                        onClick={() => setActiveTab('library')}
+                        onClick={() => navigate('/dashboard')}
                         icon={<FiBook className="w-4 h-4" />}
                         collapsed={isSidebarCollapsed}
                     >
@@ -398,7 +424,7 @@ export function Library() {
                     </SidebarButton>
                     <SidebarButton
                         active={activeTab === 'notes'}
-                        onClick={() => setActiveTab('notes')}
+                        onClick={() => navigate('/notes')}
                         icon={<FiEdit3 className="w-4 h-4" />}
                         collapsed={isSidebarCollapsed}
                     >
@@ -406,11 +432,19 @@ export function Library() {
                     </SidebarButton>
                     <SidebarButton
                         active={activeTab === 'highlights'}
-                        onClick={() => setActiveTab('highlights')}
+                        onClick={() => navigate('/highlights')}
                         icon={<FiBookmark className="w-4 h-4" />}
                         collapsed={isSidebarCollapsed}
                     >
                         Highlights
+                    </SidebarButton>
+                    <SidebarButton
+                        active={activeTab === 'processing'}
+                        onClick={() => navigate('/processing')}
+                        icon={<FiCpu className="w-4 h-4" />}
+                        collapsed={isSidebarCollapsed}
+                    >
+                        Processing
                     </SidebarButton>
                 </nav>
 
@@ -433,6 +467,25 @@ export function Library() {
                         {!isSidebarCollapsed && <span className="flex-1 text-left">Settings</span>}
                     </button>
                 </div>
+
+                {/* Token Usage Bar */}
+                {!isSidebarCollapsed && user && user.allowed_tokens && (
+                    <div className="px-4 py-3 border-t border-border">
+                        <div className="flex justify-between items-end mb-1">
+                            <span className="text-xs font-medium text-muted-foreground">Usage</span>
+                            <span className="text-xs font-mono text-foreground">
+                                {Math.round((user.used_tokens || 0) / 1000)}k / {Math.round(user.allowed_tokens / 1000)}k
+                            </span>
+                        </div>
+                        <div className="h-1.5 w-full bg-muted/50 rounded-full overflow-hidden">
+                            <div
+                                className={`h-full rounded-full transition-all duration-500 ${((user.used_tokens || 0) / user.allowed_tokens) > 0.9 ? 'bg-destructive' : 'bg-primary'
+                                    }`}
+                                style={{ width: `${Math.min(100, ((user.used_tokens || 0) / user.allowed_tokens) * 100)}%` }}
+                            />
+                        </div>
+                    </div>
+                )}
             </aside>
 
             {/* Main Content Area */}
@@ -582,6 +635,10 @@ export function Library() {
                     {activeTab === 'highlights' && (
                         <HighlightsView booksWithHighlights={booksWithHighlights} onOpenBook={handleOpenBook} />
                     )}
+
+                    {activeTab === 'processing' && (
+                        <ProcessingJobsView jobs={processingJobs} onRefresh={loadProcessingJobs} />
+                    )}
                 </div>
 
                 {/* Drag Overlay */}
@@ -605,52 +662,54 @@ export function Library() {
             />
 
             {/* Settings Dialog */}
-            {showSettings && (
-                <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4 fade-in" onClick={() => setShowSettings(false)}>
-                    <div
-                        className="bg-background border border-border rounded-xl p-6 max-w-md w-full shadow-2xl scale-in"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between mb-6">
-                            <h2 className="text-lg font-semibold flex items-center gap-2">
-                                <FiSettings className="w-5 h-5" />
-                                Settings
-                            </h2>
-                            <button
-                                onClick={() => setShowSettings(false)}
-                                className="p-2 hover:bg-muted rounded-lg transition-colors"
-                            >
-                                <FiX className="w-4 h-4" />
-                            </button>
-                        </div>
-
-                        {/* Theme Toggle */}
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between p-4 border border-border rounded-lg">
-                                <div>
-                                    <h3 className="font-medium mb-1">Appearance</h3>
-                                    <p className="text-sm text-muted-foreground">
-                                        {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
-                                    </p>
-                                </div>
+            {
+                showSettings && (
+                    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4 fade-in" onClick={() => setShowSettings(false)}>
+                        <div
+                            className="bg-background border border-border rounded-xl p-6 max-w-md w-full shadow-2xl scale-in"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="flex items-center justify-between mb-6">
+                                <h2 className="text-lg font-semibold flex items-center gap-2">
+                                    <FiSettings className="w-5 h-5" />
+                                    Settings
+                                </h2>
                                 <button
-                                    onClick={toggleTheme}
-                                    className="p-3 rounded-lg border border-border hover:bg-muted transition-colors relative overflow-hidden group"
+                                    onClick={() => setShowSettings(false)}
+                                    className="p-2 hover:bg-muted rounded-lg transition-colors"
                                 >
-                                    <div className="relative z-10">
-                                        {theme === 'dark' ? (
-                                            <FiMoon className="w-5 h-5 text-purple-400" />
-                                        ) : (
-                                            <FiSun className="w-5 h-5 text-orange-500" />
-                                        )}
-                                    </div>
+                                    <FiX className="w-4 h-4" />
                                 </button>
+                            </div>
+
+                            {/* Theme Toggle */}
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between p-4 border border-border rounded-lg">
+                                    <div>
+                                        <h3 className="font-medium mb-1">Appearance</h3>
+                                        <p className="text-sm text-muted-foreground">
+                                            {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+                                        </p>
+                                    </div>
+                                    <button
+                                        onClick={toggleTheme}
+                                        className="p-3 rounded-lg border border-border hover:bg-muted transition-colors relative overflow-hidden group"
+                                    >
+                                        <div className="relative z-10">
+                                            {theme === 'dark' ? (
+                                                <FiMoon className="w-5 h-5 text-purple-400" />
+                                            ) : (
+                                                <FiSun className="w-5 h-5 text-orange-500" />
+                                            )}
+                                        </div>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
-            )}
-        </div>
+                )
+            }
+        </div >
     );
 }
 
@@ -963,6 +1022,132 @@ function HighlightsView({
                     </div>
                 </div>
             ))}
+        </div>
+    );
+}
+
+// Processing Jobs View Component
+function ProcessingJobsView({
+    jobs,
+    onRefresh,
+}: {
+    jobs: ProcessingJob[];
+    onRefresh: () => void;
+}) {
+    const getStatusBadge = (status: string) => {
+        switch (status) {
+            case 'completed':
+                return (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-500/10 text-green-500">
+                        <FiCheckCircle className="w-3 h-3" />
+                        Completed
+                    </span>
+                );
+            case 'failed':
+                return (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-destructive/10 text-destructive">
+                        <FiAlertCircle className="w-3 h-3" />
+                        Failed
+                    </span>
+                );
+            case 'processing':
+                return (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/10 text-blue-500">
+                        <FiLoader className="w-3 h-3 animate-spin" />
+                        Processing
+                    </span>
+                );
+            default:
+                return (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">
+                        <FiCpu className="w-3 h-3" />
+                        Pending
+                    </span>
+                );
+        }
+    };
+
+    const formatDate = (timestamp: { seconds: number; nanos: number }) => {
+        if (!timestamp?.seconds) return '-';
+        return new Date(timestamp.seconds * 1000).toLocaleString();
+    };
+
+    const formatTokens = (tokens?: number) => {
+        if (!tokens || tokens === 0) return '-';
+        if (tokens >= 1000) return `${Math.round(tokens / 1000)}k`;
+        return tokens.toString();
+    };
+
+    if (jobs.length === 0) {
+        return (
+            <div className="text-center py-12">
+                <FiCpu className="w-8 h-8 mx-auto mb-2 text-gray-600" />
+                <p className="text-sm text-gray-500">No processing jobs yet</p>
+                <p className="text-xs text-gray-400 mt-1">Upload a book to start processing</p>
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-4">
+            <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold">Processing Jobs</h2>
+                <button
+                    onClick={onRefresh}
+                    className="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
+                >
+                    Refresh
+                </button>
+            </div>
+
+            <div className="border border-border rounded-lg overflow-hidden">
+                <table className="w-full">
+                    <thead className="bg-muted/30">
+                        <tr>
+                            <th className="text-left text-xs font-medium text-muted-foreground px-4 py-3">Book</th>
+                            <th className="text-left text-xs font-medium text-muted-foreground px-4 py-3">Status</th>
+                            <th className="text-left text-xs font-medium text-muted-foreground px-4 py-3">Tokens</th>
+                            <th className="text-left text-xs font-medium text-muted-foreground px-4 py-3">Created</th>
+                            <th className="text-left text-xs font-medium text-muted-foreground px-4 py-3">Error</th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                        {jobs.map((job) => (
+                            <tr key={job.id} className="hover:bg-muted/10 transition-colors">
+                                <td className="px-4 py-3">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-8 h-10 rounded bg-muted flex-shrink-0 flex items-center justify-center">
+                                            <FiBook className="w-4 h-4 text-muted-foreground" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-medium truncate max-w-[200px]">{job.title}</p>
+                                            <p className="text-xs text-muted-foreground truncate">{job.author}</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                    {getStatusBadge(job.status)}
+                                </td>
+                                <td className="px-4 py-3">
+                                    <span className="text-sm font-mono">{formatTokens(job.tokens_used)}</span>
+                                </td>
+                                <td className="px-4 py-3">
+                                    <span className="text-xs text-muted-foreground">{formatDate(job.created_at)}</span>
+                                </td>
+                                <td className="px-4 py-3">
+                                    {job.error_message ? (
+                                        <span className="text-xs text-destructive truncate max-w-[200px] block" title={job.error_message}>
+                                            {job.error_message.substring(0, 50)}...
+                                        </span>
+                                    ) : (
+                                        <span className="text-xs text-muted-foreground">-</span>
+                                    )}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 }

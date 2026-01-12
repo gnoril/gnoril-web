@@ -1,0 +1,20 @@
+.git
+.vscode
+.idea
+**/node_modules
+**/dist
+**/build
+**/__pycache__
+**/.DS_Store
+**/.env
+docker-compose.override.yaml
+uploads/
+
+# Service specific data directories
+gnoril/node_modules
+gnoril/dist
+gnoril-ui
+cpp-indexer/data
+cpp-indexer/build
+python-cloud-function/hipporag_data
+postgres_data

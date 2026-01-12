@@ -129,5 +129,6 @@ type UserSettingsRepository interface {
 type JobRepository interface {
 	CreateJob(job *model.ProcessingJob) (*model.ProcessingJob, error)
 	GetJob(id string) (*model.ProcessingJob, error)
-	UpdateJobStatus(id string, status string, bookID *string, errorMessage string) (*model.ProcessingJob, error)
+	UpdateJobStatus(id string, status string, bookID *string, errorMessage string, tokensUsed *int64, costBreakdownJSON *string) (*model.ProcessingJob, error)
+	ListByUser(userID string) ([]*model.ProcessingJob, error)
 }

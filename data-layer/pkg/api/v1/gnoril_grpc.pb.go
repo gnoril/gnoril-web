@@ -47,6 +47,7 @@ const (
 	DataLayerService_CreateProcessingJob_FullMethodName       = "/gnoril.datalayer.v1.DataLayerService/CreateProcessingJob"
 	DataLayerService_GetProcessingJob_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/GetProcessingJob"
 	DataLayerService_UpdateProcessingJobStatus_FullMethodName = "/gnoril.datalayer.v1.DataLayerService/UpdateProcessingJobStatus"
+	DataLayerService_ListProcessingJobs_FullMethodName        = "/gnoril.datalayer.v1.DataLayerService/ListProcessingJobs"
 )
 
 // DataLayerServiceClient is the client API for DataLayerService service.
@@ -89,6 +90,7 @@ type DataLayerServiceClient interface {
 	CreateProcessingJob(ctx context.Context, in *CreateProcessingJobRequest, opts ...grpc.CallOption) (*ProcessingJob, error)
 	GetProcessingJob(ctx context.Context, in *GetProcessingJobRequest, opts ...grpc.CallOption) (*ProcessingJob, error)
 	UpdateProcessingJobStatus(ctx context.Context, in *UpdateProcessingJobStatusRequest, opts ...grpc.CallOption) (*ProcessingJob, error)
+	ListProcessingJobs(ctx context.Context, in *ListProcessingJobsRequest, opts ...grpc.CallOption) (*ListProcessingJobsResponse, error)
 }
 
 type dataLayerServiceClient struct {
@@ -369,6 +371,16 @@ func (c *dataLayerServiceClient) UpdateProcessingJobStatus(ctx context.Context, 
 	return out, nil
 }
 
+func (c *dataLayerServiceClient) ListProcessingJobs(ctx context.Context, in *ListProcessingJobsRequest, opts ...grpc.CallOption) (*ListProcessingJobsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListProcessingJobsResponse)
+	err := c.cc.Invoke(ctx, DataLayerService_ListProcessingJobs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DataLayerServiceServer is the server API for DataLayerService service.
 // All implementations must embed UnimplementedDataLayerServiceServer
 // for forward compatibility.
@@ -409,6 +421,7 @@ type DataLayerServiceServer interface {
 	CreateProcessingJob(context.Context, *CreateProcessingJobRequest) (*ProcessingJob, error)
 	GetProcessingJob(context.Context, *GetProcessingJobRequest) (*ProcessingJob, error)
 	UpdateProcessingJobStatus(context.Context, *UpdateProcessingJobStatusRequest) (*ProcessingJob, error)
+	ListProcessingJobs(context.Context, *ListProcessingJobsRequest) (*ListProcessingJobsResponse, error)
 	mustEmbedUnimplementedDataLayerServiceServer()
 }
 
@@ -499,6 +512,9 @@ func (UnimplementedDataLayerServiceServer) GetProcessingJob(context.Context, *Ge
 }
 func (UnimplementedDataLayerServiceServer) UpdateProcessingJobStatus(context.Context, *UpdateProcessingJobStatusRequest) (*ProcessingJob, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateProcessingJobStatus not implemented")
+}
+func (UnimplementedDataLayerServiceServer) ListProcessingJobs(context.Context, *ListProcessingJobsRequest) (*ListProcessingJobsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListProcessingJobs not implemented")
 }
 func (UnimplementedDataLayerServiceServer) mustEmbedUnimplementedDataLayerServiceServer() {}
 func (UnimplementedDataLayerServiceServer) testEmbeddedByValue()                          {}
@@ -1007,6 +1023,24 @@ func _DataLayerService_UpdateProcessingJobStatus_Handler(srv interface{}, ctx co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DataLayerService_ListProcessingJobs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListProcessingJobsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataLayerServiceServer).ListProcessingJobs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DataLayerService_ListProcessingJobs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataLayerServiceServer).ListProcessingJobs(ctx, req.(*ListProcessingJobsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DataLayerService_ServiceDesc is the grpc.ServiceDesc for DataLayerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1122,7 +1156,159 @@ var DataLayerService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "UpdateProcessingJobStatus",
 			Handler:    _DataLayerService_UpdateProcessingJobStatus_Handler,
 		},
+		{
+			MethodName: "ListProcessingJobs",
+			Handler:    _DataLayerService_ListProcessingJobs_Handler,
+		},
 	},
 	Streams:  []grpc.StreamDesc{},
+	Metadata: "api/proto/gnoril.proto",
+}
+
+const (
+	AIService_StreamChat_FullMethodName = "/gnoril.datalayer.v1.AIService/StreamChat"
+	AIService_EmbedQuery_FullMethodName = "/gnoril.datalayer.v1.AIService/EmbedQuery"
+)
+
+// AIServiceClient is the client API for AIService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+type AIServiceClient interface {
+	// RAG Chat Stream
+	StreamChat(ctx context.Context, in *StreamChatRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[StreamChatResponse], error)
+	// Utility: Generate Embeddings
+	EmbedQuery(ctx context.Context, in *EmbedQueryRequest, opts ...grpc.CallOption) (*EmbedQueryResponse, error)
+}
+
+type aIServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewAIServiceClient(cc grpc.ClientConnInterface) AIServiceClient {
+	return &aIServiceClient{cc}
+}
+
+func (c *aIServiceClient) StreamChat(ctx context.Context, in *StreamChatRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[StreamChatResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AIService_ServiceDesc.Streams[0], AIService_StreamChat_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[StreamChatRequest, StreamChatResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AIService_StreamChatClient = grpc.ServerStreamingClient[StreamChatResponse]
+
+func (c *aIServiceClient) EmbedQuery(ctx context.Context, in *EmbedQueryRequest, opts ...grpc.CallOption) (*EmbedQueryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EmbedQueryResponse)
+	err := c.cc.Invoke(ctx, AIService_EmbedQuery_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// AIServiceServer is the server API for AIService service.
+// All implementations must embed UnimplementedAIServiceServer
+// for forward compatibility.
+type AIServiceServer interface {
+	// RAG Chat Stream
+	StreamChat(*StreamChatRequest, grpc.ServerStreamingServer[StreamChatResponse]) error
+	// Utility: Generate Embeddings
+	EmbedQuery(context.Context, *EmbedQueryRequest) (*EmbedQueryResponse, error)
+	mustEmbedUnimplementedAIServiceServer()
+}
+
+// UnimplementedAIServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedAIServiceServer struct{}
+
+func (UnimplementedAIServiceServer) StreamChat(*StreamChatRequest, grpc.ServerStreamingServer[StreamChatResponse]) error {
+	return status.Error(codes.Unimplemented, "method StreamChat not implemented")
+}
+func (UnimplementedAIServiceServer) EmbedQuery(context.Context, *EmbedQueryRequest) (*EmbedQueryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EmbedQuery not implemented")
+}
+func (UnimplementedAIServiceServer) mustEmbedUnimplementedAIServiceServer() {}
+func (UnimplementedAIServiceServer) testEmbeddedByValue()                   {}
+
+// UnsafeAIServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to AIServiceServer will
+// result in compilation errors.
+type UnsafeAIServiceServer interface {
+	mustEmbedUnimplementedAIServiceServer()
+}
+
+func RegisterAIServiceServer(s grpc.ServiceRegistrar, srv AIServiceServer) {
+	// If the following call panics, it indicates UnimplementedAIServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&AIService_ServiceDesc, srv)
+}
+
+func _AIService_StreamChat_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(StreamChatRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(AIServiceServer).StreamChat(m, &grpc.GenericServerStream[StreamChatRequest, StreamChatResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AIService_StreamChatServer = grpc.ServerStreamingServer[StreamChatResponse]
+
+func _AIService_EmbedQuery_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EmbedQueryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AIServiceServer).EmbedQuery(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AIService_EmbedQuery_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AIServiceServer).EmbedQuery(ctx, req.(*EmbedQueryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// AIService_ServiceDesc is the grpc.ServiceDesc for AIService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var AIService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "gnoril.datalayer.v1.AIService",
+	HandlerType: (*AIServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "EmbedQuery",
+			Handler:    _AIService_EmbedQuery_Handler,
+		},
+	},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "StreamChat",
+			Handler:       _AIService_StreamChat_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "api/proto/gnoril.proto",
 }

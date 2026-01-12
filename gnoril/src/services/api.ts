@@ -117,6 +117,33 @@ export async function deleteBook(id: string) {
 }
 
 // ============================================================================
+// Processing Jobs
+// ============================================================================
+
+export interface ProcessingJob {
+    id: string;
+    user_id: string;
+    file_url: string;
+    file_type: string;
+    title: string;
+    author: string;
+    status: 'pending' | 'processing' | 'completed' | 'failed';
+    book_id?: string;
+    error_message?: string;
+    tokens_used?: number;
+    created_at: { seconds: number; nanos: number };
+    updated_at: { seconds: number; nanos: number };
+}
+
+export async function fetchProcessingJobs(): Promise<{ jobs: ProcessingJob[] }> {
+    const response = await fetchWithAuth('/books/jobs');
+    if (!response.ok) {
+        throw new Error('Failed to fetch processing jobs');
+    }
+    return response.json();
+}
+
+// ============================================================================
 // Notes
 // ============================================================================
 

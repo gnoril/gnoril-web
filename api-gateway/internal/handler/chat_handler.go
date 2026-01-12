@@ -2,6 +2,8 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -14,10 +16,11 @@ import (
 
 type ChatHandler struct {
 	dataLayer *client.DataLayerClient
+	aiService *client.AIServiceClient
 }
 
-func NewChatHandler(dataLayer *client.DataLayerClient) *ChatHandler {
-	return &ChatHandler{dataLayer: dataLayer}
+func NewChatHandler(dataLayer *client.DataLayerClient, aiService *client.AIServiceClient) *ChatHandler {
+	return &ChatHandler{dataLayer: dataLayer, aiService: aiService}
 }
 
 func (h *ChatHandler) CreateChatSession(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +85,6 @@ func (h *ChatHandler) ListChatSessions(w http.ResponseWriter, r *http.Request) {
 
 func (h *ChatHandler) CreateChatMessage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	// User ID can be verified if session ownership check is needed
 	sessionID := chi.URLParam(r, "session_id")
 
 	var req pb.CreateChatMessageRequest
@@ -95,7 +97,6 @@ func (h *ChatHandler) CreateChatMessage(w http.ResponseWriter, r *http.Request) 
 	dlClient := pb.NewDataLayerServiceClient(h.dataLayer.GetConnection())
 	msg, err := dlClient.CreateChatMessage(ctx, &req)
 	if err != nil {
-		// Log the actual error for debugging
 		http.Error(w, `{"error": "failed to create message"}`, http.StatusInternalServerError)
 		println("CreateChatMessage Error:", err.Error())
 		return
@@ -131,9 +132,90 @@ func (h *ChatHandler) ListChatMessages(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(resp)
 }
 
+// StreamChat handles streaming RAG chat via SSE
+func (h *ChatHandler) StreamChat(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	// Parse request
+	var req struct {
+		SessionID string `json:"session_id"`
+		BookID    string `json:"book_id"`
+		Query     string `json:"query"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error": "invalid request body"}`, http.StatusBadRequest)
+		return
+	}
+
+	// Setup SSE headers
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, `{"error": "streaming not supported"}`, http.StatusInternalServerError)
+		return
+	}
+
+	// Call AI Service via gRPC stream
+	aiClient := pb.NewAIServiceClient(h.aiService.GetConnection())
+	stream, err := aiClient.StreamChat(ctx, &pb.StreamChatRequest{
+		SessionId: req.SessionID,
+		UserQuery: req.Query,
+		BookId:    req.BookID,
+	})
+	if err != nil {
+		fmt.Fprintf(w, "data: {\"error\": \"%s\"}\n\n", err.Error())
+		flusher.Flush()
+		return
+	}
+
+	// Stream responses
+	for {
+		resp, err := stream.Recv()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			fmt.Fprintf(w, "data: {\"error\": \"%s\"}\n\n", err.Error())
+			flusher.Flush()
+			break
+		}
+
+		// Send SSE event
+		if resp.ContentDelta != "" {
+			data, _ := json.Marshal(map[string]string{"delta": resp.ContentDelta})
+			fmt.Fprintf(w, "data: %s\n\n", data)
+			flusher.Flush()
+		}
+
+		// Send references if present
+		if len(resp.References) > 0 {
+			refs := make([]map[string]interface{}, len(resp.References))
+			for i, ref := range resp.References {
+				refs[i] = map[string]interface{}{
+					"id":       ref.Id,
+					"score":    ref.Score,
+					"metadata": ref.MetadataJson,
+				}
+			}
+			data, _ := json.Marshal(map[string]interface{}{"references": refs})
+			fmt.Fprintf(w, "data: %s\n\n", data)
+			flusher.Flush()
+		}
+	}
+
+	// Send done event
+	fmt.Fprintf(w, "data: {\"done\": true}\n\n")
+	flusher.Flush()
+}
+
 func (h *ChatHandler) RegisterRoutes(r chi.Router) {
 	r.Post("/sessions", h.CreateChatSession)
 	r.Get("/sessions", h.ListChatSessions)
 	r.Post("/sessions/{session_id}/messages", h.CreateChatMessage)
 	r.Get("/sessions/{session_id}/messages", h.ListChatMessages)
+	r.Post("/stream", h.StreamChat)
 }

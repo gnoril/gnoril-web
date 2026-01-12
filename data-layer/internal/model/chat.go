@@ -46,5 +46,8 @@ func (m *ChatMessage) BeforeCreate(tx *gorm.DB) error {
 	if m.ID == uuid.Nil {
 		m.ID = uuid.New()
 	}
+	if m.RefsJSON == "" {
+		m.RefsJSON = "[]"
+	}
 	return nil
 }

@@ -1,7 +1,7 @@
 import { Routes, Route } from 'react-router-dom';
 import { Library, BookReader } from './pages';
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ProtectedRoute } from '@/components/auth';
+import { ProtectedRoute, AuthCallback } from '@/components/auth';
 import './App.css';
 
 import { useEffect } from 'react';
@@ -39,6 +39,9 @@ function App() {
     <TooltipProvider>
       <div className="app-container">
         <Routes>
+          {/* Auth Callback Route */}
+          <Route path="/auth/token" element={<AuthCallback />} />
+
           {/* Dashboard - redirects here after login */}
           <Route
             path="/dashboard"
@@ -52,6 +55,32 @@ function App() {
           {/* Home / Library - Protected */}
           <Route
             path="/"
+            element={
+              <ProtectedRoute>
+                <Library />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Library Sub-routes */}
+          <Route
+            path="/notes"
+            element={
+              <ProtectedRoute>
+                <Library />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/highlights"
+            element={
+              <ProtectedRoute>
+                <Library />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/processing"
             element={
               <ProtectedRoute>
                 <Library />

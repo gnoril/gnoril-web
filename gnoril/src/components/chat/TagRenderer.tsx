@@ -31,7 +31,7 @@ export const TagRenderer: React.FC<TagRendererProps> = ({
     // We'll use a robust split that preserves delimiters to identify tags,
     // but we explicitly EXCLUDE \u00A0 (non-breaking space) from the split delimiter
     // so that multi-word tags (connected by \u00A0) remain as single tokens.
-    const parts = content.split(/([ \t\n\r]+)/);
+    const parts = (content ?? '').split(/([ \t\n\r]+)/);
 
     return (
         <span className={className}>

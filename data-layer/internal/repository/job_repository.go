@@ -33,7 +33,7 @@ func (r *PostgresJobRepository) GetJob(id string) (*model.ProcessingJob, error) 
 	return &job, nil
 }
 
-func (r *PostgresJobRepository) UpdateJobStatus(id string, status string, bookID *string, errorMessage string) (*model.ProcessingJob, error) {
+func (r *PostgresJobRepository) UpdateJobStatus(id string, status string, bookID *string, errorMessage string, tokensUsed *int64, costBreakdownJSON *string) (*model.ProcessingJob, error) {
 	var job model.ProcessingJob
 	if err := r.db.First(&job, "id = ?", id).Error; err != nil {
 		return nil, err
@@ -46,9 +46,23 @@ func (r *PostgresJobRepository) UpdateJobStatus(id string, status string, bookID
 	if errorMessage != "" {
 		job.ErrorMessage = errorMessage
 	}
+	if tokensUsed != nil {
+		job.TokensUsed = *tokensUsed
+	}
+	if costBreakdownJSON != nil {
+		job.CostBreakdownJSON = *costBreakdownJSON
+	}
 
 	if err := r.db.Save(&job).Error; err != nil {
 		return nil, err
 	}
 	return &job, nil
+}
+
+func (r *PostgresJobRepository) ListByUser(userID string) ([]*model.ProcessingJob, error) {
+	var jobs []*model.ProcessingJob
+	if err := r.db.Where("user_id = ?", userID).Order("created_at DESC").Find(&jobs).Error; err != nil {
+		return nil, err
+	}
+	return jobs, nil
 }

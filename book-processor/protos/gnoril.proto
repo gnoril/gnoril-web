@@ -376,6 +376,8 @@ message ProcessingJob {
   string error_message = 9;
   google.protobuf.Timestamp created_at = 10;
   google.protobuf.Timestamp updated_at = 11;
+  int64 tokens_used = 12;
+  string cost_breakdown_json = 13; // JSON with activity-level cost breakdown
 }
 
 message CreateProcessingJobRequest {
@@ -395,4 +397,33 @@ message UpdateProcessingJobStatusRequest {
   string status = 2;
   optional string book_id = 3;
   optional string error_message = 4;
+  optional int64 tokens_used = 5;
+  optional string cost_breakdown_json = 6;
+}
+
+// --- Graph Ingestion Service (Python → C++ File-Based) ---
+
+service GraphIngestionService {
+  // Notify C++ to load and index a graph from file path
+  rpc IndexGraph(IndexGraphRequest) returns (IndexGraphResponse);
+}
+
+// Request to index a graph from file
+message IndexGraphRequest {
+  string book_id = 1;
+  string user_id = 2;
+  string title = 3;
+  string graph_path = 4;           // Path to _graph.json file
+  string embeddings_path = 5;      // Path to _sentence_embeddings.npy file
+  int32 total_nodes = 6;
+  int32 total_edges = 7;
+  int32 vector_dimension = 8;      // e.g., 768
+}
+
+// Response after indexing
+message IndexGraphResponse {
+  bool success = 1;
+  int32 nodes_indexed = 2;
+  int32 edges_indexed = 3;
+  string error_message = 4;
 }

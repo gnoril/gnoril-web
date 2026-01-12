@@ -15,6 +15,15 @@ import ebooklib
 from ebooklib import epub
 from bs4 import BeautifulSoup
 
+# Coordinate-aware parsing
+from src.sentence_extractor import extract_sentences, save_enriched_data
+from src.structure_generator import generate_structure, generate_chapter_summaries
+from src.chunker import chunk_document
+from src.graph_builder import build_sentgraph
+from src.graph_streamer import notify_cpp_indexer
+from src.cost_tracker import CostTracker
+import asyncio
+
 logger = logging.getLogger(__name__)
 
 def extract_text_from_pdf(file_path):
@@ -113,6 +122,94 @@ def process_job(job_id):
         else:
              logger.info("No text extracted, skipping token counting.")
         
+        # Check User Quota and Update Usage
+        try:
+            logger.info(f"Checking token quota for user {job.user_id}...")
+            user = client.GetUser(gnoril_pb2.GetUserRequest(id=job.user_id))
+            
+            current_usage = user.used_tokens
+            allowed = user.allowed_tokens
+            
+            # Simple quota check: if allowed is > 0, enforce it. If 0/negative, maybe treat as unlimited?
+            # Or assume 0 is default state (new user) and might need initial allocation.
+            # For this implementation, we enforce strictly: usage + required <= allowed.
+            
+            if current_usage + token_count > allowed:
+                error_msg = f"Token quota exceeded. Used: {current_usage}, Request: {token_count}, Allowed: {allowed}"
+                logger.error(error_msg)
+                client.UpdateProcessingJobStatus(gnoril_pb2.UpdateProcessingJobStatusRequest(
+                    id=job_id,
+                    status="failed",
+                    error_message=error_msg
+                ))
+                return
+
+            # Update usage
+            logger.info(f"Quota valid. Adding {token_count} tokens to user {job.user_id}...")
+            client.AddUserTokens(gnoril_pb2.AddUserTokensRequest(
+                id=job.user_id,
+                tokens=token_count
+            ))
+
+        except grpc.RpcError as e:
+            logger.error(f"Failed to verify/update token quota: {e}")
+            raise e
+        
+        # --- Enrichment: Coordinate-aware parsing ---
+        enriched_data_url = None
+        cost_tracker = CostTracker()  # Track LLM costs per activity
+        try:
+            logger.info("Starting coordinate-aware sentence extraction...")
+            sentences = extract_sentences(file_path)
+            logger.info(f"Extracted {len(sentences)} sentences with coordinates")
+            
+            # Generate structure/TOC
+            logger.info("Generating document structure...")
+            skeleton = generate_structure(sentences, file_path, use_llm_fallback=True)
+            logger.info(f"Generated TOC with {len(skeleton.toc)} entries")
+            
+            # Generate chapter summaries
+            logger.info("Generating chapter summaries...")
+            chapter_summaries = generate_chapter_summaries(sentences, skeleton.toc, cost_tracker=cost_tracker)
+            logger.info(f"Generated {len(chapter_summaries)} chapter summaries")
+            logger.info(f"LLM cost tracking: {cost_tracker}")
+            
+            # Save enriched data to JSON file alongside book
+            enriched_path = file_path.rsplit('.', 1)[0] + '_enriched.json'
+            save_enriched_data(sentences, enriched_path, chapters=chapter_summaries)
+            
+            # Convert to URL path for storage
+            if enriched_path.startswith('/app'):
+                enriched_data_url = enriched_path.replace('/app', '')
+            else:
+                enriched_data_url = enriched_path
+            
+            logger.info(f"Enriched data saved: {enriched_data_url}")
+            
+            # --- Late Chunking at Sentence Level: Embed with full context ---
+            logger.info("Generating sentence embeddings (Late Chunking at Sentence Level)...")
+            num_sentence_embeddings = chunk_document(
+                enriched_json_path=enriched_path,
+                model_name="jinaai/jina-embeddings-v2-small-en"
+            )
+            logger.info(f"Generated {num_sentence_embeddings} sentence embeddings with full-context")
+            
+            # --- Build SentGraph Knowledge Graph ---
+            logger.info("Building SentGraph knowledge graph...")
+            built_graph = None
+            try:
+                built_graph = asyncio.run(build_sentgraph(
+                    enriched_json_path=enriched_path,
+                    cost_tracker=cost_tracker
+                ))
+                logger.info(f"SentGraph built: {built_graph.number_of_nodes()} nodes, {built_graph.number_of_edges()} edges")
+            except Exception as graph_err:
+                logger.warning(f"Graph building failed (non-fatal): {graph_err}")
+            
+        except Exception as e:
+            logger.warning(f"Enrichment failed (non-fatal): {e}")
+            # Continue processing even if enrichment fails
+        
         # Create Book Record
         logger.info("Creating Book record in Data Layer...")
         create_book_req = gnoril_pb2.CreateBookRequest(
@@ -122,19 +219,47 @@ def process_job(job_id):
             file_url=job.file_url,
             file_type=job.file_type
         )
-        # TODO: If we want to store token count, we might need to update the Book model/proto.
-        # But for now, user just asked to LOG it.
+        # TODO: Store enriched_data_url in Book model when proto is updated
         
         book = client.CreateBook(create_book_req)
         logger.info(f"Book created successfully: {book.id}")
         
-        # Update Job Status to completed
-        client.UpdateProcessingJobStatus(gnoril_pb2.UpdateProcessingJobStatusRequest(
+        # --- Notify C++ Indexer (Optional) ---
+        cpp_indexer_addr = os.environ.get("CPP_INDEXER_ADDR")
+        if cpp_indexer_addr and built_graph:
+            # Compute paths for graph and embeddings
+            graph_path = enriched_path.rsplit('.', 1)[0].replace('_enriched', '') + '_graph.json'
+            emb_path = enriched_path.rsplit('.', 1)[0].replace('_enriched', '') + '_sentence_embeddings.npy'
+            
+            logger.info(f"Notifying C++ indexer at {cpp_indexer_addr}...")
+            try:
+                notify_cpp_indexer(
+                    book_id=book.id,
+                    title=job.title,
+                    user_id=job.user_id,
+                    graph_path=graph_path,
+                    embeddings_path=emb_path,
+                    cpp_addr=cpp_indexer_addr,
+                    total_nodes=built_graph.number_of_nodes(),
+                    total_edges=built_graph.number_of_edges(),
+                )
+            except Exception as index_err:
+                logger.warning(f"Graph indexing notification failed (non-fatal): {index_err}")
+        
+        # Update Job Status to completed with token count and cost breakdown
+        update_req = gnoril_pb2.UpdateProcessingJobStatusRequest(
             id=job_id,
             status="completed",
-            book_id=book.id
-        ))
-        logger.info(f"Job {job_id} completed.")
+            book_id=book.id,
+            tokens_used=token_count
+        )
+        # Add cost breakdown if available
+        if cost_tracker and cost_tracker.activities:
+            update_req.cost_breakdown_json = cost_tracker.to_json()
+            logger.info(f"LLM cost breakdown: ${cost_tracker.get_total_cost():.4f}")
+        
+        client.UpdateProcessingJobStatus(update_req)
+        logger.info(f"Job {job_id} completed. Tokens used: {token_count}")
         # ------------------------
         
     except grpc.RpcError as e:

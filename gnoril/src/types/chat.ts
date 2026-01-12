@@ -6,6 +6,7 @@ export interface Message {
     content: string;
     refs?: Record<string, string>;
     segments?: { text: string; cfiRange: string }[];
+    isStreaming?: boolean;
 }
 
 export interface ChatSession {
