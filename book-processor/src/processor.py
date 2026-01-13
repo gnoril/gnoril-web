@@ -22,6 +22,7 @@ from src.chunker import chunk_document
 from src.graph_builder import build_sentgraph
 from src.graph_streamer import notify_cpp_indexer
 from src.cost_tracker import CostTracker
+from src.gcs_download import download_file_if_needed
 import asyncio
 
 logger = logging.getLogger(__name__)
@@ -88,22 +89,27 @@ def process_job(job_id):
         ))
 
         # --- Processing Logic ---
-        file_path = job.file_url
-        if file_path.startswith("/uploads"):
-            # Local setup: map /uploads -> /app/uploads
-            file_path = f"/app{file_path}"
-        
-        logger.info(f"Resolved file path: {file_path}")
-        
-        if not os.path.exists(file_path) and not file_path.startswith("http"):
-             error_msg = f"File not found locally: {file_path}"
-             logger.error(error_msg)
-             client.UpdateProcessingJobStatus(gnoril_pb2.UpdateProcessingJobStatusRequest(
+        try:
+            file_path = download_file_if_needed(job.file_url)
+            logger.info(f"File ready for processing: {file_path}")
+        except FileNotFoundError as e:
+            error_msg = str(e)
+            logger.error(error_msg)
+            client.UpdateProcessingJobStatus(gnoril_pb2.UpdateProcessingJobStatusRequest(
                 id=job_id,
                 status="failed",
                 error_message=error_msg
-             ))
-             return
+            ))
+            return
+        except Exception as e:
+            error_msg = f"Failed to download file: {str(e)}"
+            logger.error(error_msg)
+            client.UpdateProcessingJobStatus(gnoril_pb2.UpdateProcessingJobStatusRequest(
+                id=job_id,
+                status="failed",
+                error_message=error_msg
+            ))
+            return
 
         logger.info(f"Starting processing for file: {file_path} (Type: {job.file_type})")
         
