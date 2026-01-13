@@ -63,6 +63,8 @@ def count_tokens(text):
         # Fallback approximation: ~4 chars per token
         return len(text) // 4
 
+from src.grpc_auth import create_authenticated_channel
+
 def process_job(job_id):
     """
     Connects to Data Layer, fetches job details, processes the file, and creates the book.
@@ -70,8 +72,8 @@ def process_job(job_id):
     data_layer_addr = os.environ.get("DATA_LAYER_ADDR", "data-layer:50051")
     logger.info(f"Connecting to Data Layer at {data_layer_addr}...")
     
-    # Establish connection to Data Layer
-    channel = grpc.insecure_channel(data_layer_addr)
+    # Establish connection to Data Layer with authentication
+    channel = create_authenticated_channel(data_layer_addr)
     client = gnoril_pb2_grpc.DataLayerServiceStub(channel)
     
     try:
