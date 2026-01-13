@@ -23,5 +23,18 @@ echo "};" >> /usr/share/nginx/html/env.js
 echo "Content of env.js:"
 cat /usr/share/nginx/html/env.js
 
+echo "Generating nginx config..."
+# Auto-detect upstream based on VITE_API_BASE_URL
+if echo "$VITE_API_BASE_URL" | grep -q "^http"; then
+    echo "Detected absolute API URL ($VITE_API_BASE_URL). Using localhost for internal proxy upstream to prevent startup errors in environments without api-gateway DNS."
+    export API_GATEWAY_HOST=${API_GATEWAY_HOST:-127.0.0.1}
+else
+    echo "Detected relative or empty API URL. Using 'api-gateway' as default upstream."
+    export API_GATEWAY_HOST=${API_GATEWAY_HOST:-api-gateway}
+fi
+
+echo "Using API_GATEWAY_HOST: $API_GATEWAY_HOST"
+envsubst '${API_GATEWAY_HOST}' < /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf
+
 # Start Nginx
 exec nginx -g "daemon off;"
