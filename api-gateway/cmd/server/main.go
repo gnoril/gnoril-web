@@ -50,11 +50,24 @@ func main() {
 	}
 
 	// Initialize Job Scheduler
-	bookProcessorURL := os.Getenv("BOOK_PROCESSOR_URL")
-	if bookProcessorURL == "" {
-		bookProcessorURL = "http://book-processor:8080"
+	var jobScheduler job.Scheduler
+	if os.Getenv("APP_ENV") == "production" {
+		log.Println("Initializing Cloud Run Job Scheduler...")
+		cloudRunScheduler, err := job.NewCloudRunJobScheduler()
+		if err != nil {
+			log.Fatalf("Critical: Failed to initialize Cloud Run Job Scheduler: %v", err)
+		}
+		jobScheduler = cloudRunScheduler
+		log.Println("Cloud Run Job Scheduler initialized successfully")
+	} else {
+		log.Println("Initializing HTTP Job Scheduler (development mode)...")
+		bookProcessorURL := os.Getenv("BOOK_PROCESSOR_URL")
+		if bookProcessorURL == "" {
+			bookProcessorURL = "http://book-processor:8080"
+		}
+		jobScheduler = job.NewHTTPJobScheduler(bookProcessorURL)
+		log.Println("HTTP Job Scheduler initialized successfully")
 	}
-	jobScheduler := job.NewHTTPJobScheduler(bookProcessorURL)
 
 	// Initialize Handlers
 	userHandler := handler.NewUserHandler(dlClient)
