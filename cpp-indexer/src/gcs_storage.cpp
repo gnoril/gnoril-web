@@ -168,3 +168,52 @@ bool GCSStorage::download_book_index(const std::string& book_id,
 }
 
 } // namespace indexer
+
+bool GCSStorage::download_file_from_uri(const std::string& gs_uri, const std::string& local_path) {
+    if (!enabled_) return false;
+
+    // Parse gs://bucket/path
+    std::string prefix = "gs://";
+    if (gs_uri.find(prefix) != 0) {
+        spdlog::error("Invalid GCS URI (must start with gs://): {}", gs_uri);
+        return false;
+    }
+
+    std::string without_prefix = gs_uri.substr(prefix.length());
+    size_t split_pos = without_prefix.find('/');
+    if (split_pos == std::string::npos) {
+        spdlog::error("Invalid GCS URI format: {}", gs_uri);
+        return false;
+    }
+
+    std::string bucket = without_prefix.substr(0, split_pos);
+    std::string object_path = without_prefix.substr(split_pos + 1);
+
+#ifdef USE_GCS
+    try {
+        auto client = gcs::Client();
+        
+        // Ensure parent directory exists
+        std::filesystem::create_directories(std::filesystem::path(local_path).parent_path());
+        
+        auto reader = client.ReadObject(bucket, object_path);
+        if (!reader) {
+            spdlog::error("GCS download failed for {}: {}", gs_uri, reader.status().message());
+            return false;
+        }
+        
+        std::ofstream ofs(local_path, std::ios::binary);
+        ofs << reader.rdbuf();
+        ofs.close();
+        
+        spdlog::info("Downloaded {} to {}", gs_uri, local_path);
+        return true;
+    } catch (const std::exception& e) {
+        spdlog::error("GCS download exception: {}", e.what());
+        return false;
+    }
+#else
+    spdlog::warn("GCS SDK not compiled in, cannot download URI");
+    return false;
+#endif
+}

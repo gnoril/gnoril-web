@@ -21,6 +21,10 @@ public:
     bool download_file(const std::string& gcs_path,
                        const std::string& local_path);
     
+    // Download a file given a full gs:// URI (ignores bucket_name_ internal setting)
+    bool download_file_from_uri(const std::string& gs_uri,
+                                const std::string& local_path);
+    
     // Check if file exists in GCS
     bool file_exists(const std::string& gcs_path);
     

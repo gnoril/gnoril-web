@@ -239,14 +239,42 @@ def process_job(job_id):
             graph_path = enriched_path.rsplit('.', 1)[0].replace('_enriched', '') + '_graph.json'
             emb_path = enriched_path.rsplit('.', 1)[0].replace('_enriched', '') + '_sentence_embeddings.npy'
             
+            # Helper to check if we should use GCS or local paths
+            # In production (Cloud Run), we MUST use GCS because volumes aren't shared between services
+            gcs_bucket = os.environ.get("GCS_BUCKET_NAME")
+            use_gcs = bool(gcs_bucket)
+            
+            final_graph_path = graph_path
+            final_emb_path = emb_path
+            
+            if use_gcs:
+                from src.gcs_uploader import upload_to_gcs
+                
+                # Upload structure: uploads/{book_id}/filename
+                # This matches what we might expect, or we can use the same structure indexer uses
+                # Let's use: uploads/{book_id}/...
+                
+                graph_blob = f"uploads/{book.id}/{os.path.basename(graph_path)}"
+                emb_blob = f"uploads/{book.id}/{os.path.basename(emb_path)}"
+                
+                logger.info("Uploading index artifacts to GCS for distributed indexing...")
+                gcs_graph_uri = upload_to_gcs(graph_path, gcs_bucket, graph_blob)
+                gcs_emb_uri = upload_to_gcs(emb_path, gcs_bucket, emb_blob)
+                
+                if gcs_graph_uri and gcs_emb_uri:
+                    final_graph_path = gcs_graph_uri
+                    final_emb_path = gcs_emb_uri
+                else:
+                    logger.warning("GCS upload failed, falling back to local paths (will fail if not sharing disk)")
+            
             logger.info(f"Notifying C++ indexer at {cpp_indexer_addr}...")
             try:
                 notify_cpp_indexer(
                     book_id=book.id,
                     title=job.title,
                     user_id=job.user_id,
-                    graph_path=graph_path,
-                    embeddings_path=emb_path,
+                    graph_path=final_graph_path,
+                    embeddings_path=final_emb_path,
                     cpp_addr=cpp_indexer_addr,
                     total_nodes=built_graph.number_of_nodes(),
                     total_edges=built_graph.number_of_edges(),

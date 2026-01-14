@@ -7,6 +7,7 @@
 #include <tuple>
 #include <spdlog/spdlog.h>
 #include <nlohmann/json.hpp>
+#include <filesystem>
 
 namespace indexer {
 
@@ -22,16 +23,57 @@ grpc::Status GraphIndexingServiceImpl::IndexGraph(
     const std::string& book_id = request->book_id();
     const std::string& user_id = request->user_id();
     const std::string& title = request->title();
-    const std::string& graph_path = request->graph_path();
-    const std::string& embeddings_path = request->embeddings_path();
+    const std::string& graph_path_req = request->graph_path();
+    const std::string& embeddings_path_req = request->embeddings_path();
 
     spdlog::info("IndexGraph: book_id={}, title={}", book_id, title);
-    spdlog::info("  graph_path: {}", graph_path);
-    spdlog::info("  embeddings_path: {}", embeddings_path);
+    spdlog::info("  graph_path: {}", graph_path_req);
+    spdlog::info("  embeddings_path: {}", embeddings_path_req);
+
+    // Prepare for GCS download if needed
+    GCSStorage gcs;
+    std::string local_graph_path = graph_path_req;
+    std::string local_embeddings_path = embeddings_path_req;
+    std::vector<std::string> temp_files;
+
+    // Helper to download if GCS URI
+    auto prepare_path = [&](const std::string& input_path, std::string& output_path) -> bool {
+        if (input_path.rfind("gs://", 0) == 0) {
+            std::string filename = std::filesystem::path(input_path).filename().string();
+            // Use local temporary path
+            std::string temp_path = "/tmp/" + book_id + "_" + filename;
+            
+            spdlog::info("Downloading input from GCS: {} -> {}", input_path, temp_path);
+            if (gcs.download_file_from_uri(input_path, temp_path)) {
+                output_path = temp_path;
+                temp_files.push_back(temp_path);
+                return true;
+            } else {
+                spdlog::error("Failed to download input from GCS: {}", input_path);
+                return false;
+            }
+        }
+        output_path = input_path;
+        return true;
+    };
+
+    if (!prepare_path(graph_path_req, local_graph_path)) {
+        response->set_success(false);
+        response->set_error_message("Failed to download graph file from GCS");
+        return grpc::Status::OK;
+    }
+
+    if (!prepare_path(embeddings_path_req, local_embeddings_path)) {
+        response->set_success(false);
+        response->set_error_message("Failed to download embeddings file from GCS");
+        return grpc::Status::OK;
+    }
 
     // 1. Load graph JSON
-    auto graph_opt = load_graph(graph_path);
+    auto graph_opt = load_graph(local_graph_path);
     if (!graph_opt) {
+        // Cleanup temp files
+        for (const auto& f : temp_files) std::filesystem::remove(f);
         response->set_success(false);
         response->set_error_message("Failed to load graph file");
         return grpc::Status::OK;
@@ -39,8 +81,10 @@ grpc::Status GraphIndexingServiceImpl::IndexGraph(
     auto& graph = *graph_opt;
 
     // 2. Load embeddings NPY
-    auto npy_opt = load_npy(embeddings_path);
+    auto npy_opt = load_npy(local_embeddings_path);
     if (!npy_opt) {
+        // Cleanup temp files
+        for (const auto& f : temp_files) std::filesystem::remove(f);
         response->set_success(false);
         response->set_error_message("Failed to load embeddings file");
         return grpc::Status::OK;
@@ -126,6 +170,8 @@ grpc::Status GraphIndexingServiceImpl::IndexGraph(
     // 6. Add vectors to USearch index with explicit sentence indices
     if (!sentence_idxs.empty()) {
         if (!vectors_.add_vectors(book_id, npy.data(), sentence_idxs)) {
+            // Cleanup temp files
+            for (const auto& f : temp_files) std::filesystem::remove(f);
             response->set_success(false);
             response->set_error_message("Failed to add vectors to index");
             return grpc::Status::OK;
@@ -137,13 +183,23 @@ grpc::Status GraphIndexingServiceImpl::IndexGraph(
 
     // 7. Upload index files to GCS for cpp-search to consume (if GCS enabled)
     {
-        GCSStorage gcs;
+        // GCSStorage gcs; // Already instantiated
         if (gcs.is_enabled()) {
             std::string data_path = std::getenv("DATA_PATH") ? std::getenv("DATA_PATH") : "/app/data";
             if (!gcs.upload_book_index(book_id, data_path)) {
                 spdlog::warn("Failed to upload index to GCS - cpp-search may not be able to access this book");
                 // Don't fail the entire operation - local index is saved
             }
+        }
+    }
+
+    // Cleanup temp files (inputs)
+    for (const auto& f : temp_files) {
+        std::error_code ec;
+        if (std::filesystem::remove(f, ec)) {
+            spdlog::debug("Removed temp file: {}", f);
+        } else {
+            spdlog::warn("Failed to remove temp file {}: {}", f, ec.message());
         }
     }
 
