@@ -177,7 +177,7 @@ services:
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
     restart: always
 
-  # C++ Graph Indexer (USearch + LMDB)
+  # C++ Graph Indexer (USearch + LMDB) - Write-only
   cpp-indexer:
     build:
       context: ./cpp-indexer
@@ -190,6 +190,21 @@ services:
     volumes:
       - ./uploads:/app/uploads:ro
       - cpp_index_data:/app/data
+    restart: always
+
+  # C++ Graph Search (USearch + LMDB) - Read-only
+  cpp-search:
+    build:
+      context: ./cpp-search
+    ports:
+      - "50054:50053"
+    environment:
+      PORT: "50053"
+      DATA_DIR: /app/data
+    volumes:
+      - cpp_index_data:/app/data:ro # Read-only access to shared indexes
+    depends_on:
+      - cpp-indexer
     restart: always
 
   # AI Service (Python gRPC - RAG & Chat)

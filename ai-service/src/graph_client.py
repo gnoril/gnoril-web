@@ -8,9 +8,9 @@ logger = logging.getLogger("ai-service")
 
 class GraphClient:
     def __init__(self):
-        # Establish async channel
-        self.channel = grpc.aio.insecure_channel(Config.CPP_INDEXER_ADDR)
-        self.stub = gnoril_pb2_grpc.GraphIngestionServiceStub(self.channel)
+        # Use cpp-search service for read-only SearchGraph operations
+        self.channel = grpc.aio.insecure_channel(Config.CPP_SEARCH_ADDR)
+        self.stub = gnoril_pb2_grpc.GraphSearchServiceStub(self.channel)
 
     async def search(self, book_id: str, query_vector: list, top_k: int = 5, hops: int = 1):
         try:

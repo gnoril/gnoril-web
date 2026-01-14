@@ -58,7 +58,7 @@ int main(int argc, char** argv) {
     VectorIndex vectors(index_path, dimension);
 
     // Create gRPC service
-    GraphIngestionServiceImpl service(metadata, vectors);
+    GraphIndexingServiceImpl service(metadata, vectors);
 
     // Build server
     std::string server_address = "0.0.0.0:" + port;
