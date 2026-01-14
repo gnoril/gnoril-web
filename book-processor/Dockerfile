@@ -34,11 +34,5 @@ RUN python -m grpc_tools.protoc \
 # Set PYTHONPATH to include generated code
 ENV PYTHONPATH="${PYTHONPATH}:/app/src/generated"
 
-# Default entrypoint with conditional mode selection
-# If JOB_ID is set, run in job mode; otherwise run in server mode
-CMD if [ -n "$JOB_ID" ]; then \
-    python -m src.main job --job-id "$JOB_ID"; \
-    else \
-    python -m src.main server; \
-    fi
-
+# Default entrypoint - run in server mode
+CMD ["python", "-m", "src.main", "server"]
