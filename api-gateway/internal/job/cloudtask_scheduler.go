@@ -99,7 +99,7 @@ func (s *CloudTaskScheduler) TriggerJob(jobID string) error {
 					},
 				},
 			},
-			DispatchDeadline: durationpb.New(3600 * 1000000000), // 1 hour timeout
+			DispatchDeadline: durationpb.New(30 * 60 * 1000000000), // 30 minutes (max allowed)
 		},
 	}
 
