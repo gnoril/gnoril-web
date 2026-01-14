@@ -1,6 +1,4 @@
-import argparse
 import os
-import sys
 import logging
 from flask import Flask, request, jsonify
 from src.processor import process_job
@@ -40,27 +38,5 @@ def run_server():
     logger.info(f"Starting book-processor in SERVER mode on port {port}")
     app.run(host='0.0.0.0', port=port)
 
-def run_job(job_id):
-    """Run in Job mode (for Cloud Run Jobs)"""
-    logger.info(f"Starting book-processor in JOB mode for job ID: {job_id}")
-    try:
-        process_job(job_id)
-        logger.info("Job completed successfully")
-    except Exception as e:
-        logger.error(f"Job failed: {e}")
-        sys.exit(1)
-
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Book Processor Service")
-    parser.add_argument('mode', choices=['server', 'job'], help='Mode of operation: server (dev) or job (prod)')
-    parser.add_argument('--job-id', help='Job ID for job mode', required=False)
-    
-    args = parser.parse_args()
-    
-    if args.mode == 'server':
-        run_server()
-    elif args.mode == 'job':
-        if not args.job_id:
-            logger.error("Error: --job-id required for job mode")
-            sys.exit(1)
-        run_job(args.job_id)
+    run_server()

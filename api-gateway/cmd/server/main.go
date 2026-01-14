@@ -52,13 +52,13 @@ func main() {
 	// Initialize Job Scheduler
 	var jobScheduler job.Scheduler
 	if os.Getenv("APP_ENV") == "production" {
-		log.Println("Initializing Cloud Run Job Scheduler...")
-		cloudRunScheduler, err := job.NewCloudRunJobScheduler()
+		log.Println("Initializing Cloud Task Scheduler...")
+		cloudTaskScheduler, err := job.NewCloudTaskScheduler()
 		if err != nil {
-			log.Fatalf("Critical: Failed to initialize Cloud Run Job Scheduler: %v", err)
+			log.Fatalf("Critical: Failed to initialize Cloud Task Scheduler: %v", err)
 		}
-		jobScheduler = cloudRunScheduler
-		log.Println("Cloud Run Job Scheduler initialized successfully")
+		jobScheduler = cloudTaskScheduler
+		log.Println("Cloud Task Scheduler initialized successfully")
 	} else {
 		log.Println("Initializing HTTP Job Scheduler (development mode)...")
 		bookProcessorURL := os.Getenv("BOOK_PROCESSOR_URL")
