@@ -69,9 +69,27 @@ def create_authenticated_channel(target_url):
         auth_credentials
     )
     
-    # Create and return the secure channel with authority
+    # Create gRPC channel options for better Cloud Run connectivity
+    options = [
+        ("grpc.default_authority", authority),
+        # Prefer IPv4 to avoid IPv6 timeout issues
+        ("grpc.dns_enable_srv_queries", 0),
+        # Enable keepalive to maintain connection
+        ("grpc.keepalive_time_ms", 30000),
+        ("grpc.keepalive_timeout_ms", 10000),
+        ("grpc.keepalive_permit_without_calls", 1),
+        ("grpc.http2.max_pings_without_data", 0),
+        # Increase initial timeout for Cloud Run cold starts
+        ("grpc.initial_reconnect_backoff_ms", 1000),
+        ("grpc.max_reconnect_backoff_ms", 5000),
+        # Set max message sizes
+        ("grpc.max_send_message_length", 100 * 1024 * 1024),  # 100MB
+        ("grpc.max_receive_message_length", 100 * 1024 * 1024),  # 100MB
+    ]
+    
+    # Create and return the secure channel with enhanced options
     return grpc.secure_channel(
         target_url,
         composite_credentials,
-        options=[("grpc.default_authority", authority)]
+        options=options
     )
