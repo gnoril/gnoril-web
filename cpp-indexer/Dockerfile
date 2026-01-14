@@ -2,6 +2,8 @@
 FROM ubuntu:24.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
+# Disable vcpkg binary caching to save disk space
+ENV VCPKG_BINARY_SOURCES=clear
 
 # Install build dependencies (including vcpkg requirements)
 RUN apt-get update && apt-get install -y \
@@ -21,20 +23,19 @@ RUN apt-get update && apt-get install -y \
 
 # Install vcpkg for C++ package management
 WORKDIR /opt
-RUN git clone https://github.com/Microsoft/vcpkg.git && \
+RUN git clone --depth 1 https://github.com/Microsoft/vcpkg.git && \
     ./vcpkg/bootstrap-vcpkg.sh
 
 ENV VCPKG_ROOT=/opt/vcpkg
 ENV PATH="${VCPKG_ROOT}:${PATH}"
 
-# Install dependencies via vcpkg (including GCS SDK for production)
-RUN vcpkg install \
-    grpc \
-    protobuf \
-    simdjson \
-    lmdb \
-    spdlog \
-    google-cloud-cpp[storage]
+# Install core dependencies first, then clean up to save space
+RUN vcpkg install grpc protobuf simdjson lmdb spdlog && \
+    rm -rf /opt/vcpkg/buildtrees /opt/vcpkg/downloads /opt/vcpkg/packages/*.zip
+
+# Install GCS SDK separately and clean up aggressively
+RUN vcpkg install google-cloud-cpp[storage] && \
+    rm -rf /opt/vcpkg/buildtrees /opt/vcpkg/downloads /opt/vcpkg/packages/*.zip
 
 # Install header-only dependencies for USearch directly
 RUN git clone --depth 1 https://github.com/Maratyszcza/FP16.git /opt/fp16 && \
