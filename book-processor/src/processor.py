@@ -254,12 +254,19 @@ def process_job(job_id):
                 # This matches what we might expect, or we can use the same structure indexer uses
                 # Let's use: uploads/{book_id}/...
                 
+                
                 graph_blob = f"uploads/{book.id}/{os.path.basename(graph_path)}"
                 emb_blob = f"uploads/{book.id}/{os.path.basename(emb_path)}"
+                enriched_blob = f"uploads/{book.id}/{os.path.basename(enriched_path)}"
                 
                 logger.info("Uploading index artifacts to GCS for distributed indexing...")
                 gcs_graph_uri = upload_to_gcs(graph_path, gcs_bucket, graph_blob)
                 gcs_emb_uri = upload_to_gcs(emb_path, gcs_bucket, emb_blob)
+                gcs_enriched_uri = upload_to_gcs(enriched_path, gcs_bucket, enriched_blob)
+                
+                # Update enriched_data_url to point to GCS or at least log it
+                if gcs_enriched_uri:
+                    logger.info(f"Enriched data uploaded to: {gcs_enriched_uri}")
                 
                 if gcs_graph_uri and gcs_emb_uri:
                     final_graph_path = gcs_graph_uri
