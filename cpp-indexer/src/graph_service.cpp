@@ -1,6 +1,7 @@
 #include "graph_service.hpp"
 #include "graph_loader.hpp"
 #include "npy_loader.hpp"
+#include "gcs_storage.hpp"
 #include <map>
 #include <set>
 #include <tuple>
@@ -9,11 +10,11 @@
 
 namespace indexer {
 
-GraphIngestionServiceImpl::GraphIngestionServiceImpl(
+GraphIndexingServiceImpl::GraphIndexingServiceImpl(
     MetadataStore& metadata, VectorIndex& vectors)
     : metadata_(metadata), vectors_(vectors) {}
 
-grpc::Status GraphIngestionServiceImpl::IndexGraph(
+grpc::Status GraphIndexingServiceImpl::IndexGraph(
     grpc::ServerContext* context,
     const gnoril::datalayer::v1::IndexGraphRequest* request,
     gnoril::datalayer::v1::IndexGraphResponse* response) {
@@ -102,7 +103,7 @@ grpc::Status GraphIngestionServiceImpl::IndexGraph(
     }
     spdlog::info("Stored {} adjacency lists in LMDB", edges_stored);
 
-    // 4. Extract sentence_idxs from Vs nodes for vector indexing
+    // 5. Extract sentence_idxs from Vs nodes for vector indexing
     std::vector<size_t> sentence_idxs;
     for (const auto& node : graph.nodes) {
         if (node.type == "Vs" && node.sentence_idx >= 0) {
@@ -122,7 +123,7 @@ grpc::Status GraphIngestionServiceImpl::IndexGraph(
         }
     }
 
-    // 5. Add vectors to USearch index with explicit sentence indices
+    // 6. Add vectors to USearch index with explicit sentence indices
     if (!sentence_idxs.empty()) {
         if (!vectors_.add_vectors(book_id, npy.data(), sentence_idxs)) {
             response->set_success(false);
@@ -134,119 +135,25 @@ grpc::Status GraphIngestionServiceImpl::IndexGraph(
         vectors_.save(book_id);
     }
 
-    // 5. Build response
+    // 7. Upload index files to GCS for cpp-search to consume (if GCS enabled)
+    {
+        GCSStorage gcs;
+        if (gcs.is_enabled()) {
+            std::string data_path = std::getenv("DATA_PATH") ? std::getenv("DATA_PATH") : "/app/data";
+            if (!gcs.upload_book_index(book_id, data_path)) {
+                spdlog::warn("Failed to upload index to GCS - cpp-search may not be able to access this book");
+                // Don't fail the entire operation - local index is saved
+            }
+        }
+    }
+
+    // 8. Build response
     response->set_success(true);
     response->set_nodes_indexed(nodes_stored);
     response->set_edges_indexed(static_cast<int>(graph.edges.size()));
 
     spdlog::info("IndexGraph complete: {} nodes, {} edges indexed",
                  nodes_stored, graph.edges.size());
-
-    return grpc::Status::OK;
-}
-
-grpc::Status GraphIngestionServiceImpl::SearchGraph(
-    grpc::ServerContext* context,
-    const gnoril::datalayer::v1::SearchGraphRequest* request,
-    gnoril::datalayer::v1::SearchGraphResponse* response) {
-
-    const std::string& book_id = request->book_id();
-    int top_k = request->top_k() > 0 ? request->top_k() : 5;
-    int graph_hops = request->graph_hops() >= 0 ? request->graph_hops() : 1;
-
-    // Convert repeated float to vector
-    std::vector<float> query_vector(request->query_vector().begin(), 
-                                     request->query_vector().end());
-    
-    if (query_vector.empty()) {
-        spdlog::warn("SearchGraph: empty query vector");
-        return grpc::Status::OK;
-    }
-
-    spdlog::info("SearchGraph: book_id={}, top_k={}, hops={}, dim={}",
-                 book_id, top_k, graph_hops, query_vector.size());
-
-    // 1. Vector similarity search
-    auto matches = vectors_.search(book_id, query_vector.data(), static_cast<size_t>(top_k));
-    
-    if (matches.empty()) {
-        spdlog::info("SearchGraph: no vector matches found");
-        return grpc::Status::OK;
-    }
-
-    // Track nodes to include (start with vector matches)
-    std::set<std::string> visited_nodes;
-    std::vector<std::pair<std::string, float>> nodes_to_process;
-    
-    // Convert sentence_idx to node_id (sent_{idx})
-    for (const auto& [sentence_idx, distance] : matches) {
-        std::string node_id = "sent_" + std::to_string(sentence_idx);
-        visited_nodes.insert(node_id);
-        nodes_to_process.emplace_back(node_id, 1.0f - distance);  // Convert distance to similarity
-    }
-
-    // 2. Graph traversal for context expansion
-    std::vector<std::tuple<std::string, std::string, std::string>> edge_results;  // source, target, relation
-    
-    for (int hop = 0; hop < graph_hops; ++hop) {
-        std::vector<std::pair<std::string, float>> next_level;
-        
-        for (const auto& [node_id, score] : nodes_to_process) {
-            // Get outgoing edges for this node
-            std::string edges_json = metadata_.get_edges(book_id, node_id);
-            if (edges_json.empty()) continue;
-            
-            try {
-                auto edges = nlohmann::json::parse(edges_json);
-                for (const auto& edge : edges) {
-                    std::string target = edge["target"].get<std::string>();
-                    std::string relation = edge.value("relation", "");
-                    
-                    // Record the edge
-                    edge_results.emplace_back(node_id, target, relation);
-                    
-                    // Add target to next level if not visited
-                    if (visited_nodes.find(target) == visited_nodes.end()) {
-                        visited_nodes.insert(target);
-                        // Decay score with each hop
-                        next_level.emplace_back(target, score * 0.8f);
-                    }
-                }
-            } catch (const nlohmann::json::exception& e) {
-                spdlog::warn("Failed to parse edges for {}: {}", node_id, e.what());
-            }
-        }
-        
-        nodes_to_process = std::move(next_level);
-    }
-
-    // 3. Build response - fetch metadata for all visited nodes
-    std::map<std::string, float> node_scores;
-    for (const auto& [sentence_idx, distance] : matches) {
-        std::string node_id = "sent_" + std::to_string(sentence_idx);
-        node_scores[node_id] = 1.0f - distance;
-    }
-
-    for (const auto& node_id : visited_nodes) {
-        std::string metadata = metadata_.get(book_id, node_id);
-        if (metadata.empty()) continue;
-        
-        auto* node_result = response->add_nodes();
-        node_result->set_id(node_id);
-        node_result->set_score(node_scores.count(node_id) ? node_scores[node_id] : 0.5f);
-        node_result->set_metadata_json(metadata);
-    }
-
-    // Add edges
-    for (const auto& [source, target, relation] : edge_results) {
-        auto* edge_result = response->add_edges();
-        edge_result->set_source(source);
-        edge_result->set_target(target);
-        edge_result->set_relation(relation);
-    }
-
-    spdlog::info("SearchGraph complete: {} nodes, {} edges returned",
-                 response->nodes_size(), response->edges_size());
 
     return grpc::Status::OK;
 }

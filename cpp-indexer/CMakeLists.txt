@@ -5,6 +5,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# GCS support option (enabled in production)
+option(USE_GCS "Enable Google Cloud Storage support" OFF)
+
 # Find dependencies
 find_package(Threads REQUIRED)
 find_package(Protobuf CONFIG REQUIRED)
@@ -12,6 +15,11 @@ find_package(gRPC CONFIG REQUIRED)
 find_package(simdjson CONFIG REQUIRED)
 find_package(unofficial-lmdb CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
+
+# GCS SDK (optional)
+if(USE_GCS)
+    find_package(google_cloud_cpp_storage CONFIG REQUIRED)
+endif()
 
 # USearch configuration
 option(USEARCH_USE_FP16LIB "Use FP16" OFF)
@@ -79,12 +87,18 @@ add_executable(cpp_indexer
     src/npy_loader.cpp
     src/vector_index.cpp
     src/metadata_store.cpp
+    src/gcs_storage.cpp
 )
 
 target_include_directories(cpp_indexer PRIVATE
     ${CMAKE_SOURCE_DIR}/include
     ${PROTO_OUT_DIR}
 )
+
+# Add USE_GCS compile definition if enabled
+if(USE_GCS)
+    target_compile_definitions(cpp_indexer PRIVATE USE_GCS)
+endif()
 
 target_link_libraries(cpp_indexer PRIVATE
     proto_lib
@@ -95,3 +109,8 @@ target_link_libraries(cpp_indexer PRIVATE
     usearch
     nlohmann_json::nlohmann_json
 )
+
+# Link GCS SDK if enabled
+if(USE_GCS)
+    target_link_libraries(cpp_indexer PRIVATE google-cloud-cpp::storage)
+endif()
