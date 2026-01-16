@@ -1,6 +1,7 @@
 #include <grpcpp/grpcpp.h>
 #include <spdlog/spdlog.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
+#include <atomic>
 #include <csignal>
 #include <memory>
 #include <filesystem>
@@ -12,9 +13,11 @@
 using namespace indexer;
 
 std::unique_ptr<grpc::Server> server;
+std::atomic<bool> shutdown_requested{false};
 
 void signal_handler(int signal) {
-    spdlog::info("Received signal {}, shutting down...", signal);
+    // Async-signal-safe: only set atomic flag, no logging or mutex operations
+    shutdown_requested.store(true);
     if (server) {
         server->Shutdown();
     }
@@ -37,7 +40,7 @@ int main(int argc, char** argv) {
     std::string data_path = data_path_env ? data_path_env : "/app/data";
 
     const char* dim_env = std::getenv("VECTOR_DIMENSION");
-    size_t dimension = dim_env ? std::stoull(dim_env) : 768;
+    size_t dimension = dim_env ? std::stoull(dim_env) : 512;
 
     spdlog::info("Config: port={}, data_path={}, dim={}", port, data_path, dimension);
 
@@ -54,11 +57,11 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    MetadataStore metadata(lmdb_path);
+    // Initialize vector index (shared across books)
     VectorIndex vectors(index_path, dimension);
 
-    // Create gRPC service
-    GraphIndexingServiceImpl service(metadata, vectors);
+    // Create gRPC service (MetadataStore instances created per-request)
+    GraphIndexingServiceImpl service(lmdb_path, vectors);
 
     // Build server
     std::string server_address = "0.0.0.0:" + port;
@@ -86,6 +89,10 @@ int main(int argc, char** argv) {
     // Wait for shutdown
     server->Wait();
 
-    spdlog::info("Server stopped");
+    if (shutdown_requested.load()) {
+        spdlog::info("Server stopped gracefully (signal received)");
+    } else {
+        spdlog::info("Server stopped");
+    }
     return 0;
 }

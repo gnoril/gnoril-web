@@ -78,7 +78,7 @@ class AIService(gnoril_pb2_grpc.AIServiceServicer):
             
             # 4. Send References (First chunk)
             if references:
-                yield gnoril_pb2.ChatResponse(content_delta="", references=references)
+                yield gnoril_pb2.StreamChatResponse(content_delta="", references=references)
             
             # 5. Prepare LLM Messages
             messages = self._build_messages(history, request.user_query, context_text)
@@ -86,7 +86,7 @@ class AIService(gnoril_pb2_grpc.AIServiceServicer):
             # 6. Stream Generation & Accumulate
             async for delta in self.llm.stream_chat(messages):
                 full_response += delta
-                yield gnoril_pb2.ChatResponse(content_delta=delta)
+                yield gnoril_pb2.StreamChatResponse(content_delta=delta)
             
             # 7. Persist messages to data-layer (if session_id provided)
             if request.session_id:
@@ -105,9 +105,13 @@ class AIService(gnoril_pb2_grpc.AIServiceServicer):
                 )
                 logger.info(f"Persisted messages to session {request.session_id}")
                 
-                # 8. Auto-generate session name after first Q&A (if history was empty)
-                if len(history) == 0:
+                # 8. Auto-generate session name after first Q&A (if no assistant messages in history)
+                # Note: History was loaded BEFORE current messages were persisted, so it won't include this assistant message
+                # This check correctly identifies the first Q&A
+                has_assistant_messages_in_history = any(msg.role == "assistant" for msg in history)
+                if not has_assistant_messages_in_history:
                     try:
+                        logger.info("Generating session title for first Q&A")
                         # Generate concise session title using LLM
                         title_prompt = f"""Based on this conversation, generate a concise 3-5 word title that captures the main topic.
 
@@ -122,16 +126,23 @@ Title (3-5 words only, no quotes):"""
                             generated_title += delta
                         
                         # Clean and limit title
-                        generated_title = generated_title.strip().replace('"', '').replace("'", "")
+                        generated_title = generated_title.strip().replace('"', '').replace("'", "").strip()
+                        # Remove any leading/trailing quotes or colons
+                        generated_title = generated_title.strip('":').strip()
                         if len(generated_title) > 50:
                             generated_title = generated_title[:50].strip()
                         
-                        # Update session title
-                        # TODO: Uncomment after proto regeneration
-                        # await self.data_layer.update_chat_session(request.session_id, generated_title)
-                        logger.info(f"Auto-generated session title (not saved yet): {generated_title}")
+                        if generated_title:
+                            # Update session title - this will overwrite any temporary title set by frontend
+                            result = await self.data_layer.update_chat_session(request.session_id, generated_title)
+                            if result:
+                                logger.info(f"Auto-generated session title: '{generated_title}' (session: {request.session_id})")
+                            else:
+                                logger.warning(f"Failed to update session title - update_chat_session returned None")
+                        else:
+                            logger.warning("Generated title was empty, skipping update")
                     except Exception as e:
-                        logger.warning(f"Failed to auto-generate session title: {e}")
+                        logger.warning(f"Failed to auto-generate session title: {e}", exc_info=True)
                 
         except Exception as e:
             logger.error(f"StreamChat failed: {e}")

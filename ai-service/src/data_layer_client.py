@@ -40,19 +40,18 @@ class DataLayerClient:
             logger.error(f"CreateChatMessage failed: {e}")
             return None
 
-    # TODO: Add update_chat_session after proto regeneration
-    # async def update_chat_session(self, session_id: str, title: str):
-    #     """Update a chat session's title."""
-    #     try:
-    #         request = gnoril_pb2.UpdateChatSessionRequest(
-    #             id=session_id,
-    #             title=title
-    #         )
-    #         response = await self.stub.UpdateChatSession(request)
-    #         return response
-    #     except grpc.RpcError as e:
-    #         logger.error(f"UpdateChatSession failed: {e}")
-    #         return None
+    async def update_chat_session(self, session_id: str, title: str):
+        """Update a chat session's title."""
+        try:
+            request = gnoril_pb2.UpdateChatSessionRequest(
+                id=session_id,
+                title=title
+            )
+            response = await self.stub.UpdateChatSession(request)
+            return response
+        except grpc.RpcError as e:
+            logger.error(f"UpdateChatSession failed: {e}")
+            return None
 
     async def close(self):
         await self.channel.close()

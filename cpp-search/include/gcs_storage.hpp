@@ -30,6 +30,7 @@ public:
     
     // Download all index files for a book
     bool download_book_index(const std::string& book_id,
+                             const std::string& user_id,
                              const std::string& local_data_dir);
     
     bool is_enabled() const { return enabled_; }

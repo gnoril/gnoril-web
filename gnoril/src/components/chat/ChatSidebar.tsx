@@ -185,11 +185,21 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         }
 
         // 3. Update session title to first message (if this is the first message)
-        const currentSession = sessions.find(s => s.id === activeId);
-        if (currentSession && (!currentSession.messages || currentSession.messages.length === 0)) {
-            // Truncate to 50 chars for title
+        // 3. Update session title to first message (if this is the first message)
+        // Use activeId to find session, but if we just created it, sessions array might be stale.
+        // We know if we created 'newSession' it is empty.
+        let sessionToUpdate = sessions.find(s => s.id === activeId);
+        // If we just created it (and activeId matches), we assume it's empty.
+        // Or if we can't find it (stale), but we have activeId, and it's a new chat flow.
+
+        // Better check: If we created a new session above, or if the current session has no messages.
+        const isNewSession = !sessionToUpdate || !sessionToUpdate.messages || sessionToUpdate.messages.length === 0;
+
+        if (isNewSession) {
+            // Truncate to 50 chars for title - use first message as temporary title
+            // The AI service will generate a better title after the first response
             const title = text.length > 50 ? text.substring(0, 47) + '...' : text;
-            updateChatSession(effectiveBookId, activeId, { title });
+            await updateChatSession(effectiveBookId, activeId, { title });
         }
 
         // 4. Update Store (Optimistic)
@@ -233,14 +243,22 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
             let accumulatedContent = '';
-            let currentReferences: Record<string, string> = {};
+            let currentReferences: any[] = [];
+
+            // Buffer for incomplete lines
+            let buffer = '';
 
             while (true) {
                 const { value, done } = await reader.read();
                 if (done) break;
 
                 const chunk = decoder.decode(value, { stream: true });
-                const lines = chunk.split('\n');
+                buffer += chunk;
+                const lines = buffer.split('\n');
+
+                // Keep the last line in the buffer as it might be incomplete
+                // If the chunk ended with \n, the last element is empty string, which is fine to keep as buffer
+                buffer = lines.pop() || '';
 
                 for (const line of lines) {
                     if (line.startsWith('data: ')) {
@@ -256,26 +274,38 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
                             if (data.delta) {
                                 accumulatedContent += data.delta;
-                                // Update store incrementally
-                                // Note: addMessage might be too heavy for per-token updates if it triggers re-renders.
-                                //Ideally we'd update a local state, but for now we update store.
-                                // Optimization: Debounce or throttle this if needed.
                                 useBookStore.getState().updateMessage(effectiveBookId, activeId!, assistantMsgId, {
                                     content: accumulatedContent
                                 });
                             }
 
                             if (data.references) {
-                                // data.references is array of {id, score, metadata}
-                                // We need to map it to Record<string, string> for Message.refs
-                                // Logic: key=ID, value=metadata (or just ID)
-                                data.references.forEach((ref: any) => {
-                                    // Assuming ref.id matches TOC or Node ID
-                                    currentReferences[ref.id] = ref.id;
+                                // Extract useful info from metadata without storing the massive JSON
+                                const newRefs = data.references.map((ref: any) => {
+                                    let text = '';
+                                    try {
+                                        if (ref.metadata_json) {
+                                            const meta = JSON.parse(ref.metadata_json);
+                                            // Extract a text snippet (first 100 chars)
+                                            if (meta.text) text = meta.text.substring(0, 150) + (meta.text.length > 150 ? '...' : '');
+                                        }
+                                    } catch (e) {
+                                        // Ignore metadata parse error
+                                    }
+                                    return {
+                                        id: ref.id,
+                                        score: ref.score,
+                                        text: text,
+                                    };
                                 });
+
+                                currentReferences = [...currentReferences, ...newRefs];
+
+                                // Update message with structured references
+                                // Note: We need to cast or update type definition. For now using any or extending type.
                                 useBookStore.getState().updateMessage(effectiveBookId, activeId!, assistantMsgId, {
-                                    refs: currentReferences
-                                });
+                                    references: currentReferences
+                                } as any);
                             }
 
                         } catch (e) {
@@ -289,6 +319,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             useBookStore.getState().updateMessage(effectiveBookId, activeId!, assistantMsgId, {
                 isStreaming: false
             } as any);
+
+            // Refresh book data to get the auto-generated title from backend
+            useBookStore.getState().loadBookData(effectiveBookId);
 
         } catch (error) {
             console.error("Chat API Error:", error);
@@ -334,7 +367,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             </div>
 
             {/* Content Area */}
-            <div className="flex-1 overflow-hidden relative flex flex-col">
+            <div className="flex-1 min-h-0 overflow-hidden relative flex flex-col">
                 {effectiveViewMode === 'highlights' ? (
                     <HighlightsView
                         annotations={annotations}

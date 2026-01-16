@@ -401,9 +401,9 @@ message UpdateProcessingJobStatusRequest {
   optional string cost_breakdown_json = 6;
 }
 
-// --- Graph Ingestion Service (Python → C++ File-Based) ---
+// --- Graph Indexing Service (cpp-indexer: write-only) ---
 
-service GraphIngestionService {
+service GraphIndexingService {
   // Notify C++ to load and index a graph from file path
   rpc IndexGraph(IndexGraphRequest) returns (IndexGraphResponse);
 }

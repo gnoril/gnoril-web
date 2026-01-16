@@ -6,7 +6,6 @@ import (
 	"os"
 	"strings"
 
-	"golang.org/x/oauth2"
 	"google.golang.org/api/idtoken"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -74,25 +73,6 @@ func NewDataLayerClient() (*DataLayerClient, error) {
 
 	log.Printf("Connected to data-layer at %s", addr)
 	return &DataLayerClient{conn: conn}, nil
-}
-
-type idTokenCreds struct {
-	tokenSource oauth2.TokenSource
-}
-
-func (c *idTokenCreds) GetRequestMetadata(ctx context.Context, uri ...string) (map[string]string, error) {
-	token, err := c.tokenSource.Token()
-	// ...
-	if err != nil {
-		return nil, err
-	}
-	return map[string]string{
-		"authorization": "Bearer " + token.AccessToken,
-	}, nil
-}
-
-func (c *idTokenCreds) RequireTransportSecurity() bool {
-	return true
 }
 
 // GetConnection returns the underlying gRPC connection

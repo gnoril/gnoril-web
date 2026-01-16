@@ -2,14 +2,16 @@
 
 #include <grpcpp/grpcpp.h>
 #include "gnoril.grpc.pb.h"
-#include "metadata_store.hpp"
 #include "vector_index.hpp"
+#include "bm25_index.hpp"
+#include <map>
+#include <set>
 
 namespace search {
 
 class GraphSearchServiceImpl final : public gnoril::datalayer::v1::GraphSearchService::Service {
 public:
-    GraphSearchServiceImpl(MetadataStore& metadata, VectorIndex& vectors);
+    GraphSearchServiceImpl(const std::string& lmdb_base_path, indexer::VectorIndex& vectors);
 
     grpc::Status SearchGraph(
         grpc::ServerContext* context,
@@ -17,11 +19,13 @@ public:
         gnoril::datalayer::v1::SearchGraphResponse* response) override;
 
 private:
-    MetadataStore& metadata_;
-    VectorIndex& vectors_;
+    std::string lmdb_base_path_;
+    indexer::VectorIndex& vectors_;
     
-    // GCS client for lazy loading indexes
-    bool ensureBookLoaded(const std::string& book_id);
+    // BM25 indices per book for hybrid search
+    std::map<std::string, BM25Index> bm25_indices_;
+    
+    bool ensureBookLoaded(const std::string& book_id, const std::string& user_id);
     std::set<std::string> loaded_books_;
 };
 

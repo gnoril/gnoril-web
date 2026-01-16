@@ -53,9 +53,10 @@ def notify_cpp_indexer(
     logger.info(f"Notifying C++ indexer at {cpp_addr} to load graph: {graph_path}")
     
     try:
-        # Create channel and stub
-        channel = grpc.insecure_channel(cpp_addr)
-        stub = gnoril_pb2_grpc.GraphIngestionServiceStub(channel)
+        # Create authenticated channel (supports both local and Cloud Run)
+        from src.grpc_auth import create_authenticated_channel
+        channel = create_authenticated_channel(cpp_addr)
+        stub = gnoril_pb2_grpc.GraphIndexingServiceStub(channel)
         
         # Build request
         request = gnoril_pb2.IndexGraphRequest(

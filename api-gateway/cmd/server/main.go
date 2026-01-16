@@ -69,17 +69,7 @@ func main() {
 		log.Println("HTTP Job Scheduler initialized successfully")
 	}
 
-	// Initialize Handlers
-	userHandler := handler.NewUserHandler(dlClient)
-	bookHandler := handler.NewBookHandler(dlClient, jobScheduler)
-	annotationHandler := handler.NewAnnotationHandler(dlClient)
-	noteHandler := handler.NewNoteHandler(dlClient)
-	chatHandler := handler.NewChatHandler(dlClient, aiClient)
-	settingsHandler := handler.NewSettingsHandler(dlClient)
-
-	authHandler := handler.NewAuthHandler()
-
-	// Initialize Storage
+	// Initialize Storage (moved before handlers since BookHandler needs it)
 	var storageProvider storage.Provider
 	if os.Getenv("APP_ENV") == "production" {
 		log.Println("Initializing GCS Storage...")
@@ -87,7 +77,6 @@ func main() {
 		if bucketName == "" {
 			log.Fatalf("GCS_BUCKET_NAME is required in production")
 		}
-		// Using context.Background() for initialization might be okay or create a new one
 		gcs, err := storage.NewGCSStorage(context.Background(), bucketName)
 		if err != nil {
 			log.Fatalf("Failed to initialize GCS storage: %v", err)
@@ -97,6 +86,16 @@ func main() {
 		log.Println("Initializing Local Storage...")
 		storageProvider = storage.NewLocalStorage("./uploads", "/uploads")
 	}
+
+	// Initialize Handlers
+	userHandler := handler.NewUserHandler(dlClient)
+	bookHandler := handler.NewBookHandler(dlClient, jobScheduler, storageProvider)
+	annotationHandler := handler.NewAnnotationHandler(dlClient)
+	noteHandler := handler.NewNoteHandler(dlClient)
+	chatHandler := handler.NewChatHandler(dlClient, aiClient)
+	settingsHandler := handler.NewSettingsHandler(dlClient)
+
+	authHandler := handler.NewAuthHandler()
 
 	fileHandler := handler.NewFileHandler(storageProvider)
 

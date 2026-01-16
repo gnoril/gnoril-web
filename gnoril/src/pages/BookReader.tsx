@@ -5,6 +5,7 @@ import EpubReader from '@/components/EpubReader';
 import PdfReader from '@/components/PdfReader';
 import { fetchBook, fetchBooks } from '@/services/api';
 import { useBookStore } from '@/stores/bookStore';
+import { downloadBook } from '@/lib/bookCache';
 import { updateLastOpened } from '@/utils/storage'; // Keep updateLastOpened/StoredBook for type compatibility or migration interaction if needed. 
 
 // Removed unused interface UIBookReader
@@ -39,21 +40,8 @@ export function BookReader() {
                 const bookMeta = await fetchBook(bookId);
                 setFileType(bookMeta.file_type || 'epub');
 
-                // 2. Fetch file content
-                // Resolve URL: if starts with /uploads, just fetch it (assuming proxy or relative)
-                // api.ts calls are usually to /api/..., but file_url might be /uploads/foo.epub
-                // If createBook saved /uploads/..., then fetching /uploads/... works.
-                let url = bookMeta.file_url;
-                if (!url.startsWith('http')) {
-                    // Ensure it starts with / if not
-                    if (!url.startsWith('/')) url = '/' + url;
-                }
-
-                const response = await fetch(url);
-                if (!response.ok) throw new Error("Failed to download book file");
-
-                const blob = await response.blob();
-                const buffer = await blob.arrayBuffer();
+                // 2. Fetch file content with caching
+                const buffer = await downloadBook(bookId);
                 setBookData(buffer);
 
                 // 3. Load available books for sidebar

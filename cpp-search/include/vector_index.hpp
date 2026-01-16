@@ -39,8 +39,14 @@ public:
     // Persist index to disk
     bool save(const std::string& book_id);
 
-    // Load index from disk
+    // Check if book index is loaded
+    bool has_book(const std::string& book_id);
+
+    // Load index from disk (default path)
     bool load(const std::string& book_id);
+
+    // Load index from specific file path
+    bool load(const std::string& book_id, const std::string& index_path);
 
     // Get stats
     size_t get_vector_count(const std::string& book_id);

@@ -15,6 +15,7 @@ export interface Message {
     content: string;
     refs?: Record<string, string>;
     segments?: { text: string; cfiRange: string }[];
+    references?: { id: string; text: string; score: number }[];
     createdAt?: number;
 }
 
@@ -100,7 +101,7 @@ interface BookStore {
 
     // ============ Chat Sessions ============
     addChatSession: (bookId: string, session: ChatSession) => void;
-    updateChatSession: (bookId: string, sessionId: string, updates: Partial<ChatSession>) => void;
+    updateChatSession: (bookId: string, sessionId: string, updates: Partial<ChatSession>) => Promise<void>;
     deleteChatSession: (bookId: string, sessionId: string) => void;
     getChatSessions: (bookId: string) => ChatSession[];
     createSession: (bookId: string, title?: string) => Promise<ChatSession>;
@@ -365,21 +366,52 @@ export const useBookStore = create<BookStore>((set, get) => ({
         };
     }),
 
-    updateChatSession: (bookId, sessionId, updates) => set((state) => {
-        const bookData = state.books[bookId];
-        if (!bookData) return state;
-        return {
-            books: {
-                ...state.books,
-                [bookId]: {
-                    ...bookData,
-                    chatSessions: bookData.chatSessions.map(s =>
-                        s.id === sessionId ? { ...s, ...updates, updatedAt: Date.now() } : s
-                    ),
+    updateChatSession: async (bookId, sessionId, updates) => {
+        // Update local state optimistically
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        chatSessions: bookData.chatSessions.map(s =>
+                            s.id === sessionId ? { ...s, ...updates, updatedAt: Date.now() } : s
+                        ),
+                    },
                 },
-            },
-        };
-    }),
+            };
+        });
+
+        // Persist to backend if title is being updated
+        if (updates.title) {
+            try {
+                const { updateChatSession: updateChatSessionAPI } = await import('@/services/api');
+                await updateChatSessionAPI(sessionId, updates.title);
+            } catch (e) {
+                console.error("Failed to update chat session title:", e);
+                // Revert optimistic update on error
+                set((state) => {
+                    const bookData = state.books[bookId];
+                    if (!bookData) return state;
+                    const originalSession = bookData.chatSessions.find(s => s.id === sessionId);
+                    if (!originalSession) return state;
+                    return {
+                        books: {
+                            ...state.books,
+                            [bookId]: {
+                                ...bookData,
+                                chatSessions: bookData.chatSessions.map(s =>
+                                    s.id === sessionId ? originalSession : s
+                                ),
+                            },
+                        },
+                    };
+                });
+            }
+        }
+    },
 
     deleteChatSession: (bookId, sessionId) => set((state) => {
         const bookData = state.books[bookId];

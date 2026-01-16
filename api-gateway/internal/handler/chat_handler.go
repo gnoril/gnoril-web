@@ -151,7 +151,15 @@ func (h *ChatHandler) StreamChat(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+
+	// Handle CORS for streaming with credentials
+	origin := r.Header.Get("Origin")
+	if origin != "" {
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+	} else {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+	}
 
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -159,15 +167,20 @@ func (h *ChatHandler) StreamChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get UserID from auth context
+	userID := auth.GetUserID(ctx)
+
 	// Call AI Service via gRPC stream
 	aiClient := pb.NewAIServiceClient(h.aiService.GetConnection())
 	stream, err := aiClient.StreamChat(ctx, &pb.StreamChatRequest{
 		SessionId: req.SessionID,
 		UserQuery: req.Query,
 		BookId:    req.BookID,
+		UserId:    userID,
 	})
 	if err != nil {
-		fmt.Fprintf(w, "data: {\"error\": \"%s\"}\n\n", err.Error())
+		errBytes, _ := json.Marshal(map[string]string{"error": err.Error()})
+		fmt.Fprintf(w, "data: %s\n\n", string(errBytes))
 		flusher.Flush()
 		return
 	}
@@ -179,7 +192,8 @@ func (h *ChatHandler) StreamChat(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if err != nil {
-			fmt.Fprintf(w, "data: {\"error\": \"%s\"}\n\n", err.Error())
+			errBytes, _ := json.Marshal(map[string]string{"error": err.Error()})
+			fmt.Fprintf(w, "data: %s\n\n", string(errBytes))
 			flusher.Flush()
 			break
 		}
@@ -212,9 +226,42 @@ func (h *ChatHandler) StreamChat(w http.ResponseWriter, r *http.Request) {
 	flusher.Flush()
 }
 
+func (h *ChatHandler) UpdateChatSession(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	sessionID := chi.URLParam(r, "session_id")
+	userID := auth.GetUserID(ctx)
+
+	if userID == "" {
+		http.Error(w, `{"error": "unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+
+	var req struct {
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, `{"error": "invalid request body"}`, http.StatusBadRequest)
+		return
+	}
+
+	dlClient := pb.NewDataLayerServiceClient(h.dataLayer.GetConnection())
+	session, err := dlClient.UpdateChatSession(ctx, &pb.UpdateChatSessionRequest{
+		Id:    sessionID,
+		Title: req.Title,
+	})
+	if err != nil {
+		http.Error(w, `{"error": "failed to update chat session"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(session)
+}
+
 func (h *ChatHandler) RegisterRoutes(r chi.Router) {
 	r.Post("/sessions", h.CreateChatSession)
 	r.Get("/sessions", h.ListChatSessions)
+	r.Patch("/sessions/{session_id}", h.UpdateChatSession)
 	r.Post("/sessions/{session_id}/messages", h.CreateChatMessage)
 	r.Get("/sessions/{session_id}/messages", h.ListChatMessages)
 	r.Post("/stream", h.StreamChat)

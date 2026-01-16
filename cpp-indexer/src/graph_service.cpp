@@ -1,19 +1,18 @@
 #include "graph_service.hpp"
-#include "graph_loader.hpp"
+#include "metadata_store.hpp"
 #include "npy_loader.hpp"
 #include "gcs_storage.hpp"
 #include <map>
-#include <set>
-#include <tuple>
 #include <spdlog/spdlog.h>
 #include <nlohmann/json.hpp>
 #include <filesystem>
+#include <fstream>
 
 namespace indexer {
 
 GraphIndexingServiceImpl::GraphIndexingServiceImpl(
-    MetadataStore& metadata, VectorIndex& vectors)
-    : metadata_(metadata), vectors_(vectors) {}
+    const std::string& lmdb_base_path, VectorIndex& vectors)
+    : lmdb_base_path_(lmdb_base_path), vectors_(vectors) {}
 
 grpc::Status GraphIndexingServiceImpl::IndexGraph(
     grpc::ServerContext* context,
@@ -22,17 +21,21 @@ grpc::Status GraphIndexingServiceImpl::IndexGraph(
     
     const std::string& book_id = request->book_id();
     const std::string& user_id = request->user_id();
-    const std::string& title = request->title();
-    const std::string& graph_path_req = request->graph_path();
+    // graph_path now contains chunks.json path
+    const std::string& chunks_path_req = request->graph_path();
     const std::string& embeddings_path_req = request->embeddings_path();
+    int num_chunks = request->total_nodes();
 
-    spdlog::info("IndexGraph: book_id={}, title={}", book_id, title);
-    spdlog::info("  graph_path: {}", graph_path_req);
+    spdlog::info("IndexGraph: book_id={}, num_chunks={}", book_id, num_chunks);
+    spdlog::info("  chunks_path: {}", chunks_path_req);
     spdlog::info("  embeddings_path: {}", embeddings_path_req);
 
-    // Prepare for GCS download if needed
+    // Create per-book metadata store
+    MetadataStore metadata(lmdb_base_path_, book_id);
+
+    // Prepare for GCS download
     GCSStorage gcs;
-    std::string local_graph_path = graph_path_req;
+    std::string local_chunks_path = chunks_path_req;
     std::string local_embeddings_path = embeddings_path_req;
     std::vector<std::string> temp_files;
 
@@ -40,16 +43,15 @@ grpc::Status GraphIndexingServiceImpl::IndexGraph(
     auto prepare_path = [&](const std::string& input_path, std::string& output_path) -> bool {
         if (input_path.rfind("gs://", 0) == 0) {
             std::string filename = std::filesystem::path(input_path).filename().string();
-            // Use local temporary path
             std::string temp_path = "/tmp/" + book_id + "_" + filename;
             
-            spdlog::info("Downloading input from GCS: {} -> {}", input_path, temp_path);
+            spdlog::info("Downloading from GCS: {} -> {}", input_path, temp_path);
             if (gcs.download_file_from_uri(input_path, temp_path)) {
                 output_path = temp_path;
                 temp_files.push_back(temp_path);
                 return true;
             } else {
-                spdlog::error("Failed to download input from GCS: {}", input_path);
+                spdlog::error("Failed to download from GCS: {}", input_path);
                 return false;
             }
         }
@@ -57,33 +59,37 @@ grpc::Status GraphIndexingServiceImpl::IndexGraph(
         return true;
     };
 
-    if (!prepare_path(graph_path_req, local_graph_path)) {
+    if (!prepare_path(chunks_path_req, local_chunks_path)) {
         response->set_success(false);
-        response->set_error_message("Failed to download graph file from GCS");
+        response->set_error_message("Failed to download chunks file");
         return grpc::Status::OK;
     }
 
     if (!prepare_path(embeddings_path_req, local_embeddings_path)) {
         response->set_success(false);
-        response->set_error_message("Failed to download embeddings file from GCS");
+        response->set_error_message("Failed to download embeddings file");
         return grpc::Status::OK;
     }
 
-    // 1. Load graph JSON
-    auto graph_opt = load_graph(local_graph_path);
-    if (!graph_opt) {
-        // Cleanup temp files
+    // 1. Load chunks JSON
+    nlohmann::json chunks_data;
+    try {
+        std::ifstream f(local_chunks_path);
+        if (!f) {
+            throw std::runtime_error("Cannot open file");
+        }
+        f >> chunks_data;
+    } catch (const std::exception& e) {
+        spdlog::error("Failed to load chunks JSON: {}", e.what());
         for (const auto& f : temp_files) std::filesystem::remove(f);
         response->set_success(false);
-        response->set_error_message("Failed to load graph file");
+        response->set_error_message("Failed to load chunks file");
         return grpc::Status::OK;
     }
-    auto& graph = *graph_opt;
 
     // 2. Load embeddings NPY
     auto npy_opt = load_npy(local_embeddings_path);
     if (!npy_opt) {
-        // Cleanup temp files
         for (const auto& f : temp_files) std::filesystem::remove(f);
         response->set_success(false);
         response->set_error_message("Failed to load embeddings file");
@@ -91,126 +97,67 @@ grpc::Status GraphIndexingServiceImpl::IndexGraph(
     }
     auto& npy = *npy_opt;
 
-    spdlog::info("Loaded {} nodes, {} embeddings (dim={})", 
-                 graph.nodes.size(), npy.num_vectors, npy.dimension);
+    auto chunks = chunks_data["chunks"];
+    spdlog::info("Loaded {} chunks, {} embeddings (dim={})", 
+                 chunks.size(), npy.num_vectors, npy.dimension);
 
-    // 3. Store node metadata in LMDB using nlohmann/json for safe serialization
-    int nodes_stored = 0;
-    for (const auto& node : graph.nodes) {
-        // Build JSON object with proper escaping
-        nlohmann::json meta_json;
-        meta_json["id"] = node.id;
-        meta_json["type"] = node.type;
-        meta_json["text"] = node.text;
+    // 3. Store chunk metadata in LMDB
+    int chunks_stored = 0;
+    for (const auto& chunk : chunks) {
+        int chunk_id = chunk["chunk_id"];
+        std::string key = "chunk_" + std::to_string(chunk_id);
         
-        if (node.sentence_idx >= 0) {
-            meta_json["sentence_idx"] = node.sentence_idx;
-        }
-        
-        // Parse and merge the metadata_json from graph_loader
-        if (!node.metadata_json.empty() && node.metadata_json != "{}") {
-            try {
-                auto extra = nlohmann::json::parse(node.metadata_json);
-                for (auto& [key, value] : extra.items()) {
-                    meta_json[key] = value;
-                }
-            } catch (const nlohmann::json::exception& e) {
-                spdlog::warn("Failed to parse node metadata: {}", e.what());
-            }
-        }
-
-        std::string full_metadata = meta_json.dump();
-
-        if (metadata_.put(book_id, node.id, full_metadata)) {
-            nodes_stored++;
+        // Store the full chunk data as JSON
+        if (metadata.put(key, chunk.dump())) {
+            chunks_stored++;
         }
     }
+    spdlog::info("Stored {} chunk metadata entries in LMDB", chunks_stored);
 
-    spdlog::info("Stored {} node metadata entries in LMDB", nodes_stored);
-
-    // 4. Build adjacency lists from edges and store in LMDB
-    std::map<std::string, nlohmann::json> adjacency_lists;
-    for (const auto& edge : graph.edges) {
-        nlohmann::json edge_entry;
-        edge_entry["target"] = edge.target_id;
-        edge_entry["relation"] = edge.relation;
-        edge_entry["confidence"] = edge.confidence;
-        
-        adjacency_lists[edge.source_id].push_back(edge_entry);
+    // 4. Build vector index from chunk embeddings
+    std::vector<size_t> chunk_indices;
+    for (size_t i = 0; i < npy.num_vectors; ++i) {
+        chunk_indices.push_back(i);
     }
 
-    int edges_stored = 0;
-    for (const auto& [source_id, edges_json] : adjacency_lists) {
-        if (metadata_.put_edges(book_id, source_id, edges_json.dump())) {
-            edges_stored++;
-        }
-    }
-    spdlog::info("Stored {} adjacency lists in LMDB", edges_stored);
-
-    // 5. Extract sentence_idxs from Vs nodes for vector indexing
-    std::vector<size_t> sentence_idxs;
-    for (const auto& node : graph.nodes) {
-        if (node.type == "Vs" && node.sentence_idx >= 0) {
-            sentence_idxs.push_back(static_cast<size_t>(node.sentence_idx));
-        }
-    }
-
-    // Validate alignment: NPY row count should match sentence node count
-    if (npy.num_vectors > 0 && sentence_idxs.size() != npy.num_vectors) {
-        spdlog::warn("Vector count mismatch: {} in NPY, {} Vs nodes with sentence_idx",
-                     npy.num_vectors, sentence_idxs.size());
-        // Fall back to 0..N-1 if graph doesn't have explicit indices
-        if (sentence_idxs.empty()) {
-            for (size_t i = 0; i < npy.num_vectors; ++i) {
-                sentence_idxs.push_back(i);
-            }
-        }
-    }
-
-    // 6. Add vectors to USearch index with explicit sentence indices
-    if (!sentence_idxs.empty()) {
-        if (!vectors_.add_vectors(book_id, npy.data(), sentence_idxs)) {
-            // Cleanup temp files
+    if (!chunk_indices.empty()) {
+        if (!vectors_.add_vectors(book_id, npy.data(), chunk_indices)) {
             for (const auto& f : temp_files) std::filesystem::remove(f);
             response->set_success(false);
             response->set_error_message("Failed to add vectors to index");
             return grpc::Status::OK;
         }
-
-        // Persist index
         vectors_.save(book_id);
     }
 
-    // 7. Upload index files to GCS for cpp-search to consume (if GCS enabled)
-    {
-        // GCSStorage gcs; // Already instantiated
-        if (gcs.is_enabled()) {
-            std::string data_path = std::getenv("DATA_PATH") ? std::getenv("DATA_PATH") : "/app/data";
-            if (!gcs.upload_book_index(book_id, data_path)) {
-                spdlog::warn("Failed to upload index to GCS - cpp-search may not be able to access this book");
-                // Don't fail the entire operation - local index is saved
-            }
+    // 5. Upload index to GCS
+    if (gcs.is_enabled()) {
+        std::string data_path = std::getenv("DATA_PATH") ? std::getenv("DATA_PATH") : "/app/data";
+        
+        // Copy chunks JSON for cpp-search to access
+        std::string chunks_dir = data_path + "/chunks";
+        std::filesystem::create_directories(chunks_dir);
+        std::string target_chunks_file = chunks_dir + "/" + book_id + "_chunks.json";
+        std::error_code ec;
+        std::filesystem::copy_file(local_chunks_path, target_chunks_file, 
+            std::filesystem::copy_options::overwrite_existing, ec);
+        
+        if (!gcs.upload_book_index(book_id, data_path)) {
+            spdlog::warn("Failed to upload index to GCS");
         }
     }
 
-    // Cleanup temp files (inputs)
+    // Cleanup temp files
     for (const auto& f : temp_files) {
         std::error_code ec;
-        if (std::filesystem::remove(f, ec)) {
-            spdlog::debug("Removed temp file: {}", f);
-        } else {
-            spdlog::warn("Failed to remove temp file {}: {}", f, ec.message());
-        }
+        std::filesystem::remove(f, ec);
     }
 
-    // 8. Build response
     response->set_success(true);
-    response->set_nodes_indexed(nodes_stored);
-    response->set_edges_indexed(static_cast<int>(graph.edges.size()));
+    response->set_nodes_indexed(chunks_stored);
+    response->set_edges_indexed(0);
 
-    spdlog::info("IndexGraph complete: {} nodes, {} edges indexed",
-                 nodes_stored, graph.edges.size());
-
+    spdlog::info("IndexGraph complete: {} chunks indexed", chunks_stored);
     return grpc::Status::OK;
 }
 

@@ -15,18 +15,24 @@ find_package(gRPC CONFIG REQUIRED)
 find_package(simdjson CONFIG REQUIRED)
 find_package(unofficial-lmdb CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 
 # GCS SDK (optional)
 if(USE_GCS)
     find_package(google_cloud_cpp_storage CONFIG REQUIRED)
 endif()
 
-# USearch configuration
+# USearch configuration - disable its internal fetching of nlohmann_json
 option(USEARCH_USE_FP16LIB "Use FP16" OFF)
 option(USEARCH_USE_SIMSIMD "Use SimSIMD" OFF)
 set(USEARCH_USE_FP16LIB OFF CACHE BOOL "" FORCE)
 set(USEARCH_USE_SIMSIMD OFF CACHE BOOL "" FORCE)
 set(USEARCH_USE_OPENMP OFF CACHE BOOL "" FORCE)
+set(USEARCH_BUILD_LIB OFF CACHE BOOL "" FORCE)
+set(USEARCH_BUILD_TEST OFF CACHE BOOL "" FORCE)
+
+# Tell FetchContent that nlohmann_json is already available
+set(FETCHCONTENT_TRY_FIND_PACKAGE_MODE ALWAYS)
 
 # USearch is header-only, fetch it
 include(FetchContent)
@@ -35,13 +41,7 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/unum-cloud/usearch.git
     GIT_TAG v2.12.0
 )
-FetchContent_Declare(
-    json
-    GIT_REPOSITORY https://github.com/nlohmann/json.git
-    GIT_TAG v3.11.3
-    GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(usearch json)
+FetchContent_MakeAvailable(usearch)
 
 # Proto generation
 set(PROTO_FILES ${CMAKE_SOURCE_DIR}/protos/gnoril.proto)

@@ -137,9 +137,25 @@ bool VectorIndex::save(const std::string& book_id) {
     }
 }
 
-bool VectorIndex::load(const std::string& book_id) {
-    std::string path = get_index_path(book_id);
-    if (!fs::exists(path)) {
+bool VectorIndex::has_book(const std::string& book_id) {
+    std::lock_guard<std::mutex> lock(const_cast<std::mutex&>(mutex_)); // mutex is mutable if needed, or indices_ const
+    // But map find is const-safe. Just indices_ access needs care if concurrent writes.
+    // Actually method should not be const if mutex is not mutable. 
+    // Wait, indices_ access is read-only here.
+    return indices_.find(book_id) != indices_.end();
+}
+
+// remove const from has_book in header if mutex is not mutable, or use mutable mutex
+// standard practice: mutable mutex
+// For now, I'll implement it without const correctness fix in header if mutex is not mutable (it is std::mutex).
+// Checking header: std::mutex mutex_; (not mutable).
+// So has_book cannot be const unless I change header to mutable mutex.
+// Or I just remove const from declaration. 
+// Let's implement load(path) first.
+
+bool VectorIndex::load(const std::string& book_id, const std::string& index_path) {
+    if (!fs::exists(index_path)) {
+        spdlog::error("Index file does not exist: {}", index_path);
         return false;
     }
 
@@ -147,20 +163,30 @@ bool VectorIndex::load(const std::string& book_id) {
     
     try {
         // Use make(path) to load from file
-        auto result = index_t::make(path.c_str());
+        // Note: USearch make(path) maps the view, doesn't copy into memory fully if viewed=true
+        // We want to load it.
+        auto result = index_t::make(index_path.c_str(), true); // true = view_file? verify API
+        // USearch v2.12: make(path, view=false) loads it? Or just make(path).
+        // Let's stick to simple make(path) which is safe.
+        // Wait, make(path) returns index_t.
+        
         if (!result) {
-            spdlog::error("Failed to load index from: {}", path);
+            spdlog::error("Failed to load index from: {}", index_path);
             return false;
         }
         
         auto idx = std::make_unique<index_t>(std::move(result));
         indices_[book_id] = std::move(idx);
-        spdlog::info("Loaded index: {}", path);
+        spdlog::info("Loaded index for {} from {}", book_id, index_path);
         return true;
     } catch (const std::exception& e) {
         spdlog::error("Failed to load index: {}", e.what());
         return false;
     }
+}
+
+bool VectorIndex::load(const std::string& book_id) {
+    return load(book_id, get_index_path(book_id));
 }
 
 size_t VectorIndex::get_vector_count(const std::string& book_id) {

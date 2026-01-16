@@ -9,45 +9,52 @@ namespace indexer {
 /**
  * MetadataStore - LMDB-backed key-value store for node metadata and edges
  * 
- * Node Keys: "{book_id}:{node_id}"
- * Edge Keys: "{book_id}:edges:{node_id}"
+ * Per-book database at: {base_path}/{book_id}/
+ * Node Keys: "{node_id}"
+ * Edge Keys: "edges:{node_id}"
  * Values: JSON string
  */
 class MetadataStore {
 public:
-    explicit MetadataStore(const std::string& path, size_t map_size = 10ULL * 1024 * 1024 * 1024);
+    // Create per-book LMDB database at base_path/book_id/
+    explicit MetadataStore(const std::string& base_path, 
+                          const std::string& book_id,
+                          size_t map_size = 1ULL * 1024 * 1024 * 1024);  // 1GB per book
     ~MetadataStore();
 
     // Disable copy
     MetadataStore(const MetadataStore&) = delete;
     MetadataStore& operator=(const MetadataStore&) = delete;
 
-    // Store node metadata
-    bool put(const std::string& book_id, 
-             const std::string& node_id,
+    // Store node metadata (book_id implicit from instance)
+    bool put(const std::string& node_id,
              const std::string& metadata_json);
 
     // Retrieve node metadata
-    std::string get(const std::string& book_id, const std::string& node_id);
+    std::string get(const std::string& node_id);
 
     // Store outgoing edges for a node
-    bool put_edges(const std::string& book_id,
-                   const std::string& node_id,
+    bool put_edges(const std::string& node_id,
                    const std::string& edges_json);
 
     // Retrieve outgoing edges for a node
-    std::string get_edges(const std::string& book_id, const std::string& node_id);
+    std::string get_edges(const std::string& node_id);
 
-    // Delete all entries for a book (nodes and edges)
-    size_t delete_book(const std::string& book_id);
-
-    // Get all node IDs for a book
-    std::vector<std::string> list_nodes(const std::string& book_id);
+    // Get all node IDs for this book
+    std::vector<std::string> list_nodes();
+    
+    // Get the book ID for this store
+    const std::string& book_id() const { return book_id_; }
+    
+    // Get the database path
+    const std::string& db_path() const { return db_path_; }
 
 private:
-    std::string make_key(const std::string& book_id, const std::string& node_id);
-    std::string make_edge_key(const std::string& book_id, const std::string& node_id);
+    std::string make_key(const std::string& node_id);
+    std::string make_edge_key(const std::string& node_id);
 
+    std::string book_id_;
+    std::string db_path_;  // Full path: base_path/book_id/
     MDB_env* env_ = nullptr;
     MDB_dbi dbi_;
 };
