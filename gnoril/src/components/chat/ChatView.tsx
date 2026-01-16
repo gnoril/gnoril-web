@@ -83,6 +83,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
     const [pendingRefs, setPendingRefs] = useState<Record<string, string>>({});
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
+    const messagesAreaRef = useRef<HTMLDivElement>(null);
+    const inputAreaRef = useRef<HTMLDivElement>(null);
 
     // Navigation Hook
     const { handleTagClick, getTagTooltip } = useTagNavigation({
@@ -95,12 +98,63 @@ export const ChatView: React.FC<ChatViewProps> = ({
         bookId
     });
 
-    // Auto-scroll to bottom
+    // Auto-scroll to bottom - use scrollTop instead of scrollIntoView to prevent parent scroll
     const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        if (messagesAreaRef.current) {
+            messagesAreaRef.current.scrollTop = messagesAreaRef.current.scrollHeight;
+        }
     };
 
+    // Height measurement logging
     useEffect(() => {
+        if (containerRef.current && messagesAreaRef.current && inputAreaRef.current) {
+            const containerHeight = containerRef.current.offsetHeight;
+            const containerScrollHeight = containerRef.current.scrollHeight;
+            const messagesHeight = messagesAreaRef.current.offsetHeight;
+            const messagesScrollHeight = messagesAreaRef.current.scrollHeight;
+            const inputHeight = inputAreaRef.current.offsetHeight;
+
+            // Get computed styles
+            const containerStyle = getComputedStyle(containerRef.current);
+            const messagesStyle = getComputedStyle(messagesAreaRef.current);
+            const inputStyle = getComputedStyle(inputAreaRef.current);
+
+            // Get bounding rects to see actual visual positions
+            const containerRect = containerRef.current.getBoundingClientRect();
+            const messagesRect = messagesAreaRef.current.getBoundingClientRect();
+            const inputRect = inputAreaRef.current.getBoundingClientRect();
+
+            console.log('📐 Layout Measurements:', {
+                container: {
+                    offsetHeight: containerHeight,
+                    scrollHeight: containerScrollHeight,
+                    isOverflowing: containerScrollHeight > containerHeight,
+                    flexDirection: containerStyle.flexDirection,
+                    display: containerStyle.display,
+                    position: `top: ${containerRect.top}, bottom: ${containerRect.bottom}`
+                },
+                messagesArea: {
+                    offsetHeight: messagesHeight,
+                    scrollHeight: messagesScrollHeight,
+                    isOverflowing: messagesScrollHeight > messagesHeight,
+                    scrollTop: messagesAreaRef.current.scrollTop,
+                    order: messagesStyle.order,
+                    flex: messagesStyle.flex,
+                    position: `top: ${messagesRect.top}, bottom: ${messagesRect.bottom}`,
+                    visuallyFirst: messagesRect.top < inputRect.top
+                },
+                inputArea: {
+                    offsetHeight: inputHeight,
+                    order: inputStyle.order,
+                    flexShrink: inputStyle.flexShrink,
+                    position: `top: ${inputRect.top}, bottom: ${inputRect.bottom}`,
+                    visuallyFirst: inputRect.top < messagesRect.top
+                },
+                messageCount: messages.length,
+                totalAccountedHeight: messagesHeight + inputHeight,
+                visualOrder: inputRect.top < messagesRect.top ? 'INPUT FIRST (WRONG!)' : 'MESSAGES FIRST (CORRECT)'
+            });
+        }
         scrollToBottom();
     }, [messages]);
 
@@ -222,9 +276,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
     };
 
     return (
-        <div className="flex flex-col h-full overflow-hidden">
-            {/* Messages Area - min-h-0 fixes flex overflow, flex-1 fills space */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-4 scrollbar-none">
+        <div ref={containerRef} className="flex flex-col h-full overflow-hidden">
+            {/* Messages Area - flex-1 fills space, min-h-0 allows shrinking, overflow-y-auto enables scrolling */}
+            <div ref={messagesAreaRef} className="flex-1 min-h-0 overflow-y-auto p-4 scrollbar-none">
                 <style>{`.scrollbar-none::-webkit-scrollbar { display: none; }`}</style>
 
                 {/* Session List (Sticky or Scrolled?) - Original was above input. */}
@@ -255,8 +309,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 <div ref={messagesEndRef} />
             </div>
 
-            {/* Input & Sessions Area */}
-            <div className="p-4 bg-transparent shrink-0 relative z-20">
+            {/* Input & Sessions Area - shrink-0 keeps it fixed at bottom */}
+            <div ref={inputAreaRef} className="p-4 bg-transparent shrink-0 relative z-20">
                 <SessionList
                     sessions={sessions}
                     currentSessionId={currentSessionId}
