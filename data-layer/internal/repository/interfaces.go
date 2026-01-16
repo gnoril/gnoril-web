@@ -105,6 +105,7 @@ type ChatSessionRepository interface {
 	Get(ctx context.Context, id uuid.UUID) (*model.ChatSession, error)
 	List(ctx context.Context, filter ChatSessionFilter) ([]*model.ChatSession, string, error)
 	Create(ctx context.Context, session *model.ChatSession) error
+	Update(ctx context.Context, id uuid.UUID, title string) (*model.ChatSession, error)
 }
 
 // ChatMessageRepository defines the interface for chat message data access

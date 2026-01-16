@@ -512,6 +512,20 @@ func (h *DataLayerHandler) ListChatSessions(ctx context.Context, req *pb.ListCha
 	}, nil
 }
 
+func (h *DataLayerHandler) UpdateChatSession(ctx context.Context, req *pb.UpdateChatSessionRequest) (*pb.ChatSession, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid session ID: %v", err)
+	}
+
+	session, err := h.chatSessionRepo.Update(ctx, id, req.Title)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to update chat session: %v", err)
+	}
+
+	return chatSessionToProto(session), nil
+}
+
 func (h *DataLayerHandler) CreateChatMessage(ctx context.Context, req *pb.CreateChatMessageRequest) (*pb.ChatMessage, error) {
 	sessionID, err := uuid.Parse(req.SessionId)
 	if err != nil {

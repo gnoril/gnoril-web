@@ -82,6 +82,17 @@ func (r *PostgresChatSessionRepository) Create(ctx context.Context, session *mod
 	return r.db.WithContext(ctx).Create(session).Error
 }
 
+func (r *PostgresChatSessionRepository) Update(ctx context.Context, id uuid.UUID, title string) (*model.ChatSession, error) {
+	var session model.ChatSession
+	err := r.db.WithContext(ctx).Model(&session).Where("id = ?", id).Update("title", title).Error
+	if err != nil {
+		return nil, err
+	}
+	// Fetch the updated session
+	err = r.db.WithContext(ctx).First(&session, "id = ?", id).Error
+	return &session, err
+}
+
 // PostgresChatMessageRepository implements ChatMessageRepository
 type PostgresChatMessageRepository struct {
 	db *gorm.DB

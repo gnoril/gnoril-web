@@ -37,6 +37,7 @@ service DataLayerService {
   // Chat
   rpc CreateChatSession(CreateChatSessionRequest) returns (ChatSession);
   rpc ListChatSessions(ListChatSessionsRequest) returns (ListChatSessionsResponse);
+  rpc UpdateChatSession(UpdateChatSessionRequest) returns (ChatSession);
   rpc CreateChatMessage(CreateChatMessageRequest) returns (ChatMessage);
   rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse);
 
@@ -288,6 +289,11 @@ message ListChatSessionsResponse {
   string next_page_token = 2;
 }
 
+message UpdateChatSessionRequest {
+  string id = 1;
+  string title = 2;
+}
+
 message ChatMessage {
   string id = 1;
   string session_id = 2;
@@ -425,6 +431,7 @@ message StreamChatRequest {
   string user_query = 2;
   string book_id = 3; // Context scope
   repeated ChatMessage history = 4;
+  string user_id = 5;
 }
 
 message StreamChatResponse {

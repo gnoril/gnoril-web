@@ -3244,6 +3244,7 @@ type StreamChatRequest struct {
 	UserQuery     string                 `protobuf:"bytes,2,opt,name=user_query,json=userQuery,proto3" json:"user_query,omitempty"`
 	BookId        string                 `protobuf:"bytes,3,opt,name=book_id,json=bookId,proto3" json:"book_id,omitempty"` // Context scope
 	History       []*ChatMessage         `protobuf:"bytes,4,rep,name=history,proto3" json:"history,omitempty"`
+	UserId        string                 `protobuf:"bytes,5,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3304,6 +3305,13 @@ func (x *StreamChatRequest) GetHistory() []*ChatMessage {
 		return x.History
 	}
 	return nil
+}
+
+func (x *StreamChatRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
 }
 
 type StreamChatResponse struct {
@@ -3809,14 +3817,15 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"\x19ListProcessingJobsRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"T\n" +
 	"\x1aListProcessingJobsResponse\x126\n" +
-	"\x04jobs\x18\x01 \x03(\v2\".gnoril.datalayer.v1.ProcessingJobR\x04jobs\"\xa6\x01\n" +
+	"\x04jobs\x18\x01 \x03(\v2\".gnoril.datalayer.v1.ProcessingJobR\x04jobs\"\xbf\x01\n" +
 	"\x11StreamChatRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
 	"\n" +
 	"user_query\x18\x02 \x01(\tR\tuserQuery\x12\x17\n" +
 	"\abook_id\x18\x03 \x01(\tR\x06bookId\x12:\n" +
-	"\ahistory\x18\x04 \x03(\v2 .gnoril.datalayer.v1.ChatMessageR\ahistory\"z\n" +
+	"\ahistory\x18\x04 \x03(\v2 .gnoril.datalayer.v1.ChatMessageR\ahistory\x12\x17\n" +
+	"\auser_id\x18\x05 \x01(\tR\x06userId\"z\n" +
 	"\x12StreamChatResponse\x12#\n" +
 	"\rcontent_delta\x18\x01 \x01(\tR\fcontentDelta\x12?\n" +
 	"\n" +

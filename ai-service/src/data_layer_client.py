@@ -3,12 +3,13 @@ import logging
 import gnoril_pb2
 import gnoril_pb2_grpc
 from config import Config
+from grpc_utils import create_grpc_channel
 
 logger = logging.getLogger("ai-service")
 
 class DataLayerClient:
     def __init__(self):
-        self.channel = grpc.aio.insecure_channel(Config.DATA_LAYER_ADDR)
+        self.channel = create_grpc_channel(Config.DATA_LAYER_ADDR, insecure=Config.DATA_LAYER_INSECURE)
         self.stub = gnoril_pb2_grpc.DataLayerServiceStub(self.channel)
 
     async def list_chat_messages(self, session_id: str, page_size: int = 50):
@@ -38,6 +39,20 @@ class DataLayerClient:
         except grpc.RpcError as e:
             logger.error(f"CreateChatMessage failed: {e}")
             return None
+
+    # TODO: Add update_chat_session after proto regeneration
+    # async def update_chat_session(self, session_id: str, title: str):
+    #     """Update a chat session's title."""
+    #     try:
+    #         request = gnoril_pb2.UpdateChatSessionRequest(
+    #             id=session_id,
+    #             title=title
+    #         )
+    #         response = await self.stub.UpdateChatSession(request)
+    #         return response
+    #     except grpc.RpcError as e:
+    #         logger.error(f"UpdateChatSession failed: {e}")
+    #         return None
 
     async def close(self):
         await self.channel.close()
