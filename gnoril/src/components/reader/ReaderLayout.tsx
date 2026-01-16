@@ -5,7 +5,7 @@ interface ReaderLayoutProps {
     header: React.ReactNode;
     sidebar: React.ReactNode;
     content: React.ReactNode;
-    settings: React.ReactNode;
+    settings?: React.ReactNode;
     toc: React.ReactNode;
     externalDialog?: React.ReactNode;
 
@@ -59,7 +59,7 @@ export const ReaderLayout: React.FC<ReaderLayoutProps> = ({
         <div className={`reader-container flex flex-col h-screen w-full bg-background overflow-hidden ${className || ''}`}>
             {header}
 
-            <div className={`flex flex-1 w-full relative overflow-hidden ${isResizing ? 'select-none pointer-events-none' : ''}`}>
+            <div className={`flex flex-1 h-full w-full relative overflow-hidden ${isResizing ? 'select-none pointer-events-none' : ''}`}>
                 <div className="flex-1 relative h-full min-w-0 transition-all duration-300">
                     {content}
                 </div>
