@@ -37,6 +37,7 @@ service DataLayerService {
   // Chat
   rpc CreateChatSession(CreateChatSessionRequest) returns (ChatSession);
   rpc ListChatSessions(ListChatSessionsRequest) returns (ListChatSessionsResponse);
+  rpc UpdateChatSession(UpdateChatSessionRequest) returns (ChatSession);
   rpc CreateChatMessage(CreateChatMessageRequest) returns (ChatMessage);
   rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse);
 
@@ -52,6 +53,7 @@ service DataLayerService {
   rpc CreateProcessingJob(CreateProcessingJobRequest) returns (ProcessingJob);
   rpc GetProcessingJob(GetProcessingJobRequest) returns (ProcessingJob);
   rpc UpdateProcessingJobStatus(UpdateProcessingJobStatusRequest) returns (ProcessingJob);
+  rpc ListProcessingJobs(ListProcessingJobsRequest) returns (ListProcessingJobsResponse);
 }
 
 // --- Users ---
@@ -287,6 +289,11 @@ message ListChatSessionsResponse {
   string next_page_token = 2;
 }
 
+message UpdateChatSessionRequest {
+  string id = 1;
+  string title = 2;
+}
+
 message ChatMessage {
   string id = 1;
   string session_id = 2;
@@ -401,88 +408,33 @@ message UpdateProcessingJobStatusRequest {
   optional string cost_breakdown_json = 6;
 }
 
-// --- Graph Indexing Service (cpp-indexer: write-only) ---
-
-service GraphIndexingService {
-  // Notify C++ to load and index a graph from file path
-  rpc IndexGraph(IndexGraphRequest) returns (IndexGraphResponse);
+message ListProcessingJobsRequest {
+  string user_id = 1;
 }
 
-// --- Graph Search Service (cpp-search: read-only) ---
-
-service GraphSearchService {
-  // Search the indexed graph using vector similarity + graph traversal
-  rpc SearchGraph(SearchGraphRequest) returns (SearchGraphResponse);
-}
-
-// Request to index a graph from file
-message IndexGraphRequest {
-  string book_id = 1;
-  string user_id = 2;
-  string title = 3;
-  string graph_path = 4;           // Path to _graph.json file
-  string embeddings_path = 5;      // Path to _sentence_embeddings.npy file
-  int32 total_nodes = 6;
-  int32 total_edges = 7;
-  int32 vector_dimension = 8;      // e.g., 768
-}
-
-// Response after indexing
-message IndexGraphResponse {
-  bool success = 1;
-  int32 nodes_indexed = 2;
-  int32 edges_indexed = 3;
-  string error_message = 4;
-}
-
-// --- Graph Search ---
-
-// Request to search the graph
-message SearchGraphRequest {
-  string book_id = 1;
-  repeated float query_vector = 2;  // Embedding of user's question
-  int32 top_k = 3;                  // Number of initial vector matches (e.g., 5)
-  int32 graph_hops = 4;             // Depth of graph traversal (e.g., 1)
-}
-
-// Response with matched nodes and their connections
-message SearchGraphResponse {
-  repeated NodeResult nodes = 1;    // Matched nodes
-  repeated EdgeResult edges = 2;    // Connections between nodes
-}
-
-// A single node result
-message NodeResult {
-  string id = 1;                    // Node ID (e.g., "sent_42")
-  float score = 2;                  // Similarity score
-  string metadata_json = 3;         // Full metadata from LMDB
-}
-
-// A single edge result
-message EdgeResult {
-  string source = 1;                // Source node ID
-  string target = 2;                // Target node ID
-  string relation = 3;              // Relation type (e.g., "Sequence", "contains")
+message ListProcessingJobsResponse {
+  repeated ProcessingJob jobs = 1;
 }
 
 // --- AI Service (RAG & Chat) ---
 
 service AIService {
   // RAG Chat Stream
-  rpc StreamChat(ChatRequest) returns (stream ChatResponse);
+  rpc StreamChat(StreamChatRequest) returns (stream StreamChatResponse);
   
   // Utility: Generate Embeddings
   rpc EmbedQuery(EmbedQueryRequest) returns (EmbedQueryResponse);
 }
 
-message ChatRequest {
+message StreamChatRequest {
   string session_id = 1;
   string user_query = 2;
   string book_id = 3; // Context scope
   repeated ChatMessage history = 4;
+  string user_id = 5;
 }
 
-message ChatResponse {
+message StreamChatResponse {
   string content_delta = 1; // Streamed token
   repeated NodeResult references = 2; // Sent only in first/last chunk
 }
@@ -493,4 +445,11 @@ message EmbedQueryRequest {
 
 message EmbedQueryResponse {
   repeated float embedding = 1;
+}
+
+// Node result from graph search
+message NodeResult {
+  string id = 1;
+  float score = 2;
+  string metadata_json = 3;
 }

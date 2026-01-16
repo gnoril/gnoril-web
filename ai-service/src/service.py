@@ -105,6 +105,34 @@ class AIService(gnoril_pb2_grpc.AIServiceServicer):
                 )
                 logger.info(f"Persisted messages to session {request.session_id}")
                 
+                # 8. Auto-generate session name after first Q&A (if history was empty)
+                if len(history) == 0:
+                    try:
+                        # Generate concise session title using LLM
+                        title_prompt = f"""Based on this conversation, generate a concise 3-5 word title that captures the main topic.
+
+User: {request.user_query}
+Assistant: {full_response[:200]}...
+
+Title (3-5 words only, no quotes):"""
+                        
+                        title_messages = [{"role": "user", "content": title_prompt}]
+                        generated_title = ""
+                        async for delta in self.llm.stream_chat(title_messages):
+                            generated_title += delta
+                        
+                        # Clean and limit title
+                        generated_title = generated_title.strip().replace('"', '').replace("'", "")
+                        if len(generated_title) > 50:
+                            generated_title = generated_title[:50].strip()
+                        
+                        # Update session title
+                        # TODO: Uncomment after proto regeneration
+                        # await self.data_layer.update_chat_session(request.session_id, generated_title)
+                        logger.info(f"Auto-generated session title (not saved yet): {generated_title}")
+                    except Exception as e:
+                        logger.warning(f"Failed to auto-generate session title: {e}")
+                
         except Exception as e:
             logger.error(f"StreamChat failed: {e}")
             context.set_code(grpc.StatusCode.INTERNAL)
