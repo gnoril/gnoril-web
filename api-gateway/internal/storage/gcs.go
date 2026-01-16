@@ -62,3 +62,23 @@ func (s *GCSStorage) UploadFile(ctx context.Context, file io.Reader, filename st
 	// return fmt.Sprintf("gs://%s/%s", s.BucketName, objectName), nil
 	return fmt.Sprintf("https://storage.googleapis.com/%s/%s", s.BucketName, objectName), nil
 }
+
+// DownloadFile downloads a file from GCS and returns a reader
+func (s *GCSStorage) DownloadFile(ctx context.Context, objectPath string) (io.ReadCloser, string, error) {
+	bucket := s.client.Bucket(s.BucketName)
+	obj := bucket.Object(objectPath)
+
+	// Get object attributes for content type
+	attrs, err := obj.Attrs(ctx)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to get object attributes: %w", err)
+	}
+
+	// Create reader
+	reader, err := obj.NewReader(ctx)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to create reader: %w", err)
+	}
+
+	return reader, attrs.ContentType, nil
+}

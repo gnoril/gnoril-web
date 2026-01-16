@@ -1,10 +1,16 @@
 #include "metadata_store.hpp"
 #include <stdexcept>
 #include <cstring>
+#include <filesystem>
 
 namespace indexer {
 
-MetadataStore::MetadataStore(const std::string& path, size_t map_size) {
+MetadataStore::MetadataStore(const std::string& base_path, const std::string& book_id, size_t map_size)
+    : book_id_(book_id), db_path_(base_path + "/" + book_id) {
+    
+    // Create book-specific directory
+    std::filesystem::create_directories(db_path_);
+    
     int rc = mdb_env_create(&env_);
     if (rc != 0) {
         throw std::runtime_error("Failed to create LMDB env: " + std::string(mdb_strerror(rc)));
@@ -18,7 +24,7 @@ MetadataStore::MetadataStore(const std::string& path, size_t map_size) {
 
     // MDB_WRITEMAP + MDB_NOSYNC for fast bulk writes (data is re-buildable)
     unsigned int flags = MDB_WRITEMAP | MDB_NOSYNC;
-    rc = mdb_env_open(env_, path.c_str(), flags, 0664);
+    rc = mdb_env_open(env_, db_path_.c_str(), flags, 0664);
     if (rc != 0) {
         mdb_env_close(env_);
         throw std::runtime_error("Failed to open LMDB: " + std::string(mdb_strerror(rc)));
@@ -40,7 +46,7 @@ MetadataStore::MetadataStore(const std::string& path, size_t map_size) {
     }
 
     mdb_txn_commit(txn);
-    spdlog::info("LMDB opened: {}", path);
+    spdlog::info("LMDB opened for book {}: {}", book_id_, db_path_);
 }
 
 MetadataStore::~MetadataStore() {
@@ -50,18 +56,17 @@ MetadataStore::~MetadataStore() {
     }
 }
 
-std::string MetadataStore::make_key(const std::string& book_id, const std::string& node_id) {
-    return book_id + ":" + node_id;
+std::string MetadataStore::make_key(const std::string& node_id) {
+    return node_id;  // No book_id prefix needed - DB is already per-book
 }
 
-std::string MetadataStore::make_edge_key(const std::string& book_id, const std::string& node_id) {
-    return book_id + ":edges:" + node_id;
+std::string MetadataStore::make_edge_key(const std::string& node_id) {
+    return "edges:" + node_id;
 }
 
-bool MetadataStore::put_edges(const std::string& book_id,
-                               const std::string& node_id,
+bool MetadataStore::put_edges(const std::string& node_id,
                                const std::string& edges_json) {
-    std::string key = make_edge_key(book_id, node_id);
+    std::string key = make_edge_key(node_id);
     
     MDB_txn* txn;
     int rc = mdb_txn_begin(env_, nullptr, 0, &txn);
@@ -84,8 +89,8 @@ bool MetadataStore::put_edges(const std::string& book_id,
     return true;
 }
 
-std::string MetadataStore::get_edges(const std::string& book_id, const std::string& node_id) {
-    std::string key = make_edge_key(book_id, node_id);
+std::string MetadataStore::get_edges(const std::string& node_id) {
+    std::string key = make_edge_key(node_id);
 
     MDB_txn* txn;
     int rc = mdb_txn_begin(env_, nullptr, MDB_RDONLY, &txn);
@@ -111,10 +116,9 @@ std::string MetadataStore::get_edges(const std::string& book_id, const std::stri
     return std::string(static_cast<char*>(v.mv_data), v.mv_size);
 }
 
-bool MetadataStore::put(const std::string& book_id,
-                        const std::string& node_id,
+bool MetadataStore::put(const std::string& node_id,
                         const std::string& metadata_json) {
-    std::string key = make_key(book_id, node_id);
+    std::string key = make_key(node_id);
     
     MDB_txn* txn;
     int rc = mdb_txn_begin(env_, nullptr, 0, &txn);
@@ -137,8 +141,8 @@ bool MetadataStore::put(const std::string& book_id,
     return true;
 }
 
-std::string MetadataStore::get(const std::string& book_id, const std::string& node_id) {
-    std::string key = make_key(book_id, node_id);
+std::string MetadataStore::get(const std::string& node_id) {
+    std::string key = make_key(node_id);
 
     MDB_txn* txn;
     int rc = mdb_txn_begin(env_, nullptr, MDB_RDONLY, &txn);
@@ -164,42 +168,9 @@ std::string MetadataStore::get(const std::string& book_id, const std::string& no
     return std::string(static_cast<char*>(v.mv_data), v.mv_size);
 }
 
-size_t MetadataStore::delete_book(const std::string& book_id) {
-    std::string prefix = book_id + ":";
-    size_t deleted = 0;
+// delete_book() removed - just delete the entire directory instead
 
-    MDB_txn* txn;
-    int rc = mdb_txn_begin(env_, nullptr, 0, &txn);
-    if (rc != 0) return 0;
-
-    MDB_cursor* cursor;
-    rc = mdb_cursor_open(txn, dbi_, &cursor);
-    if (rc != 0) {
-        mdb_txn_abort(txn);
-        return 0;
-    }
-
-    MDB_val k, v;
-    rc = mdb_cursor_get(cursor, &k, &v, MDB_FIRST);
-    
-    while (rc == 0) {
-        std::string key(static_cast<char*>(k.mv_data), k.mv_size);
-        if (key.starts_with(prefix)) {
-            mdb_cursor_del(cursor, 0);
-            deleted++;
-        }
-        rc = mdb_cursor_get(cursor, &k, &v, MDB_NEXT);
-    }
-
-    mdb_cursor_close(cursor);
-    mdb_txn_commit(txn);
-    
-    spdlog::info("Deleted {} entries for book {}", deleted, book_id);
-    return deleted;
-}
-
-std::vector<std::string> MetadataStore::list_nodes(const std::string& book_id) {
-    std::string prefix = book_id + ":";
+std::vector<std::string> MetadataStore::list_nodes() {
     std::vector<std::string> nodes;
 
     MDB_txn* txn;
@@ -218,8 +189,9 @@ std::vector<std::string> MetadataStore::list_nodes(const std::string& book_id) {
     
     while (rc == 0) {
         std::string key(static_cast<char*>(k.mv_data), k.mv_size);
-        if (key.starts_with(prefix)) {
-            nodes.push_back(key.substr(prefix.size()));
+        // Skip edge keys
+        if (!key.starts_with("edges:")) {
+            nodes.push_back(key);
         }
         rc = mdb_cursor_get(cursor, &k, &v, MDB_NEXT);
     }

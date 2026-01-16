@@ -1,6 +1,6 @@
 # Stage 1: Build
 # Use pre-built base image with all dependencies
-FROM asia-south1-docker.pkg.dev/project-884dde1a-255d-4d73-af1/dev-auth/cpp-base:latest AS builder
+FROM cpp-base:latest AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV VCPKG_ROOT=/opt/vcpkg

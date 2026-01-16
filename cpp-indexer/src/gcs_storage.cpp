@@ -115,28 +115,23 @@ bool GCSStorage::file_exists(const std::string& gcs_path) {
 
 bool GCSStorage::upload_book_index(const std::string& book_id,
                                     const std::string& local_data_dir) {
-    if (!enabled_) return true;  // Not an error
+    if (!enabled_) return true;
 
     std::string prefix = "indexes/" + book_id + "/";
-    
-    // Upload LMDB files (metadata)
-    std::string lmdb_dir = local_data_dir + "/lmdb/" + book_id;
-    if (std::filesystem::exists(lmdb_dir)) {
-        for (const auto& entry : std::filesystem::directory_iterator(lmdb_dir)) {
-            if (entry.is_regular_file()) {
-                std::string filename = entry.path().filename().string();
-                if (!upload_file(entry.path().string(), prefix + "lmdb/" + filename)) {
-                    return false;
-                }
-            }
-        }
-    }
     
     // Upload vector index file
     std::string index_file = local_data_dir + "/index/" + book_id + ".usearch";
     if (std::filesystem::exists(index_file)) {
         if (!upload_file(index_file, prefix + "vectors.usearch")) {
             return false;
+        }
+    }
+    
+    // Upload chunks.json for cpp-search
+    std::string chunks_file = local_data_dir + "/chunks/" + book_id + "_chunks.json";
+    if (std::filesystem::exists(chunks_file)) {
+        if (!upload_file(chunks_file, prefix + "chunks.json")) {
+            spdlog::warn("Failed to upload chunks JSON for {}", book_id);
         }
     }
     
@@ -163,11 +158,10 @@ bool GCSStorage::download_book_index(const std::string& book_id,
     // For LMDB, we need to download specific files
     // The metadata store handles this via its own loading mechanism
     
+    
     spdlog::info("Downloaded book index for {} from GCS", book_id);
     return true;
 }
-
-} // namespace indexer
 
 bool GCSStorage::download_file_from_uri(const std::string& gs_uri, const std::string& local_path) {
     if (!enabled_) return false;
@@ -217,3 +211,5 @@ bool GCSStorage::download_file_from_uri(const std::string& gs_uri, const std::st
     return false;
 #endif
 }
+
+} // namespace indexer

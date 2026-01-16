@@ -49,16 +49,3 @@ jobs:
         run: |
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest
-
-      - name: Deploy to Cloud Run
-        run: |
-          gcloud run deploy ${{ env.SERVICE_NAME }} \
-            --image=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest \
-            --region=${{ env.REGION }} \
-            --service-account=${{ env.SERVICE_ACCOUNT_EMAIL }} \
-            --set-env-vars=GCS_BUCKET_NAME=gnoril-storage,DATA_DIR=/app/data,PORT=50053 \
-            --cpu=2 \
-            --memory=4Gi \
-            --timeout=300 \
-            --max-instances=10 \
-            --no-allow-unauthenticated

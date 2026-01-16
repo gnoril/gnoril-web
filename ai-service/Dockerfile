@@ -10,6 +10,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY protos protos
 COPY src src
 
+# Remove stale generated files if they exist in src/
+RUN rm -f src/gnoril_pb2.py src/gnoril_pb2_grpc.py
+
 # Create generated directory
 RUN mkdir -p src/generated
 

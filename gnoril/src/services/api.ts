@@ -290,6 +290,15 @@ export async function fetchChatMessages(sessionId: string) {
     return response.json();
 }
 
+export async function updateChatSession(sessionId: string, title: string) {
+    const response = await fetchWithAuth(`/chat/sessions/${sessionId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ title })
+    });
+    if (!response.ok) throw new Error('Failed to update chat session');
+    return response.json();
+}
+
 // Alias for compatibility/completeness if needed
 export const sendChatMessage = async (_bookId: string, _message: string, _context?: any) => {
     // This signature is problematic because we need sessionId.

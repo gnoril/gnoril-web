@@ -3,26 +3,32 @@ package handler
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"gnoril/api-gateway/internal/auth"
 	"gnoril/api-gateway/internal/client"
 	"gnoril/api-gateway/internal/job"
+	"gnoril/api-gateway/internal/storage"
 	pb "gnoril/data-layer/pkg/api/v1"
 )
 
 type BookHandler struct {
 	dataLayer *client.DataLayerClient
 	scheduler job.Scheduler
+	storage   storage.Provider
 }
 
-func NewBookHandler(dataLayer *client.DataLayerClient, scheduler job.Scheduler) *BookHandler {
+func NewBookHandler(dataLayer *client.DataLayerClient, scheduler job.Scheduler, storageProvider storage.Provider) *BookHandler {
 	return &BookHandler{
 		dataLayer: dataLayer,
 		scheduler: scheduler,
+		storage:   storageProvider,
 	}
 }
 
@@ -223,11 +229,100 @@ func (h *BookHandler) ListProcessingJobs(w http.ResponseWriter, r *http.Request)
 	json.NewEncoder(w).Encode(resp)
 }
 
+// DownloadBook securely proxies book file from GCS
+func (h *BookHandler) DownloadBook(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	userID := auth.GetUserID(ctx)
+	if userID == "" {
+		http.Error(w, `{"error": "unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+	id := chi.URLParam(r, "id")
+
+	// Get book metadata to verify ownership and get file_url
+	dlClient := pb.NewDataLayerServiceClient(h.dataLayer.GetConnection())
+	book, err := dlClient.GetBook(ctx, &pb.GetBookRequest{Id: id})
+	if err != nil {
+		http.Error(w, `{"error": "book not found"}`, http.StatusNotFound)
+		return
+	}
+
+	// Security check: ensure user owns book
+	if book.UserId != userID {
+		http.Error(w, `{"error": "forbidden"}`, http.StatusForbidden)
+		return
+	}
+
+	// Parse file_url to get GCS object path
+	// Expected format: https://storage.googleapis.com/bucket/uploads/user_id/filename
+	fileURL := book.FileUrl
+	if fileURL == "" {
+		http.Error(w, `{"error": "book file not available"}`, http.StatusNotFound)
+		return
+	}
+
+	// Extract object path from URL
+	var objectPath string
+	if strings.HasPrefix(fileURL, "https://storage.googleapis.com/") {
+		// Parse URL to get path
+		u, err := url.Parse(fileURL)
+		if err != nil {
+			http.Error(w, `{"error": "invalid file URL"}`, http.StatusInternalServerError)
+			return
+		}
+		// Path format: /bucket/uploads/user_id/filename
+		parts := strings.SplitN(strings.TrimPrefix(u.Path, "/"), "/", 2)
+		if len(parts) < 2 {
+			http.Error(w, `{"error": "invalid file path"}`, http.StatusInternalServerError)
+			return
+		}
+		objectPath = parts[1] // uploads/user_id/filename
+	} else if strings.HasPrefix(fileURL, "gs://") {
+		// gs://bucket/uploads/user_id/filename
+		parts := strings.SplitN(strings.TrimPrefix(fileURL, "gs://"), "/", 2)
+		if len(parts) < 2 {
+			http.Error(w, `{"error": "invalid GCS path"}`, http.StatusInternalServerError)
+			return
+		}
+		objectPath = parts[1]
+	} else {
+		http.Error(w, `{"error": "unsupported file URL format"}`, http.StatusBadRequest)
+		return
+	}
+
+	// Download from GCS
+	gcsStorage, ok := h.storage.(*storage.GCSStorage)
+	if !ok {
+		http.Error(w, `{"error": "GCS storage not configured"}`, http.StatusInternalServerError)
+		return
+	}
+
+	reader, contentType, err := gcsStorage.DownloadFile(ctx, objectPath)
+	if err != nil {
+		http.Error(w, fmt.Sprintf(`{"error": "failed to download file: %s"}`, err.Error()), http.StatusInternalServerError)
+		return
+	}
+	defer reader.Close()
+
+	// Set response headers for caching
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", book.Title+".epub"))
+	// Enable browser caching (1 year, private to user)
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	w.Header().Set("ETag", fmt.Sprintf("\"%s\"", book.Id))
+
+	// Stream file to client
+	if _, err := io.Copy(w, reader); err != nil {
+		fmt.Printf("Error streaming file: %v\n", err)
+	}
+}
+
 func (h *BookHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/", h.ListBooks)
 	r.Post("/", h.CreateBook)
 	r.Get("/jobs", h.ListProcessingJobs)
 	r.Get("/{id}", h.GetBook)
+	r.Get("/{id}/download", h.DownloadBook)
 	r.Get("/{id}/progress", h.GetReadingProgress)
 	r.Put("/{id}/progress", h.UpdateReadingProgress)
 	r.Delete("/{id}", h.DeleteBook)

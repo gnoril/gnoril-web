@@ -145,23 +145,25 @@ bool GCSStorage::upload_book_index(const std::string& book_id,
 }
 
 bool GCSStorage::download_book_index(const std::string& book_id,
+                                      const std::string& user_id,
                                       const std::string& local_data_dir) {
     if (!enabled_) {
         spdlog::error("Cannot download book index: GCS not enabled");
         return false;
     }
 
-    std::string prefix = "indexes/" + book_id + "/";
+    // Vector index is stored at global path: indexes/{book_id}/vectors.usearch
+    // Graph JSON is stored at user-specific path: uploads/{user_id}/{book_id}/
+    std::string vector_prefix = "indexes/" + book_id + "/";
     
     // Download vector index
     std::string index_file = local_data_dir + "/index/" + book_id + ".usearch";
-    if (!download_file(prefix + "vectors.usearch", index_file)) {
-        spdlog::warn("Vector index not found in GCS for book {}", book_id);
-        // Continue - maybe only has metadata
+    if (!download_file(vector_prefix + "vectors.usearch", index_file)) {
+        spdlog::warn("Vector index not found in GCS for book {} at {}", book_id, vector_prefix);
+        return false;
     }
     
-    // For LMDB, we need to download specific files
-    // The metadata store handles this via its own loading mechanism
+    // LMDB is ephemeral - will be rebuilt from graph JSON later
     
     spdlog::info("Downloaded book index for {} from GCS", book_id);
     return true;

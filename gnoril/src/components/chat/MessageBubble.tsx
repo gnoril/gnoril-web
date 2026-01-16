@@ -62,6 +62,38 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                                     />
                                 </>
                             )}
+
+                            {/* References/Sources Section */}
+                            {message.references && message.references.length > 0 && (
+                                <div className="mt-4 pt-3 border-t border-white/5">
+                                    <div className="text-[10px] uppercase tracking-wider opacity-50 mb-2 font-medium">Sources</div>
+                                    <div className="flex flex-col gap-2">
+                                        {message.references.map((ref, idx) => (
+                                            <div
+                                                key={ref.id || idx}
+                                                className="bg-black/20 rounded p-2 text-xs border border-white/5 hover:bg-black/30 transition-colors cursor-pointer group"
+                                                onClick={() => onTagClick(`#${ref.id}`, {})}
+                                            >
+                                                <div className="flex justify-between items-start">
+                                                    <span className="font-medium text-primary/80 group-hover:text-primary transition-colors">
+                                                        Reference {idx + 1}
+                                                    </span>
+                                                    {ref.score && (
+                                                        <span className="text-[10px] opacity-40">
+                                                            {(ref.score * 100).toFixed(0)}% relevant
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {ref.text && (
+                                                    <div className="mt-1 opacity-70 italic line-clamp-2 text-[11px]">
+                                                        "{ref.text}"
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                         </>
                     )}
                 </div>

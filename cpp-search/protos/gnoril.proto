@@ -443,6 +443,7 @@ message SearchGraphRequest {
   repeated float query_vector = 2;  // Embedding of user's question
   int32 top_k = 3;                  // Number of initial vector matches (e.g., 5)
   int32 graph_hops = 4;             // Depth of graph traversal (e.g., 1)
+  string user_id = 5;               // User ID for user-specific GCS paths
 }
 
 // Response with matched nodes and their connections

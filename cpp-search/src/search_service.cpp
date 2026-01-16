@@ -1,28 +1,26 @@
 #include "search_service.hpp"
-#include "graph_loader.hpp"
+#include "metadata_store.hpp"
 #include "npy_loader.hpp"
 #include "gcs_storage.hpp"
-#include <map>
-#include <set>
-#include <tuple>
-#include <filesystem>
+#include "bm25_index.hpp"
 #include <spdlog/spdlog.h>
 #include <nlohmann/json.hpp>
+#include <filesystem>
+#include <fstream>
 
 namespace search {
 
 GraphSearchServiceImpl::GraphSearchServiceImpl(
-    MetadataStore& metadata, VectorIndex& vectors)
-    : metadata_(metadata), vectors_(vectors) {}
+    const std::string& lmdb_base_path, indexer::VectorIndex& vectors)
+    : lmdb_base_path_(lmdb_base_path), vectors_(vectors) {}
 
-bool GraphSearchServiceImpl::ensureBookLoaded(const std::string& book_id) {
+bool GraphSearchServiceImpl::ensureBookLoaded(const std::string& book_id, const std::string& user_id) {
     if (loaded_books_.count(book_id)) {
         return true;
     }
     
     spdlog::info("Loading book {} from storage...", book_id);
     
-    // Check if already loaded in vector index
     if (vectors_.has_book(book_id)) {
         loaded_books_.insert(book_id);
         return true;
@@ -31,29 +29,73 @@ bool GraphSearchServiceImpl::ensureBookLoaded(const std::string& book_id) {
     std::string data_dir = std::getenv("DATA_DIR") ? std::getenv("DATA_DIR") : "/app/data";
     std::string index_file = data_dir + "/index/" + book_id + ".usearch";
     
-    // If file doesn't exist locally, try downloading from GCS
+    // Download from GCS if not local
     if (!std::filesystem::exists(index_file)) {
         indexer::GCSStorage gcs;
         if (gcs.is_enabled()) {
-            spdlog::info("Index not found locally, downloading from GCS...");
-            if (!gcs.download_book_index(book_id, data_dir)) {
-                spdlog::error("Failed to download index for book {} from GCS", book_id);
+            spdlog::info("Downloading index from GCS...");
+            if (!gcs.download_book_index(book_id, user_id, data_dir)) {
+                spdlog::error("Failed to download index for book {}", book_id);
                 return false;
             }
         } else {
-            spdlog::error("Index not found locally and GCS not enabled for book {}", book_id);
+            spdlog::error("Index not found and GCS disabled");
             return false;
         }
     }
     
-    // Load vector index from disk
+    // Load vector index
     if (!vectors_.load(book_id, index_file)) {
-        spdlog::error("Failed to load vector index for book {}", book_id);
+        spdlog::error("Failed to load vector index");
         return false;
     }
     
+    // Build BM25 index from chunks
+    std::string chunks_file = data_dir + "/chunks/" + book_id + "_chunks.json";
+    if (!std::filesystem::exists(chunks_file)) {
+        indexer::GCSStorage gcs;
+        if (gcs.is_enabled()) {
+            std::filesystem::create_directories(data_dir + "/chunks");
+            std::string gcs_path = "indexes/" + book_id + "/chunks.json";
+            if (!gcs.download_file(gcs_path, chunks_file)) {
+                gcs_path = "uploads/" + user_id + "/" + book_id + "/" + book_id + "_chunks.json";
+                gcs.download_file(gcs_path, chunks_file);
+            }
+        }
+    }
+    
+    // Load chunks and build BM25 index + populate LMDB
+    if (std::filesystem::exists(chunks_file)) {
+        try {
+            std::ifstream f(chunks_file);
+            nlohmann::json chunks_data;
+            f >> chunks_data;
+            
+            BM25Index bm25;
+            indexer::MetadataStore metadata(lmdb_base_path_, book_id);
+            int stored = 0;
+            
+            for (const auto& chunk : chunks_data["chunks"]) {
+                int chunk_id = chunk["chunk_id"];
+                std::string text = chunk["text"];
+                bm25.add_document(chunk_id, text);
+                
+                // Also store in LMDB for retrieval
+                std::string key = "chunk_" + std::to_string(chunk_id);
+                if (metadata.put(key, chunk.dump())) {
+                    stored++;
+                }
+            }
+            bm25_indices_[book_id] = std::move(bm25);
+            spdlog::info("Built BM25 index with {} docs, stored {} in LMDB", 
+                         bm25_indices_[book_id].size(), stored);
+        } catch (const std::exception& e) {
+            spdlog::warn("Failed to build BM25 index: {}", e.what());
+        }
+    }
+    
     loaded_books_.insert(book_id);
-    spdlog::info("Successfully loaded book {}", book_id);
+    spdlog::info("Book {} loaded successfully", book_id);
     return true;
 }
 
@@ -64,107 +106,92 @@ grpc::Status GraphSearchServiceImpl::SearchGraph(
 
     const std::string& book_id = request->book_id();
     int top_k = request->top_k() > 0 ? request->top_k() : 5;
-    int graph_hops = request->graph_hops() >= 0 ? request->graph_hops() : 1;
+    std::string user_id = request->user_id();
 
-    // Convert repeated float to vector
     std::vector<float> query_vector(request->query_vector().begin(), 
                                      request->query_vector().end());
     
     if (query_vector.empty()) {
-        spdlog::warn("SearchGraph: empty query vector");
+        spdlog::warn("Empty query vector");
         return grpc::Status::OK;
     }
 
-    spdlog::info("SearchGraph: book_id={}, top_k={}, hops={}, dim={}",
-                 book_id, top_k, graph_hops, query_vector.size());
+    spdlog::info("SearchGraph: book_id={}, top_k={}, dim={}", 
+                 book_id, top_k, query_vector.size());
 
-    // Ensure book is loaded (lazy load from GCS if needed)
-    if (!ensureBookLoaded(book_id)) {
+    if (user_id.empty()) {
+        return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT, "user_id required");
+    }
+    
+    if (!ensureBookLoaded(book_id, user_id)) {
         return grpc::Status(grpc::StatusCode::NOT_FOUND, "Book index not available");
     }
 
-    // 1. Vector similarity search
-    auto matches = vectors_.search(book_id, query_vector.data(), static_cast<size_t>(top_k));
+    // 1. Vector search - get top candidates
+    auto vector_matches = vectors_.search(book_id, query_vector.data(), 
+                                          static_cast<size_t>(top_k * 2));
     
-    if (matches.empty()) {
-        spdlog::info("SearchGraph: no vector matches found");
-        return grpc::Status::OK;
+    std::vector<std::pair<int, float>> vector_results;
+    for (const auto& [idx, distance] : vector_matches) {
+        vector_results.emplace_back(static_cast<int>(idx), 1.0f - distance);
     }
 
-    // Track nodes to include (start with vector matches)
-    std::set<std::string> visited_nodes;
-    std::vector<std::pair<std::string, float>> nodes_to_process;
+    // 2. If BM25 available, do hybrid search with RRF
+    std::vector<std::pair<int, float>> final_results;
+    auto bm25_it = bm25_indices_.find(book_id);
     
-    // Convert sentence_idx to node_id (sent_{idx})
-    for (const auto& [sentence_idx, distance] : matches) {
-        std::string node_id = "sent_" + std::to_string(sentence_idx);
-        visited_nodes.insert(node_id);
-        nodes_to_process.emplace_back(node_id, 1.0f - distance);  // Convert distance to similarity
-    }
-
-    // 2. Graph traversal for context expansion
-    std::vector<std::tuple<std::string, std::string, std::string>> edge_results;  // source, target, relation
-    
-    for (int hop = 0; hop < graph_hops; ++hop) {
-        std::vector<std::pair<std::string, float>> next_level;
+    if (bm25_it != bm25_indices_.end() && !bm25_it->second.empty()) {
+        // For BM25, use text from top vector result as query proxy (reranking)
+        // This approximates "find similar chunks by text" without explicit query text
+        indexer::MetadataStore metadata(lmdb_base_path_, book_id);
         
-        for (const auto& [node_id, score] : nodes_to_process) {
-            // Get outgoing edges for this node
-            std::string edges_json = metadata_.get_edges(book_id, node_id);
-            if (edges_json.empty()) continue;
-            
-            try {
-                auto edges = nlohmann::json::parse(edges_json);
-                for (const auto& edge : edges) {
-                    std::string target = edge["target"].get<std::string>();
-                    std::string relation = edge.value("relation", "");
-                    
-                    // Record the edge
-                    edge_results.emplace_back(node_id, target, relation);
-                    
-                    // Add target to next level if not visited
-                    if (visited_nodes.find(target) == visited_nodes.end()) {
-                        visited_nodes.insert(target);
-                        // Decay score with each hop
-                        next_level.emplace_back(target, score * 0.8f);
-                    }
-                }
-            } catch (const nlohmann::json::exception& e) {
-                spdlog::warn("Failed to parse edges for {}: {}", node_id, e.what());
+        std::string bm25_query;
+        if (!vector_results.empty()) {
+            std::string key = "chunk_" + std::to_string(vector_results[0].first);
+            std::string chunk_json = metadata.get(key);
+            if (!chunk_json.empty()) {
+                try {
+                    auto j = nlohmann::json::parse(chunk_json);
+                    bm25_query = j.value("text", "").substr(0, 200);  // Use first 200 chars
+                } catch (...) {}
             }
         }
         
-        nodes_to_process = std::move(next_level);
+        if (!bm25_query.empty()) {
+            auto bm25_results = bm25_it->second.search(bm25_query, top_k * 2);
+            
+            // RRF Fusion
+            RRFFusion rrf;
+            final_results = rrf.fuse(vector_results, bm25_results, top_k);
+            spdlog::info("Hybrid search: vec={}, bm25={}, fused={}", 
+                         vector_results.size(), bm25_results.size(), final_results.size());
+        } else {
+            final_results = vector_results;
+        }
+    } else {
+        final_results = vector_results;
+    }
+    
+    if (final_results.size() > static_cast<size_t>(top_k)) {
+        final_results.resize(top_k);
     }
 
-    // 3. Build response - fetch metadata for all visited nodes
-    std::map<std::string, float> node_scores;
-    for (const auto& [sentence_idx, distance] : matches) {
-        std::string node_id = "sent_" + std::to_string(sentence_idx);
-        node_scores[node_id] = 1.0f - distance;
-    }
+    // 3. Get chunk metadata from LMDB
+    indexer::MetadataStore metadata(lmdb_base_path_, book_id);
 
-    for (const auto& node_id : visited_nodes) {
-        std::string metadata = metadata_.get(book_id, node_id);
-        if (metadata.empty()) continue;
+    for (const auto& [chunk_idx, score] : final_results) {
+        std::string key = "chunk_" + std::to_string(chunk_idx);
+        std::string chunk_json = metadata.get(key);
+        
+        if (chunk_json.empty()) continue;
         
         auto* node_result = response->add_nodes();
-        node_result->set_id(node_id);
-        node_result->set_score(node_scores.count(node_id) ? node_scores[node_id] : 0.5f);
-        node_result->set_metadata_json(metadata);
+        node_result->set_id(key);
+        node_result->set_score(score);
+        node_result->set_metadata_json(chunk_json);
     }
 
-    // Add edges
-    for (const auto& [source, target, relation] : edge_results) {
-        auto* edge_result = response->add_edges();
-        edge_result->set_source(source);
-        edge_result->set_target(target);
-        edge_result->set_relation(relation);
-    }
-
-    spdlog::info("SearchGraph complete: {} nodes, {} edges returned",
-                 response->nodes_size(), response->edges_size());
-
+    spdlog::info("SearchGraph: {} chunks returned", response->nodes_size());
     return grpc::Status::OK;
 }
 

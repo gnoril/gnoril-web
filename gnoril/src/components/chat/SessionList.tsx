@@ -34,7 +34,7 @@ export const SessionList: React.FC<SessionListProps> = ({
                     </button>
                 </div>
                 <div className="space-y-1">
-                    {sessions.sort((a, b) => b.updatedAt - a.updatedAt).map(session => (
+                    {sessions.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).map(session => (
                         <button
                             key={session.id}
                             onClick={() => onSelect(session.id)}

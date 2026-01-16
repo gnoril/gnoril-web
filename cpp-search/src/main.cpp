@@ -17,17 +17,17 @@ int main(int argc, char** argv) {
 
     // Initialize storage paths from environment
     std::string data_dir = std::getenv("DATA_DIR") ? std::getenv("DATA_DIR") : "/app/data";
-    std::string lmdb_path = data_dir + "/metadata";
+    std::string lmdb_path = data_dir + "/lmdb";  // Base path for per-book databases
 
     spdlog::info("Data directory: {}", data_dir);
-    spdlog::info("LMDB path: {}", lmdb_path);
+    spdlog::info("LMDB base path: {}", lmdb_path);
 
-    // Initialize stores
-    indexer::MetadataStore metadata(lmdb_path);
-    indexer::VectorIndex vectors(768);  // Jina v2 dimension
+    // Initialize vector index (shared across books)
+    std::string index_path = data_dir + "/index";
+    indexer::VectorIndex vectors(index_path, 512);  // Jina v2 small dimension
 
-    // Create gRPC service
-    search::GraphSearchServiceImpl search_service(metadata, vectors);
+    // Create gRPC service (MetadataStore instances created per-request)
+    search::GraphSearchServiceImpl search_service(lmdb_path, vectors);
 
     // Build and start server
     grpc::ServerBuilder builder;
