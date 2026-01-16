@@ -82,6 +82,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
     // Refs for tag construction
     const [pendingRefs, setPendingRefs] = useState<Record<string, string>>({});
 
+    // Loading state for message submission
+    const [isLoading, setIsLoading] = useState(false);
+
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const messagesAreaRef = useRef<HTMLDivElement>(null);
@@ -158,29 +161,25 @@ export const ChatView: React.FC<ChatViewProps> = ({
         scrollToBottom();
     }, [messages]);
 
+    // Track when streaming completes to reset loading state
+    useEffect(() => {
+        if (messages.length > 0) {
+            const lastMessage = messages[messages.length - 1];
+            // If last message is from assistant and not streaming, loading is done
+            if (lastMessage.role === 'assistant' && !lastMessage.isStreaming) {
+                setIsLoading(false);
+            }
+        }
+    }, [messages]);
+
     // ============ Handlers ============
 
     const handleSend = () => {
         if ((!inputValue.trim() && attachedImages.length === 0 && selectedSegments.length === 0)) return;
+        if (isLoading) return; // Prevent sending while loading
 
-        // Pass pendingRefs along via a temporary hack? 
-        // Actually onSendMessage just takes text. The parent needs to access refs.
-        // We'll append refs to the text or pass them separately?
-        // Ideally onSendMessage signature should support refs.
-        // For now, we will EMBED refs in the text or rely on parent to not need them?
-        // Wait, ChatSidebar logic attached `refs` to the message object created.
-        // So onSendMessage should accept `refs`.
-        // I will update interface.
-
-        // Actually, let's keep it simple: We embed the refs into the text? No.
-        // The `Message` object needs `refs`.
-        // I'll assume onSendMessage logic in ChatSidebar will handle message creation.
-        // But it needs the `pendingRefs` state from HERE.
-        // I'll update `onSendMessage` signature in Props to accept refs.
-
-        // Temporarily, I will just call onSendMessage. 
-        // NOTE: The original code passed `pendingRefs` to `addMessage`.
-        // I will modify `onSendMessage` in ChatViewProps to `(text, images, segments, refs)`.
+        // Set loading state
+        setIsLoading(true);
 
         onSendMessage(inputValue, attachedImages, selectedSegments, pendingRefs);
 
@@ -358,6 +357,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         }}
                         onTagClick={handleTagClick}
                         getTooltip={getTagTooltip}
+                        disabled={isLoading}
                     />
                 )}
             </div>
