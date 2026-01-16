@@ -51,19 +51,30 @@ class AIService(gnoril_pb2_grpc.AIServiceServicer):
             references = []
             context_text = ""
             
-            if request.book_id:
+            if request.book_id and request.user_id:
+                logger.info(f"Searching graph for book_id={request.book_id} with query_vector dim={len(query_embedding)}")
                 graph_response = await self.graph.search(
                     book_id=request.book_id,
+                    user_id=request.user_id,
                     query_vector=query_embedding,
                     top_k=5, 
                     hops=1
                 )
                 
                 if graph_response:
+                    node_count = len(graph_response.nodes)
+                    edge_count = len(graph_response.edges)
+                    top_nodes_info = ", ".join([f"{n.id}({n.score:.2f})" for n in graph_response.nodes[:3]])
+                    logger.info(f"Graph search received: {node_count} nodes, {edge_count} edges. Top nodes: {top_nodes_info}")
+                    
                     references = list(graph_response.nodes)
                     context_text = self._format_context(graph_response)
                     # Prepare refs_json for persistence
                     refs_json = json.dumps([{"id": n.id, "score": n.score} for n in references])
+                else:
+                     logger.info("Graph search returned no response (empty).")
+            else:
+                 logger.info("Skipping graph search: book_id or user_id missing in request.")
             
             # 4. Send References (First chunk)
             if references:
@@ -123,10 +134,18 @@ class AIService(gnoril_pb2_grpc.AIServiceServicer):
         return "\n".join(text_parts)
 
     def _build_messages(self, history, current_query, context_text):
-        # Gemini handles system instructions via config, but simplest way 
-        # is to prepend to the final user prompt if not supported in chat session easily.
-        
-        system_prompt = "You are Gnoril AI, an intelligent assistant for analyzing books."
+        system_prompt = """You are Gnoril AI, an intelligent reading assistant helping users understand the book they are reading.
+
+IMPORTANT RULES:
+- Answer as if you have read the book yourself
+- NEVER say "the context you provided", "based on the context", "chunk", "provided material", or similar technical terms
+- NEVER say "I couldn't find this in the provided context" or similar disclaimers
+- Speak naturally about "the book", "this section", or "the text" when referencing book content
+- Be concise and direct
+- Don't list examples unless specifically asked
+- If the question is about a general topic not covered in the book (like technical concepts, history, science, etc.), answer using your general knowledge without mentioning that it's not in the book
+- Only reference the book when the question is specifically about book content
+"""
         
         messages = [{"role": "system", "content": system_prompt}]
         
@@ -134,13 +153,19 @@ class AIService(gnoril_pb2_grpc.AIServiceServicer):
         for msg in history:
             messages.append({"role": msg.role, "content": msg.content})
             
-        # Add current query with context
-        final_prompt = current_query
+        # Add current query with context (hidden from AI's perspective)
         if context_text:
-            final_prompt = f"{system_prompt}\n\n{context_text}\n\nUser Question: {current_query}\n\nAnswer based on the context provided."
+            final_prompt = f"""[Book Content]
+{context_text}
+[End Book Content]
+
+Question: {current_query}
+
+Answer naturally as if you've read the book. Do not reference "context" or "chunks"."""
         else:
-            final_prompt = f"{system_prompt}\n\nUser Question: {current_query}"
+            final_prompt = current_query
             
         messages.append({"role": "user", "content": final_prompt})
         
         return messages
+
