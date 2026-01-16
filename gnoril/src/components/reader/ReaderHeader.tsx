@@ -12,7 +12,7 @@ interface ReaderHeaderProps {
 
     // Actions
     onClose: () => void;
-    onToggleSettings: () => void;
+    onToggleSettings?: () => void;
     onToggleChat: () => void;
     onToggleTOC?: () => void;
     onTitleClick?: () => void;
@@ -106,16 +106,18 @@ export const ReaderHeader: React.FC<ReaderHeaderProps> = ({
                     </Tooltip>
                 </TooltipProvider>
 
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button variant="ghost" size="icon" onClick={onToggleSettings} className="bg-background border border-border hover:bg-accent">
-                                <FiSettings size={20} />
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent><p>Appearance Settings</p></TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
+                {onToggleSettings && (
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button variant="ghost" size="icon" onClick={onToggleSettings} className="bg-background border border-border hover:bg-accent">
+                                    <FiSettings size={20} />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent><p>Appearance Settings</p></TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                )}
 
                 <TooltipProvider>
                     <Tooltip>

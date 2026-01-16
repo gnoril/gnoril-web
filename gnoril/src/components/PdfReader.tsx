@@ -5,11 +5,10 @@ import { Button } from './ui/button';
 import { ReaderHeader } from './reader/ReaderHeader';
 import { ReaderLayout } from './reader/ReaderLayout';
 
-import { ReaderSettings, type ReaderStyle } from './reader/ReaderSettings';
 import { ChatSidebar } from './chat/ChatSidebar';
 import { TOCSidebar } from './reader/TOCSidebar';
 import type { TOCItem } from '@/types';
-import { DEFAULT_READER_SETTINGS as DEFAULT_SETTINGS, type SidebarState } from '@/types/reader';
+import type { SidebarState } from '@/types/reader';
 
 import type { StoredBook } from '@/utils/storage';
 import { useBookStore } from '@/stores';
@@ -66,8 +65,6 @@ export function PdfReader({
     const [numPages, setNumPages] = useState<number>(0);
     const [currentPage, setCurrentPage] = useState(1);
     const [scale, setScale] = useState(1.0);
-    const [settings, setSettings] = useState<ReaderStyle>(DEFAULT_SETTINGS);
-    const [showSettings, setShowSettings] = useState(false);
     const [title, setTitle] = useState('PDF Document');
     const [sidebarWidth, setSidebarWidth] = useState(() => typeof window !== 'undefined' ? window.innerWidth * 0.45 : 400);
 
@@ -462,7 +459,6 @@ export function PdfReader({
                         subtitle={`Page ${currentPage} of ${numPages}`}
                         progress={progress}
                         onClose={onClose}
-                        onToggleSettings={() => setShowSettings(!showSettings)}
                         onToggleChat={() => isChatOpen ? onCloseSidebar?.() : onOpenChat?.()}
                         onToggleTOC={() => sidebarState?.type === 'toc' ? onCloseSidebar?.() : onOpenToc?.()}
                         isChatOpen={!!isChatOpen}
@@ -628,14 +624,6 @@ export function PdfReader({
                             coverImage: b.coverImage
                         }))}
                         onSwitchBook={onSwitchBook}
-                    />
-                }
-                settings={
-                    <ReaderSettings
-                        isOpen={showSettings}
-                        onOpenChange={setShowSettings}
-                        settings={settings}
-                        onSettingsChange={setSettings}
                     />
                 }
                 toc={
