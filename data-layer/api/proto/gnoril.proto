@@ -27,9 +27,11 @@ service DataLayerService {
   // Annotations
   rpc CreateAnnotation(CreateAnnotationRequest) returns (Annotation);
   rpc ListAnnotations(ListAnnotationsRequest) returns (ListAnnotationsResponse);
+  rpc DeleteAnnotation(DeleteAnnotationRequest) returns (google.protobuf.Empty);
 
   // Notes (Standalone)
   rpc CreateNote(CreateNoteRequest) returns (Note);
+  rpc GetNote(GetNoteRequest) returns (Note);
   rpc ListNotes(ListNotesRequest) returns (ListNotesResponse);
   rpc UpdateNote(UpdateNoteRequest) returns (Note);
   rpc DeleteNote(DeleteNoteRequest) returns (google.protobuf.Empty);
@@ -155,6 +157,7 @@ message ReadingProgress {
   int32 version = 7;
   google.protobuf.Timestamp created_at = 8;
   google.protobuf.Timestamp updated_at = 9;
+  string rsvp_progress_json = 10;
 }
 
 message UpdateReadingProgressRequest {
@@ -163,6 +166,7 @@ message UpdateReadingProgressRequest {
   string current_cfi = 3;
   int32 progress_percent = 4;
   float scale = 5;
+  optional string rsvp_progress_json = 6;
 }
 
 message GetReadingProgressRequest {
@@ -215,6 +219,10 @@ message ListAnnotationsResponse {
   string next_page_token = 2;
 }
 
+message DeleteAnnotationRequest {
+  string id = 1;
+}
+
 // --- Notes ---
 
 message Note {
@@ -233,6 +241,10 @@ message CreateNoteRequest {
   string user_id = 2;
   string title = 3;
   string content = 4;
+}
+
+message GetNoteRequest {
+  string id = 1;
 }
 
 message ListNotesRequest {

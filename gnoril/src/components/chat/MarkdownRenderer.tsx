@@ -3,6 +3,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
+import { TikzRenderer } from './TikzRenderer';
 
 interface MarkdownRendererProps {
     content: string;
@@ -20,9 +21,18 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content }) =
                 ul: ({ children }) => <ul className="list-disc list-inside mb-1 ml-2">{children}</ul>,
                 ol: ({ children }) => <ol className="list-decimal list-inside mb-1 ml-2">{children}</ol>,
                 li: ({ children }) => <li className="mb-0.5">{children}</li>,
-                // Code blocks
+                // Code blocks - detect tikz language for diagram rendering
                 code: ({ className, children, ...props }) => {
+                    const match = /language-(\w+)/.exec(className || '');
+                    const language = match ? match[1] : null;
                     const isInline = !className;
+
+                    // Handle TikZ code blocks
+                    if (language === 'tikz' || language === 'tikzpicture') {
+                        const code = String(children).replace(/\n$/, '');
+                        return <TikzRenderer code={code} />;
+                    }
+
                     return isInline ? (
                         <code className="bg-black/20 px-1 py-0.5 rounded text-xs font-mono" {...props}>
                             {children}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useBookStore, useUIStore } from '@/stores';
+import { useUnifiedSyncContext } from '@/contexts/UnifiedSyncContext';
 
 import type { TOCItem } from '@/types/book';
 import type { Annotation } from '@/types/annotation';
@@ -87,6 +88,16 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         activeNoteId: storeActiveNoteId,
         setActiveNoteId: setActiveNoteIdUI
     } = useUIStore();
+
+    // Use WebSocket Sync from Context
+    const {
+        createNote: wsCreateNote,
+        updateNote: wsUpdateNote,
+        deleteNote: wsDeleteNote,
+        connected
+    } = useUnifiedSyncContext();
+
+
 
     // --- State Resolution ---
 
@@ -379,20 +390,50 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         notes={notes}
                         activeNoteId={effectiveActiveNoteId}
                         onSetActiveNoteId={handleSetActiveNoteId}
-                        onUpdateNote={(id, updates) => updateNote(effectiveBookId, id, updates)}
+                        onUpdateNote={(id, updates) => {
+                            if (connected) {
+                                // Merge with current note state to ensure backend receives full payload
+                                // (Partial updates cause empty strings in backend proto handling)
+                                const currentNote = notes.find(n => n.id === id);
+                                const fullPayload = {
+                                    ...updates,
+                                    title: updates.title ?? currentNote?.title ?? '',
+                                    content: updates.content ?? currentNote?.content ?? ''
+                                };
+                                wsUpdateNote(bookKey, id, fullPayload);
+                                updateNote(effectiveBookId, id, updates, true);
+                            } else {
+                                console.warn("WS disconnected");
+                            }
+                        }}
                         onDeleteNote={(id) => {
-                            deleteNote(effectiveBookId, id);
+                            if (connected) {
+                                wsDeleteNote(bookKey, id);
+                                deleteNote(effectiveBookId, id, true);
+                            } else {
+                                console.warn("WS disconnected");
+                            }
                             if (effectiveActiveNoteId === id) handleSetActiveNoteId(null);
                         }}
                         onNewNote={() => {
                             const newId = generateUUID();
-                            addNote(effectiveBookId, {
+                            const note = {
                                 id: newId,
                                 title: 'Untitled Note',
                                 content: '',
                                 createdAt: Date.now(),
                                 updatedAt: Date.now()
-                            });
+                            };
+
+                            if (connected) {
+                                wsCreateNote(bookKey, note);
+                                // Optimistic update
+                                addNote(effectiveBookId, note, true);
+                            } else {
+                                console.warn("WebSocket not connected. Note not saved.");
+                            }
+
+                            // Set active note ID immediately (synchronous with optimistic update)
                             handleSetActiveNoteId(newId);
                         }}
                         bookId={effectiveBookId}

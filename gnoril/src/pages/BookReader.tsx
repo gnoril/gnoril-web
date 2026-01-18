@@ -6,7 +6,8 @@ import PdfReader from '@/components/PdfReader';
 import { fetchBook, fetchBooks } from '@/services/api';
 import { useBookStore } from '@/stores/bookStore';
 import { downloadBook } from '@/lib/bookCache';
-import { updateLastOpened } from '@/utils/storage'; // Keep updateLastOpened/StoredBook for type compatibility or migration interaction if needed. 
+import { updateLastOpened } from '@/utils/storage';
+// import { UnifiedSyncProvider } from '@/contexts/UnifiedSyncContext';
 
 // Removed unused interface UIBookReader
 

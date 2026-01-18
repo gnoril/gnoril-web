@@ -21,3 +21,5 @@ RUN chmod +x /docker-entrypoint.d/env.sh
 
 # Start Nginx using the script
 CMD ["/docker-entrypoint.d/env.sh"]
+
+
