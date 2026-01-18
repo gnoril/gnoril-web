@@ -90,12 +90,12 @@ class AIService(gnoril_pb2_grpc.AIServiceServicer):
             
             # 7. Persist messages to data-layer (if session_id provided)
             if request.session_id:
-                # Save user message
-                await self.data_layer.create_chat_message(
-                    session_id=request.session_id,
-                    role="user",
-                    content=request.user_query
-                )
+                # Save user message - SKIPPING: Frontend already saves user message before calling stream
+                # await self.data_layer.create_chat_message(
+                #     session_id=request.session_id,
+                #     role="user",
+                #     content=request.user_query
+                # )
                 # Save assistant response
                 await self.data_layer.create_chat_message(
                     session_id=request.session_id,

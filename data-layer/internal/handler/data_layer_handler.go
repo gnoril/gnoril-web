@@ -9,6 +9,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"gorm.io/datatypes"
 
 	"gnoril/data-layer/internal/model"
 	"gnoril/data-layer/internal/repository"
@@ -284,12 +285,18 @@ func (h *DataLayerHandler) UpdateReadingProgress(ctx context.Context, req *pb.Up
 		Scale:           req.Scale,
 	}
 
+	if req.RsvpProgressJson != nil {
+		progress.RsvpProgress = datatypes.JSON(*req.RsvpProgressJson)
+	}
+
 	if err := h.progressRepo.Upsert(ctx, progress); err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to update reading progress: %v", err)
 	}
 
 	return progressToProto(progress), nil
 }
+
+// ... (skipping CreateAnnotation, ListAnnotations, CreateNote, ListNotes, UpdateNote, DeleteNote, CreateChatSession, ListChatSessions, UpdateChatSession, CreateChatMessage, ListChatMessages, UpdateTagUsage, ListTopTags, GetUserSettings, UpdateUserSettings, CreateProcessingJob, GetProcessingJob, UpdateProcessingJobStatus, ListProcessingJobs, userToProto, bookToProto)
 
 // --- Annotations ---
 
@@ -312,6 +319,10 @@ func (h *DataLayerHandler) CreateAnnotation(ctx context.Context, req *pb.CreateA
 		Text:     req.Text,
 		Note:     req.Note,
 		Rects:    req.RectsJson,
+	}
+
+	if annotation.Rects == "" {
+		annotation.Rects = "[]"
 	}
 
 	if err := h.annotationRepo.Create(ctx, annotation); err != nil {
@@ -356,6 +367,19 @@ func (h *DataLayerHandler) ListAnnotations(ctx context.Context, req *pb.ListAnno
 	}, nil
 }
 
+func (h *DataLayerHandler) DeleteAnnotation(ctx context.Context, req *pb.DeleteAnnotationRequest) (*emptypb.Empty, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid annotation ID: %v", err)
+	}
+
+	if err := h.annotationRepo.Delete(ctx, id); err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to delete annotation: %v", err)
+	}
+
+	return &emptypb.Empty{}, nil
+}
+
 // --- Notes ---
 
 func (h *DataLayerHandler) CreateNote(ctx context.Context, req *pb.CreateNoteRequest) (*pb.Note, error) {
@@ -377,6 +401,23 @@ func (h *DataLayerHandler) CreateNote(ctx context.Context, req *pb.CreateNoteReq
 
 	if err := h.noteRepo.Create(ctx, note); err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to create note: %v", err)
+	}
+
+	return noteToProto(note), nil
+}
+
+func (h *DataLayerHandler) GetNote(ctx context.Context, req *pb.GetNoteRequest) (*pb.Note, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid note ID: %v", err)
+	}
+
+	note, err := h.noteRepo.Get(ctx, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "note not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to get note: %v", err)
 	}
 
 	return noteToProto(note), nil
@@ -798,15 +839,16 @@ func bookToProto(b *model.Book) *pb.Book {
 
 func progressToProto(p *model.ReadingProgress) *pb.ReadingProgress {
 	return &pb.ReadingProgress{
-		BookId:          p.BookID.String(),
-		UserId:          p.UserID,
-		CurrentCfi:      p.CurrentCFI,
-		ProgressPercent: int32(p.ProgressPercent),
-		Scale:           p.Scale,
-		LastReadAt:      timestamppb.New(p.LastReadAt),
-		Version:         int32(p.Version),
-		CreatedAt:       timestamppb.New(p.CreatedAt),
-		UpdatedAt:       timestamppb.New(p.UpdatedAt),
+		BookId:           p.BookID.String(),
+		UserId:           p.UserID,
+		CurrentCfi:       p.CurrentCFI,
+		ProgressPercent:  int32(p.ProgressPercent),
+		Scale:            p.Scale,
+		LastReadAt:       timestamppb.New(p.LastReadAt),
+		Version:          int32(p.Version),
+		CreatedAt:        timestamppb.New(p.CreatedAt),
+		UpdatedAt:        timestamppb.New(p.UpdatedAt),
+		RsvpProgressJson: p.RsvpProgress.String(),
 	}
 }
 

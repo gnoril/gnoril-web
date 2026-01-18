@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import {
     fetchNotes, createNote, updateNote, deleteNote,
     fetchAnnotations, createAnnotation,
-    fetchChatHistory, createChatMessage, createChatSession,
+    fetchChatHistory, createChatSession, fetchChatMessages,
     updateReadingProgress as updateReadingProgressApi,
     fetchReadingProgress
 } from '@/services/api';
@@ -36,6 +36,7 @@ export interface Note {
 }
 
 export interface Annotation {
+    id?: string;
     cfiRange: string;
     type: 'highlight' | 'note';
     style?: 'background' | 'text' | 'underline' | 'strike';
@@ -58,6 +59,15 @@ export interface BookData {
         currentCfi: string;
         lastRead: number;
         scale?: number;
+        progressPercent?: number;
+    };
+    // RSVP speed reading position
+    rsvpProgress?: {
+        chunkIndex: number;      // Page/chapter index
+        wordIndex: number;       // Word position within chunk
+        wpm: number;             // Words per minute setting
+        fontSize: number;        // Font size (vw units)
+        lastUpdated: number;
     };
 }
 
@@ -72,7 +82,41 @@ const createDefaultBookData = (): BookData => ({
         currentCfi: '',
         lastRead: Date.now(),
     },
+    rsvpProgress: undefined,
 });
+
+// Helper to reliably parse backend note (handles snake_case/camelCase and date conversion)
+const mapBackendNote = (n: any): Note => {
+    // Backend might return snake_case (REST/Go) or camelCase (ProtoJSON/WS)
+    // Handle dates which might be ISO strings or timestamps
+    const getTimestamp = (val: any): number => {
+        if (!val) return Date.now();
+        if (typeof val === 'number') return val;
+        // Try parsing string (ISO 8601)
+        const d = new Date(val);
+        return !isNaN(d.getTime()) ? d.getTime() : Date.now();
+    };
+
+    return {
+        id: n.id,
+        title: n.title || 'Untitled',
+        content: n.content || '',
+        createdAt: getTimestamp(n.created_at || n.createdAt),
+        updatedAt: getTimestamp(n.updated_at || n.updatedAt)
+    };
+};
+
+const mapBackendAnnotation = (a: any): Annotation => {
+    return {
+        id: a.id,
+        cfiRange: a.cfi_range || a.cfiRange,
+        type: a.type || 'highlight',
+        text: a.text || '',
+        color: a.color || 'yellow',
+        note: a.note || '',
+        rects: a.rects_json ? (typeof a.rects_json === 'string' ? JSON.parse(a.rects_json) : a.rects_json) : (a.rects || []),
+    };
+};
 
 // ============ Store Interface ============
 
@@ -88,16 +132,22 @@ interface BookStore {
     getCurrentBookData: () => BookData | null;
 
     // ============ Notes ============
-    addNote: (bookId: string, note: Note) => void;
-    updateNote: (bookId: string, noteId: string, updates: Partial<Note>) => void;
-    deleteNote: (bookId: string, noteId: string) => void;
+    addNote: (bookId: string, note: Note, skipApi?: boolean) => void;
+    updateNote: (bookId: string, noteId: string, updates: Partial<Note>, skipApi?: boolean) => void;
+    deleteNote: (bookId: string, noteId: string, skipApi?: boolean) => void;
     getNotes: (bookId: string) => Note[];
+    handleNoteSync: (bookId: string, action: string, note: any) => void;
+    handleNoteAck: (bookId: string, tempId: string, realNote: Note) => void;
+
+    // ============ Global Sync ============
+    handleUnifiedSync: (message: any) => void;
 
     // ============ Annotations ============
     addAnnotation: (bookId: string, annotation: Annotation) => void;
     updateAnnotation: (bookId: string, cfiRange: string, updates: Partial<Annotation>) => void;
     deleteAnnotation: (bookId: string, cfiRange: string) => void;
     getAnnotations: (bookId: string) => Annotation[];
+    handleAnnotationSync: (bookId: string, action: string, annotation: any) => void;
 
     // ============ Chat Sessions ============
     addChatSession: (bookId: string, session: ChatSession) => void;
@@ -121,6 +171,10 @@ interface BookStore {
     // ============ Reading Progress ============
     updateReadingProgress: (bookId: string, cfi: string, scale?: number, progressPercent?: number) => void;
     getReadingProgress: (bookId: string) => { currentCfi: string; lastRead: number; scale?: number } | null;
+
+    // ============ RSVP Progress ============
+    updateRsvpProgress: (bookId: string, progress: { chunkIndex: number; wordIndex: number; wpm: number; fontSize: number }) => void;
+    getRsvpProgress: (bookId: string) => { chunkIndex: number; wordIndex: number; wpm: number; fontSize: number; lastUpdated: number } | null;
 
     // ============ Initialization ============
     initializeBook: (bookId: string) => Promise<void>;
@@ -176,19 +230,47 @@ export const useBookStore = create<BookStore>((set, get) => ({
                     ...state.books,
                     [bookId]: {
                         ...state.books[bookId],
-                        notes: notesRes.notes || [],
+                        // Correctly map notes using standard helper
+                        notes: (notesRes.notes || []).map(mapBackendNote),
                         annotations: (annotationsRes.annotations || []).map((a: any) => ({
                             ...a,
                             // Handle both snake_case (legacy/DB?) and camelCase (proto JSON default)
                             rects: (a.rectsJson || a.rects_json) ? JSON.parse(a.rectsJson || a.rects_json) : undefined,
                             cfiRange: a.cfiRange || a.cfi_range // Ensure cfiRange is mapped if backend returns snake_case
                         })),
-                        chatSessions: chatRes.sessions || [], // Check mapping if API returns sessions
+                        // Merge chat sessions: preserve local messages AND local-only sessions
+                        chatSessions: (() => {
+                            const backendSessions = chatRes.sessions || [];
+                            const localSessions = state.books[bookId]?.chatSessions || [];
+
+                            // Start with merged backend sessions (preserving local messages)
+                            const mergedSessions = backendSessions.map((backendSession: any) => {
+                                const localSession = localSessions.find(s => s.id === backendSession.id);
+                                return {
+                                    id: backendSession.id,
+                                    title: backendSession.title,
+                                    createdAt: backendSession.createdAt ? new Date(backendSession.createdAt).getTime() : Date.now(),
+                                    updatedAt: backendSession.updatedAt ? new Date(backendSession.updatedAt).getTime() : Date.now(),
+                                    // Preserve local messages if they exist (important for streaming!)
+                                    messages: localSession?.messages || backendSession.messages || []
+                                };
+                            });
+
+                            // Also include any local-only sessions that don't exist in backend yet
+                            const backendSessionIds = new Set(backendSessions.map((s: any) => s.id));
+                            const localOnlySessions = localSessions.filter(s => !backendSessionIds.has(s.id));
+
+                            return [...mergedSessions, ...localOnlySessions];
+                        })(),
                         readingProgress: progressRes ? {
                             currentCfi: progressRes.current_cfi,
                             lastRead: progressRes.last_read_at ? new Date(progressRes.last_read_at).getTime() : Date.now(),
-                            scale: progressRes.scale
-                        } : state.books[bookId].readingProgress
+                            scale: progressRes.scale,
+                            progressPercent: progressRes.progress_percent
+                        } : state.books[bookId].readingProgress,
+                        rsvpProgress: (progressRes && progressRes.rsvp_progress_json)
+                            ? JSON.parse(progressRes.rsvp_progress_json)
+                            : undefined
                     }
                 }
             }));
@@ -198,89 +280,233 @@ export const useBookStore = create<BookStore>((set, get) => ({
     },
 
     // ============ Notes ============
-    addNote: async (bookId, note) => {
+    addNote: async (bookId, note, skipApi = false) => {
+        // Optimistic update: Add note locally first
+        set((state) => {
+            const bookData = state.books[bookId] || createDefaultBookData();
+            // Avoid duplicates if already added
+            if (bookData.notes.find(n => n.id === note.id)) return state;
+
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        notes: [...bookData.notes, note]
+                    }
+                }
+            };
+        });
+
+        if (skipApi) return;
+
         try {
-            // Optimistic update or wait? Let's wait for ID from server
+            // Sync with backend (REST)
             const newNote = await createNote(bookId, note.content, note.title);
 
-            // Map backend note to store note if field names differ?
-            // Backend: id, title, content, created_at...
-            // Store Note: id, title, content, createdAt (number)
-            // Need mapping if backend returns ISO strings.
-            const mappedNote: Note = {
-                id: newNote.id,
-                title: newNote.title,
-                content: newNote.content,
-                createdAt: new Date(newNote.created_at).getTime(),
-                updatedAt: new Date(newNote.updated_at).getTime()
-            };
-
-            set((state) => {
-                const bookData = state.books[bookId] || createDefaultBookData();
-                return {
-                    books: {
-                        ...state.books,
-                        [bookId]: {
-                            ...bookData,
-                            notes: [...bookData.notes, mappedNote]
+            // Update with server-assigned ID if different
+            if (newNote.id !== note.id) {
+                set((state) => {
+                    const bookData = state.books[bookId];
+                    if (!bookData) return state;
+                    return {
+                        books: {
+                            ...state.books,
+                            [bookId]: {
+                                ...bookData,
+                                notes: bookData.notes.map(n =>
+                                    n.id === note.id ? mapBackendNote(newNote) : n
+                                )
+                            }
                         }
-                    }
-                };
-            });
+                    };
+                });
+
+                // Update active note ID if needed
+                const { useUIStore } = await import('./uiStore');
+                if (useUIStore.getState().activeNoteId === note.id) {
+                    useUIStore.getState().setActiveNoteId(newNote.id);
+                }
+            }
         } catch (e) {
-            console.error("Failed to add note", e);
+            console.error("Failed to create note in backend", e);
+            // TODO: Revert optimistic update or mark as error
         }
     },
 
-    updateNote: async (bookId, noteId, updates) => {
-        try {
-            // Call API
-            await updateNote(noteId, updates.content || '', updates.title);
-
-            set((state) => {
-                const bookData = state.books[bookId];
-                if (!bookData) return state;
-                return {
-                    books: {
-                        ...state.books,
-                        [bookId]: {
-                            ...bookData,
-                            notes: bookData.notes.map(n =>
-                                n.id === noteId ? { ...n, ...updates, updatedAt: Date.now() } : n
-                            )
-                        }
+    updateNote: async (bookId, noteId, updates, skipApi = false) => {
+        // Optimistic update
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        notes: bookData.notes.map(n =>
+                            n.id === noteId ? { ...n, ...updates, updatedAt: Date.now() } : n
+                        )
                     }
-                };
-            });
+                }
+            };
+        });
+
+        if (skipApi) return;
+
+        try {
+            await updateNote(noteId, updates.content || '', updates.title);
         } catch (e) {
             console.error("Failed to update note", e);
         }
     },
 
-    deleteNote: async (bookId, noteId) => {
+    deleteNote: async (bookId, noteId, skipApi = false) => {
+        // Optimistic update
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        notes: bookData.notes.filter(n => n.id !== noteId)
+                    }
+                }
+            };
+        });
+
+        if (skipApi) return;
+
         try {
             await deleteNote(noteId);
-            set((state) => {
-                const bookData = state.books[bookId];
-                if (!bookData) return state;
-                return {
-                    books: {
-                        ...state.books,
-                        [bookId]: {
-                            ...bookData,
-                            notes: bookData.notes.filter(n => n.id !== noteId)
-                        }
-                    }
-                };
-            });
         } catch (e) {
             console.error("Failed to delete note", e);
+            // TODO: Revert
         }
     },
 
     getNotes: (bookId) => {
         const { books } = get();
         return books[bookId]?.notes || [];
+    },
+
+    // Handle incoming WebSocket sync for notes (from other tabs/devices)
+    handleNoteSync: (bookId, action, note) => {
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+
+            let updatedNotes = [...bookData.notes];
+            const parsedNote = mapBackendNote(note);
+
+            switch (action) {
+                case 'create':
+                    // Only add if not already present (avoid duplicates)
+                    if (!updatedNotes.find(n => n.id === parsedNote.id)) {
+                        updatedNotes.push(parsedNote);
+                    }
+                    break;
+                case 'update':
+                    updatedNotes = updatedNotes.map(n =>
+                        n.id === parsedNote.id
+                            ? { ...n, ...parsedNote, updatedAt: Date.now() }
+                            : n
+                    );
+                    break;
+                case 'delete':
+                    updatedNotes = updatedNotes.filter(n => n.id !== note.id);
+                    break;
+            }
+
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        notes: updatedNotes
+                    }
+                }
+            };
+        });
+    },
+
+    // Handle WebSocket Ack for creation (replace temp ID with real ID)
+    handleNoteAck: async (bookId, tempId, realNote) => {
+        const parsedRealNote = mapBackendNote(realNote);
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        notes: bookData.notes.map(n =>
+                            n.id === tempId ? {
+                                ...n, // Keep local fields (title, content) to preserve optimistic updates
+                                id: parsedRealNote.id, // Update ID (handles creation tempId -> realId)
+                                createdAt: parsedRealNote.createdAt,
+                                updatedAt: parsedRealNote.updatedAt
+                            } : n
+                        )
+                    }
+                }
+            };
+        });
+
+        // Update active note ID if needed
+        const { useUIStore } = await import('./uiStore');
+        if (useUIStore.getState().activeNoteId === tempId) {
+            useUIStore.getState().setActiveNoteId(parsedRealNote.id);
+        }
+    },
+
+    handleAnnotationSync: (bookId, action, annotation) => {
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+
+            let updatedAnnotations = [...bookData.annotations];
+
+            if (action === 'delete') {
+                // Delete by ID. Note: existing local-only annotations might not have ID? 
+                // If we sync, they should have ID.
+                if (annotation.id) {
+                    updatedAnnotations = updatedAnnotations.filter(a => a.id !== annotation.id);
+                }
+            } else {
+                const parsed = mapBackendAnnotation(annotation);
+                if (action === 'create') {
+                    // Check for existing by ID or cfiRange (to merge with optimistic local version)
+                    const existingIdx = updatedAnnotations.findIndex(a =>
+                        (a.id && a.id === parsed.id) ||
+                        (a.cfiRange === parsed.cfiRange && !a.id)
+                    );
+
+                    if (existingIdx >= 0) {
+                        // Merge server data (including ID) into existing local annotation
+                        updatedAnnotations[existingIdx] = { ...updatedAnnotations[existingIdx], ...parsed };
+                    } else {
+                        updatedAnnotations.push(parsed);
+                    }
+                } else if (action === 'update') {
+                    updatedAnnotations = updatedAnnotations.map(a => a.id === parsed.id ? { ...a, ...parsed } : a);
+                }
+            }
+
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        annotations: updatedAnnotations
+                    }
+                }
+            };
+        });
     },
 
     // ============ Annotations ============
@@ -314,60 +540,66 @@ export const useBookStore = create<BookStore>((set, get) => ({
         }
     },
 
-    updateAnnotation: async (bookId, cfiRange, updates) => set((state) => {
-        // TODO: Implement API update for annotation (requires ID, store currently uses CFI)
-        // For MVP, just update local state
-        const bookData = state.books[bookId];
-        if (!bookData) return state;
-        return {
-            books: {
-                ...state.books,
-                [bookId]: {
-                    ...bookData,
-                    annotations: bookData.annotations.map(a =>
-                        a.cfiRange === cfiRange ? { ...a, ...updates } : a
-                    ),
-                },
-            },
-        };
-    }),
+    updateAnnotation: async (bookId, cfiRange, updates) => {
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        annotations: bookData.annotations.map(a =>
+                            a.cfiRange === cfiRange ? { ...a, ...updates } : a
+                        )
+                    }
+                }
+            };
+        });
 
-    deleteAnnotation: async (bookId, cfiRange) => set((state) => {
-        // TODO: Implement API delete (requires ID)
-        const bookData = state.books[bookId];
-        if (!bookData) return state;
-        return {
-            books: {
-                ...state.books,
-                [bookId]: {
-                    ...bookData,
-                    annotations: bookData.annotations.filter(a => a.cfiRange !== cfiRange),
-                },
-            },
-        };
-    }),
+        // No individual update API for annotations? We might need to delete/create or just local.
+        // Assuming local only for now unless there's an API.
+    },
+
+    deleteAnnotation: async (bookId, cfiRange) => {
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        annotations: bookData.annotations.filter(a => a.cfiRange !== cfiRange)
+                    }
+                }
+            };
+        });
+    },
 
     getAnnotations: (bookId) => {
         const { books } = get();
         return books[bookId]?.annotations || [];
     },
 
-    // ============ Chat Sessions (Placeholder - kept local-ish for now or basic integration) ============
-    addChatSession: (bookId, session) => set((state) => {
-        const bookData = state.books[bookId] || createDefaultBookData();
-        return {
-            books: {
-                ...state.books,
-                [bookId]: {
-                    ...bookData,
-                    chatSessions: [...bookData.chatSessions, session],
-                },
-            },
-        };
-    }),
+    // ============ Chat Sessions ============
+    addChatSession: (bookId, session) => {
+        set((state) => {
+            const bookData = state.books[bookId] || createDefaultBookData();
+            if (bookData.chatSessions.find(s => s.id === session.id)) return state;
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        chatSessions: [session, ...bookData.chatSessions]
+                    }
+                }
+            };
+        });
+    },
 
     updateChatSession: async (bookId, sessionId, updates) => {
-        // Update local state optimistically
         set((state) => {
             const bookData = state.books[bookId];
             if (!bookData) return state;
@@ -378,227 +610,177 @@ export const useBookStore = create<BookStore>((set, get) => ({
                         ...bookData,
                         chatSessions: bookData.chatSessions.map(s =>
                             s.id === sessionId ? { ...s, ...updates, updatedAt: Date.now() } : s
-                        ),
-                    },
-                },
+                        )
+                    }
+                }
             };
         });
-
-        // Persist to backend if title is being updated
-        if (updates.title) {
-            try {
-                const { updateChatSession: updateChatSessionAPI } = await import('@/services/api');
-                await updateChatSessionAPI(sessionId, updates.title);
-            } catch (e) {
-                console.error("Failed to update chat session title:", e);
-                // Revert optimistic update on error
-                set((state) => {
-                    const bookData = state.books[bookId];
-                    if (!bookData) return state;
-                    const originalSession = bookData.chatSessions.find(s => s.id === sessionId);
-                    if (!originalSession) return state;
-                    return {
-                        books: {
-                            ...state.books,
-                            [bookId]: {
-                                ...bookData,
-                                chatSessions: bookData.chatSessions.map(s =>
-                                    s.id === sessionId ? originalSession : s
-                                ),
-                            },
-                        },
-                    };
-                });
-            }
-        }
     },
 
-    deleteChatSession: (bookId, sessionId) => set((state) => {
-        const bookData = state.books[bookId];
-        if (!bookData) return state;
-        return {
-            books: {
-                ...state.books,
-                [bookId]: {
-                    ...bookData,
-                    chatSessions: bookData.chatSessions.filter(s => s.id !== sessionId),
-                },
-            },
-        };
-    }),
+    deleteChatSession: (bookId, sessionId) => {
+        set((state) => {
+            const bookData = state.books[bookId];
+            if (!bookData) return state;
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        chatSessions: bookData.chatSessions.filter(s => s.id !== sessionId),
+                        currentSessionId: state.currentBookId === bookId && state.books[bookId].currentSessionId === sessionId ? null : state.books[bookId].currentSessionId
+                    }
+                }
+            };
+        });
+    },
 
     getChatSessions: (bookId) => {
         const { books } = get();
         return books[bookId]?.chatSessions || [];
     },
 
-    createSession: async (bookId, title) => {
+    createSession: async (bookId, title = 'New Chat') => {
+        // Optimistic
+        const newSession: ChatSession = {
+            id: crypto.randomUUID(),
+            title,
+            messages: [],
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+        };
+
+        get().addChatSession(bookId, newSession);
+
         try {
-            const res = await createChatSession(bookId, title);
-            const newSession: ChatSession = {
-                id: res.id,
-                title: res.title,
-                messages: [],
-                createdAt: res.createdAt ? new Date(res.createdAt).getTime() : Date.now(),
-                updatedAt: res.updatedAt ? new Date(res.updatedAt).getTime() : Date.now()
-            };
-
-            set((state) => {
-                const bookData = state.books[bookId] || createDefaultBookData();
-                return {
-                    books: {
-                        ...state.books,
-                        [bookId]: {
-                            ...bookData,
-                            chatSessions: [...bookData.chatSessions, newSession],
-                        },
-                    },
-                };
-            });
-            return newSession;
-        } catch (e) {
-            console.error("Failed to create session", e);
-            throw e;
-        }
-    },
-
-    setCurrentSessionId: async (bookId, sessionId) => {
-        set((state) => {
-            const bookData = state.books[bookId] || createDefaultBookData();
-            return {
-                books: {
-                    ...state.books,
-                    [bookId]: {
-                        ...bookData,
-                        currentSessionId: sessionId,
-                    },
-                },
-            };
-        });
-
-        // Lazy load messages if selecting a session
-        if (sessionId) {
-            const { books } = get();
-            const session = books[bookId]?.chatSessions.find(s => s.id === sessionId);
-            // If explicit empty check logic is desired (e.g. check if fetched flag exists), add it.
-            // For now, if empty, we fetch.
-            if (session && (!session.messages || session.messages.length === 0)) {
-                try {
-                    const { fetchChatMessages } = await import('@/services/api'); // Dynamic import for fetchChatMessages
-                    const res = await fetchChatMessages(sessionId);
-                    const messages = (res.messages || []).map((m: any) => ({
-                        id: m.id,
-                        role: m.role,
-                        content: m.content,
-                        refs: (m.refsJson || m.refs_json) ? JSON.parse(m.refsJson || m.refs_json) : undefined,
-                        createdAt: m.createdAt, // Ensure date handling if needed
-                    }));
-
-                    set((state) => {
-                        const bookData = state.books[bookId];
-                        return {
-                            books: {
-                                ...state.books,
-                                [bookId]: {
-                                    ...bookData,
-                                    chatSessions: bookData.chatSessions.map(s =>
-                                        s.id === sessionId ? { ...s, messages } : s
-                                    )
-                                }
-                            }
-                        };
-                    });
-                } catch (e) {
-                    console.error("Failed to load session messages", e);
-                }
-            }
-        }
-    },
-
-    getCurrentSessionId: (bookId) => {
-        const { books } = get();
-        return books[bookId]?.currentSessionId || null;
-    },
-
-    // ============ Messages ============
-    addMessage: async (bookId, sessionId, message) => {
-        try {
-            // Send to API
-            const res = await createChatMessage(sessionId, message.content, message.role, message.refs);
-
-            const finalMsg: Message = {
-                id: res.id,
-                role: res.role,
-                content: res.content,
-                refs: (res.refsJson || res.refs_json) ? JSON.parse(res.refsJson || res.refs_json) : undefined,
-                createdAt: res.createdAt ? new Date(res.createdAt).getTime() : Date.now()
-            };
-
-            // Update local state
+            const session = await createChatSession(bookId, title);
+            // Replace ID or just sync fields
             set((state) => {
                 const bookData = state.books[bookId];
-                if (!bookData) return state;
                 return {
                     books: {
                         ...state.books,
                         [bookId]: {
                             ...bookData,
                             chatSessions: bookData.chatSessions.map(s =>
-                                s.id === sessionId
-                                    ? { ...s, messages: [...(s.messages || []), finalMsg], updatedAt: Date.now() }
-                                    : s
-                            ),
-                        },
-                    },
+                                s.id === newSession.id ? { ...s, id: session.id, createdAt: new Date(session.createdAt || Date.now()).getTime() } : s
+                            )
+                        }
+                    }
                 };
             });
+            // Also need to update current session ID if it was set
+            if (get().books[bookId].currentSessionId === newSession.id) {
+                get().setCurrentSessionId(bookId, session.id);
+            }
+
+            return session;
         } catch (e) {
-            console.error("Failed to send message", e);
+            console.error("Failed to create chat session", e);
+            return newSession;
         }
     },
 
-    // Add message locally without API call (for streaming placeholders)
-    addLocalMessage: (bookId, sessionId, message) => {
+    setCurrentSessionId: (bookId, sessionId) => {
+        set((state) => ({
+            books: {
+                ...state.books,
+                [bookId]: {
+                    ...state.books[bookId] || createDefaultBookData(),
+                    currentSessionId: sessionId
+                }
+            }
+        }));
+
+        // Fetch messages for this session
+        if (sessionId) {
+            fetchChatMessages(sessionId).then((res: any) => {
+                const messages = res.messages || [];
+                set((state) => {
+                    const bookData = state.books[bookId];
+                    if (!bookData) return state;
+                    const sessionIndex = bookData.chatSessions.findIndex(s => s.id === sessionId);
+                    if (sessionIndex === -1) return state;
+
+                    const updatedSessions = [...bookData.chatSessions];
+                    updatedSessions[sessionIndex] = {
+                        ...updatedSessions[sessionIndex],
+                        messages: messages
+                    };
+
+                    return {
+                        books: {
+                            ...state.books,
+                            [bookId]: {
+                                ...bookData,
+                                chatSessions: updatedSessions
+                            }
+                        }
+                    };
+                });
+            }).catch((err: any) => {
+                console.error("Failed to fetch messages for session", sessionId, err);
+            });
+        }
+    },
+
+    getCurrentSessionId: (bookId) => {
+        return get().books[bookId]?.currentSessionId || null;
+    },
+
+    // ============ Messages ============
+    addMessage: (bookId, sessionId, message) => {
         set((state) => {
             const bookData = state.books[bookId];
             if (!bookData) return state;
+
+            const sessionIndex = bookData.chatSessions.findIndex(s => s.id === sessionId);
+            if (sessionIndex === -1) return state; // Should create session first
+
+            const updatedSessions = [...bookData.chatSessions];
+            updatedSessions[sessionIndex] = {
+                ...updatedSessions[sessionIndex],
+                messages: [...updatedSessions[sessionIndex].messages, message]
+            };
+
             return {
                 books: {
                     ...state.books,
                     [bookId]: {
                         ...bookData,
-                        chatSessions: bookData.chatSessions.map(s =>
-                            s.id === sessionId
-                                ? { ...s, messages: [...(s.messages || []), message], updatedAt: Date.now() }
-                                : s
-                        ),
-                    },
-                },
+                        chatSessions: updatedSessions
+                    }
+                }
             };
         });
+    },
+
+    addLocalMessage: (bookId, sessionId, message) => {
+        get().addMessage(bookId, sessionId, message);
     },
 
     updateMessage: (bookId, sessionId, messageId, updates) => {
         set((state) => {
             const bookData = state.books[bookId];
             if (!bookData) return state;
+
+            const sessionIndex = bookData.chatSessions.findIndex(s => s.id === sessionId);
+            if (sessionIndex === -1) return state;
+
+            const updatedSessions = [...bookData.chatSessions];
+            const msgs = updatedSessions[sessionIndex].messages;
+            updatedSessions[sessionIndex] = {
+                ...updatedSessions[sessionIndex],
+                messages: msgs.map(m => m.id === messageId ? { ...m, ...updates } : m)
+            };
+
             return {
                 books: {
                     ...state.books,
                     [bookId]: {
                         ...bookData,
-                        chatSessions: bookData.chatSessions.map(s =>
-                            s.id === sessionId
-                                ? {
-                                    ...s,
-                                    messages: (s.messages || []).map(m =>
-                                        m.id === messageId ? { ...m, ...updates } : m
-                                    )
-                                }
-                                : s
-                        ),
-                    },
-                },
+                        chatSessions: updatedSessions
+                    }
+                }
             };
         });
     },
@@ -610,32 +792,95 @@ export const useBookStore = create<BookStore>((set, get) => ({
     },
 
     // ============ Tag Usage ============
-    incrementTagUsage: (bookId, tag) => set((state) => {
-        const bookData = state.books[bookId] || createDefaultBookData();
-        const currentCount = bookData.tagUsageFrequency[tag] || 0;
-        return {
-            books: {
-                ...state.books,
-                [bookId]: {
-                    ...bookData,
-                    tagUsageFrequency: {
-                        ...bookData.tagUsageFrequency,
-                        [tag]: currentCount + 1,
-                    },
-                },
-            },
-        };
-    }),
+    incrementTagUsage: (bookId, tag) => {
+        set((state) => {
+            const bookData = state.books[bookId] || createDefaultBookData();
+            const currentCount = bookData.tagUsageFrequency[tag] || 0;
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        tagUsageFrequency: {
+                            ...bookData.tagUsageFrequency,
+                            [tag]: currentCount + 1
+                        }
+                    }
+                }
+            };
+        });
+    },
 
     getTagUsageFrequency: (bookId) => {
-        const { books } = get();
-        return books[bookId]?.tagUsageFrequency || {};
+        return get().books[bookId]?.tagUsageFrequency || {};
+    },
+
+    // ============ Global Sync ============
+    handleUnifiedSync: (message: any) => {
+        const { bookId, entity, action, data, entityId, type } = message;
+        if (!bookId) return;
+
+        const store = get();
+        // Ensure structure exists
+        if (!store.books[bookId]) {
+            store.initializeBook(bookId);
+        }
+
+        switch (entity) {
+            case 'progress':
+                if ((type === 'update' || action === 'update') && data) {
+                    const now = Date.now();
+                    set((state) => {
+                        const bookData = state.books[bookId] || createDefaultBookData();
+                        return {
+                            books: {
+                                ...state.books,
+                                [bookId]: {
+                                    ...bookData,
+                                    readingProgress: {
+                                        currentCfi: data.currentCfi || data.current_cfi,
+                                        lastRead: now,
+                                        scale: data.scale,
+                                        progressPercent: data.progressPercent || data.progress_percent
+                                    }
+                                }
+                            }
+                        };
+                    });
+                }
+                break;
+
+            case 'note':
+                if (type === 'create' || action === 'create') {
+                    const note = mapBackendNote(data);
+                    store.addNote(bookId, note, true);
+                } else if (type === 'update' || action === 'update') {
+                    const note = mapBackendNote(data);
+                    store.updateNote(bookId, entityId || note.id, note, true);
+                } else if (type === 'delete' || action === 'delete') {
+                    store.deleteNote(bookId, entityId, true);
+                } else if (type === 'ack') {
+                    // Handle ack if needed, usually optimistic update is enough unless we need real ID
+                    // Currently addNote adds with temp ID?
+                    // If note.id is temp, we need to swap.
+                    // Existing handleNoteAck logic:
+                    if (data && entityId) {
+                        const realNote = mapBackendNote(data);
+                        store.handleNoteAck(bookId, entityId, realNote);
+                    }
+                }
+                break;
+
+            case 'annotation':
+                // Delegate to specialized handler which supports create/update/delete and optimistic merging
+                store.handleAnnotationSync(bookId, type || action, data);
+                break;
+        }
     },
 
     // ============ Reading Progress ============
-    // ============ Reading Progress ============
     updateReadingProgress: (bookId, cfi, scale, progressPercent) => {
-        // 1. Optimistic Update (Immediate)
+        const now = Date.now();
         set((state) => {
             const bookData = state.books[bookId] || createDefaultBookData();
             return {
@@ -645,37 +890,68 @@ export const useBookStore = create<BookStore>((set, get) => ({
                         ...bookData,
                         readingProgress: {
                             currentCfi: cfi,
-                            lastRead: Date.now(),
-                            scale: scale !== undefined ? scale : bookData.readingProgress?.scale
-                        },
-                    },
-                },
+                            lastRead: now,
+                            scale: scale || bookData.readingProgress.scale,
+                            progressPercent: progressPercent
+                        }
+                    }
+                }
             };
         });
 
-        // 2. Debounced Backend Update
-        // Clear existing timer for this book
-        if (saveTimeouts[bookId]) {
-            clearTimeout(saveTimeouts[bookId]);
-        }
-
-        // Set new timer (2 seconds debounce)
-        saveTimeouts[bookId] = setTimeout(async () => {
-            try {
-                await updateReadingProgressApi(bookId, {
-                    current_cfi: cfi,
-                    progress_percent: progressPercent || 0,
-                    scale: scale || 1.0
-                });
-                delete saveTimeouts[bookId]; // Cleanup
-            } catch (e) {
-                console.error(`Failed to separate background save for book ${bookId}`, e);
-            }
+        // Debounce API call
+        if (saveTimeouts[bookId]) clearTimeout(saveTimeouts[bookId]);
+        saveTimeouts[bookId] = setTimeout(() => {
+            updateReadingProgressApi(bookId, {
+                current_cfi: cfi,
+                progress_percent: progressPercent || 0,
+                scale: scale || 1
+            });
         }, 2000);
     },
 
     getReadingProgress: (bookId) => {
-        const { books } = get();
-        return books[bookId]?.readingProgress || null;
+        return get().books[bookId]?.readingProgress || null;
     },
+
+    // ============ RSVP Progress ============
+    updateRsvpProgress: (bookId, progress) => {
+        set((state) => {
+            const bookData = state.books[bookId] || createDefaultBookData();
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        rsvpProgress: {
+                            ...progress,
+                            lastUpdated: Date.now()
+                        }
+                    }
+                }
+            };
+        });
+
+        // Debounce API call
+        if (saveTimeouts[`rsvp_${bookId}`]) clearTimeout(saveTimeouts[`rsvp_${bookId}`]);
+        saveTimeouts[`rsvp_${bookId}`] = setTimeout(() => {
+            const state = get();
+            const book = state.books[bookId];
+            if (book && book.readingProgress) {
+                updateReadingProgressApi(bookId, {
+                    current_cfi: book.readingProgress.currentCfi,
+                    progress_percent: book.readingProgress.progressPercent || 0,
+                    scale: book.readingProgress.scale || 1,
+                    rsvp_progress_json: JSON.stringify({
+                        ...progress,
+                        lastUpdated: Date.now()
+                    })
+                });
+            }
+        }, 1000);
+    },
+
+    getRsvpProgress: (bookId) => {
+        return get().books[bookId]?.rsvpProgress || null;
+    }
 }));

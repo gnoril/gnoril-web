@@ -32,12 +32,15 @@ const (
 	DataLayerService_GetReadingProgress_FullMethodName        = "/gnoril.datalayer.v1.DataLayerService/GetReadingProgress"
 	DataLayerService_CreateAnnotation_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/CreateAnnotation"
 	DataLayerService_ListAnnotations_FullMethodName           = "/gnoril.datalayer.v1.DataLayerService/ListAnnotations"
+	DataLayerService_DeleteAnnotation_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/DeleteAnnotation"
 	DataLayerService_CreateNote_FullMethodName                = "/gnoril.datalayer.v1.DataLayerService/CreateNote"
+	DataLayerService_GetNote_FullMethodName                   = "/gnoril.datalayer.v1.DataLayerService/GetNote"
 	DataLayerService_ListNotes_FullMethodName                 = "/gnoril.datalayer.v1.DataLayerService/ListNotes"
 	DataLayerService_UpdateNote_FullMethodName                = "/gnoril.datalayer.v1.DataLayerService/UpdateNote"
 	DataLayerService_DeleteNote_FullMethodName                = "/gnoril.datalayer.v1.DataLayerService/DeleteNote"
 	DataLayerService_CreateChatSession_FullMethodName         = "/gnoril.datalayer.v1.DataLayerService/CreateChatSession"
 	DataLayerService_ListChatSessions_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/ListChatSessions"
+	DataLayerService_UpdateChatSession_FullMethodName         = "/gnoril.datalayer.v1.DataLayerService/UpdateChatSession"
 	DataLayerService_CreateChatMessage_FullMethodName         = "/gnoril.datalayer.v1.DataLayerService/CreateChatMessage"
 	DataLayerService_ListChatMessages_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/ListChatMessages"
 	DataLayerService_UpdateTagUsage_FullMethodName            = "/gnoril.datalayer.v1.DataLayerService/UpdateTagUsage"
@@ -70,14 +73,17 @@ type DataLayerServiceClient interface {
 	// Annotations
 	CreateAnnotation(ctx context.Context, in *CreateAnnotationRequest, opts ...grpc.CallOption) (*Annotation, error)
 	ListAnnotations(ctx context.Context, in *ListAnnotationsRequest, opts ...grpc.CallOption) (*ListAnnotationsResponse, error)
+	DeleteAnnotation(ctx context.Context, in *DeleteAnnotationRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// Notes (Standalone)
 	CreateNote(ctx context.Context, in *CreateNoteRequest, opts ...grpc.CallOption) (*Note, error)
+	GetNote(ctx context.Context, in *GetNoteRequest, opts ...grpc.CallOption) (*Note, error)
 	ListNotes(ctx context.Context, in *ListNotesRequest, opts ...grpc.CallOption) (*ListNotesResponse, error)
 	UpdateNote(ctx context.Context, in *UpdateNoteRequest, opts ...grpc.CallOption) (*Note, error)
 	DeleteNote(ctx context.Context, in *DeleteNoteRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// Chat
 	CreateChatSession(ctx context.Context, in *CreateChatSessionRequest, opts ...grpc.CallOption) (*ChatSession, error)
 	ListChatSessions(ctx context.Context, in *ListChatSessionsRequest, opts ...grpc.CallOption) (*ListChatSessionsResponse, error)
+	UpdateChatSession(ctx context.Context, in *UpdateChatSessionRequest, opts ...grpc.CallOption) (*ChatSession, error)
 	CreateChatMessage(ctx context.Context, in *CreateChatMessageRequest, opts ...grpc.CallOption) (*ChatMessage, error)
 	ListChatMessages(ctx context.Context, in *ListChatMessagesRequest, opts ...grpc.CallOption) (*ListChatMessagesResponse, error)
 	// Tags
@@ -221,10 +227,30 @@ func (c *dataLayerServiceClient) ListAnnotations(ctx context.Context, in *ListAn
 	return out, nil
 }
 
+func (c *dataLayerServiceClient) DeleteAnnotation(ctx context.Context, in *DeleteAnnotationRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, DataLayerService_DeleteAnnotation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *dataLayerServiceClient) CreateNote(ctx context.Context, in *CreateNoteRequest, opts ...grpc.CallOption) (*Note, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Note)
 	err := c.cc.Invoke(ctx, DataLayerService_CreateNote_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *dataLayerServiceClient) GetNote(ctx context.Context, in *GetNoteRequest, opts ...grpc.CallOption) (*Note, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Note)
+	err := c.cc.Invoke(ctx, DataLayerService_GetNote_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -275,6 +301,16 @@ func (c *dataLayerServiceClient) ListChatSessions(ctx context.Context, in *ListC
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListChatSessionsResponse)
 	err := c.cc.Invoke(ctx, DataLayerService_ListChatSessions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *dataLayerServiceClient) UpdateChatSession(ctx context.Context, in *UpdateChatSessionRequest, opts ...grpc.CallOption) (*ChatSession, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChatSession)
+	err := c.cc.Invoke(ctx, DataLayerService_UpdateChatSession_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -401,14 +437,17 @@ type DataLayerServiceServer interface {
 	// Annotations
 	CreateAnnotation(context.Context, *CreateAnnotationRequest) (*Annotation, error)
 	ListAnnotations(context.Context, *ListAnnotationsRequest) (*ListAnnotationsResponse, error)
+	DeleteAnnotation(context.Context, *DeleteAnnotationRequest) (*emptypb.Empty, error)
 	// Notes (Standalone)
 	CreateNote(context.Context, *CreateNoteRequest) (*Note, error)
+	GetNote(context.Context, *GetNoteRequest) (*Note, error)
 	ListNotes(context.Context, *ListNotesRequest) (*ListNotesResponse, error)
 	UpdateNote(context.Context, *UpdateNoteRequest) (*Note, error)
 	DeleteNote(context.Context, *DeleteNoteRequest) (*emptypb.Empty, error)
 	// Chat
 	CreateChatSession(context.Context, *CreateChatSessionRequest) (*ChatSession, error)
 	ListChatSessions(context.Context, *ListChatSessionsRequest) (*ListChatSessionsResponse, error)
+	UpdateChatSession(context.Context, *UpdateChatSessionRequest) (*ChatSession, error)
 	CreateChatMessage(context.Context, *CreateChatMessageRequest) (*ChatMessage, error)
 	ListChatMessages(context.Context, *ListChatMessagesRequest) (*ListChatMessagesResponse, error)
 	// Tags
@@ -468,8 +507,14 @@ func (UnimplementedDataLayerServiceServer) CreateAnnotation(context.Context, *Cr
 func (UnimplementedDataLayerServiceServer) ListAnnotations(context.Context, *ListAnnotationsRequest) (*ListAnnotationsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAnnotations not implemented")
 }
+func (UnimplementedDataLayerServiceServer) DeleteAnnotation(context.Context, *DeleteAnnotationRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAnnotation not implemented")
+}
 func (UnimplementedDataLayerServiceServer) CreateNote(context.Context, *CreateNoteRequest) (*Note, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateNote not implemented")
+}
+func (UnimplementedDataLayerServiceServer) GetNote(context.Context, *GetNoteRequest) (*Note, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetNote not implemented")
 }
 func (UnimplementedDataLayerServiceServer) ListNotes(context.Context, *ListNotesRequest) (*ListNotesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListNotes not implemented")
@@ -485,6 +530,9 @@ func (UnimplementedDataLayerServiceServer) CreateChatSession(context.Context, *C
 }
 func (UnimplementedDataLayerServiceServer) ListChatSessions(context.Context, *ListChatSessionsRequest) (*ListChatSessionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListChatSessions not implemented")
+}
+func (UnimplementedDataLayerServiceServer) UpdateChatSession(context.Context, *UpdateChatSessionRequest) (*ChatSession, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateChatSession not implemented")
 }
 func (UnimplementedDataLayerServiceServer) CreateChatMessage(context.Context, *CreateChatMessageRequest) (*ChatMessage, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateChatMessage not implemented")
@@ -753,6 +801,24 @@ func _DataLayerService_ListAnnotations_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DataLayerService_DeleteAnnotation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAnnotationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataLayerServiceServer).DeleteAnnotation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DataLayerService_DeleteAnnotation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataLayerServiceServer).DeleteAnnotation(ctx, req.(*DeleteAnnotationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _DataLayerService_CreateNote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateNoteRequest)
 	if err := dec(in); err != nil {
@@ -767,6 +833,24 @@ func _DataLayerService_CreateNote_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(DataLayerServiceServer).CreateNote(ctx, req.(*CreateNoteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DataLayerService_GetNote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetNoteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataLayerServiceServer).GetNote(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DataLayerService_GetNote_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataLayerServiceServer).GetNote(ctx, req.(*GetNoteRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -857,6 +941,24 @@ func _DataLayerService_ListChatSessions_Handler(srv interface{}, ctx context.Con
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(DataLayerServiceServer).ListChatSessions(ctx, req.(*ListChatSessionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DataLayerService_UpdateChatSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateChatSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataLayerServiceServer).UpdateChatSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DataLayerService_UpdateChatSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataLayerServiceServer).UpdateChatSession(ctx, req.(*UpdateChatSessionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1097,8 +1199,16 @@ var DataLayerService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _DataLayerService_ListAnnotations_Handler,
 		},
 		{
+			MethodName: "DeleteAnnotation",
+			Handler:    _DataLayerService_DeleteAnnotation_Handler,
+		},
+		{
 			MethodName: "CreateNote",
 			Handler:    _DataLayerService_CreateNote_Handler,
+		},
+		{
+			MethodName: "GetNote",
+			Handler:    _DataLayerService_GetNote_Handler,
 		},
 		{
 			MethodName: "ListNotes",
@@ -1119,6 +1229,10 @@ var DataLayerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListChatSessions",
 			Handler:    _DataLayerService_ListChatSessions_Handler,
+		},
+		{
+			MethodName: "UpdateChatSession",
+			Handler:    _DataLayerService_UpdateChatSession_Handler,
 		},
 		{
 			MethodName: "CreateChatMessage",

@@ -1,5 +1,5 @@
 import React, { useRef, useEffect } from 'react';
-import { Send, X } from 'lucide-react';
+import { Send, X, Loader2 } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { TagRenderer } from './TagRenderer';
 import type { SelectedSegment } from '@/types/chat';
@@ -181,7 +181,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     disabled={disabled || (!value.trim() && attachedImages.length === 0 && selectedSegments.length === 0)}
                     className="h-10 w-10 shrink-0 hover:bg-white/10 opacity-50 hover:opacity-100 mb-0.5 z-20"
                 >
-                    <Send size={18} />
+                    {disabled ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                 </Button>
             </div>
 

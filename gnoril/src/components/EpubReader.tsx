@@ -13,7 +13,9 @@ import type { TOCItem } from '@/types';
 import { ChatSidebar } from './chat/ChatSidebar';
 import { BookInfo, type BookMetadata } from './BookInfo';
 import { LinkConfirmDialog } from './reader/LinkConfirmDialog';
+import { RSVPReader } from './reader/RSVPReader';
 import { useBookStore } from '@/stores';
+import { useUnifiedSyncContext } from '@/contexts/UnifiedSyncContext';
 import './EpubReader.css';
 
 interface EpubReaderProps {
@@ -139,10 +141,79 @@ export default function EpubReader({
         updateReadingProgress,
         getReadingProgress,
         initializeBook,
+        getRsvpProgress,
+        updateRsvpProgress,
     } = useBookStore();
+
+    const { send, connected } = useUnifiedSyncContext();
+    const connectedRef = useRef(connected);
+    const sendRef = useRef(send);
+    useEffect(() => { connectedRef.current = connected; sendRef.current = send; }, [connected, send]);
 
     // Effective book ID for store operations (prefer bookId prop, fallback to bookKey)
     const effectiveBookId = bookId || bookKey;
+
+    const storeAnnotations = useBookStore(state => effectiveBookId ? state.books[effectiveBookId]?.annotations : undefined);
+
+    // Subscribe to reactive reading progress
+    const storedProgress = useBookStore(state => effectiveBookId ? state.books[effectiveBookId]?.readingProgress : undefined);
+
+    // Track restored state
+    // Track restored state
+    const [hasRestored, setHasRestored] = useState(false);
+    const lastSyncedCfi = useRef<string | null>(null);
+    const pendingUpdateCfi = useRef<string | null>(null); // To block stale remote updates after local nav
+    const lastProcessedCfi = useRef<string | null>(null); // To detect actual store updates vs re-renders
+
+    // Reset restoration state when switching books (IGNORE data changes to prevent resets)
+    useEffect(() => {
+        setHasRestored(false);
+        lastSyncedCfi.current = null;
+        pendingUpdateCfi.current = null;
+        lastProcessedCfi.current = null;
+    }, [bookId]);
+
+    // Reactive restoration effect for late-arriving data (Initial Load)
+    useEffect(() => {
+        if (rendition && storedProgress?.currentCfi && !hasRestored) {
+            console.log('Restoring EPUB progress via sync:', storedProgress.currentCfi);
+            lastSyncedCfi.current = storedProgress.currentCfi;
+            lastProcessedCfi.current = storedProgress.currentCfi;
+            rendition.display(storedProgress.currentCfi);
+            setHasRestored(true);
+        } else if (rendition && storedProgress && !hasRestored) {
+            setHasRestored(true);
+        }
+    }, [rendition, storedProgress, hasRestored]);
+
+    // Live Sync: React to remote progress updates (After Initial Load)
+    useEffect(() => {
+        if (!rendition || !hasRestored || !storedProgress?.currentCfi) return;
+
+        // Ignore if the store value hasn't actually changed (prevents race condition resets)
+        if (storedProgress.currentCfi === lastProcessedCfi.current) {
+            return;
+        }
+        lastProcessedCfi.current = storedProgress.currentCfi;
+
+        // If we have a pending update (we just moved), ignore incoming unless it matches our move (confirmation)
+        if (pendingUpdateCfi.current) {
+            if (storedProgress.currentCfi === pendingUpdateCfi.current) {
+                // Confirmation received, clear pending
+                pendingUpdateCfi.current = null;
+            } else {
+                console.log('Ignoring remote sync (waiting for confirmation):', storedProgress.currentCfi, 'Pending:', pendingUpdateCfi.current);
+                return;
+            }
+        }
+
+        const currentLocation = rendition.location?.start?.cfi;
+        if (currentLocation && storedProgress.currentCfi !== currentLocation) {
+            console.log('Syncing EPUB from remote:', storedProgress.currentCfi);
+            lastSyncedCfi.current = storedProgress.currentCfi;
+            rendition.display(storedProgress.currentCfi);
+        }
+    }, [rendition, hasRestored, storedProgress]);
 
     const [settings, setSettings] = useState<ReaderStyle>({
         fontSize: 100,
@@ -409,9 +480,13 @@ export default function EpubReader({
         const updated = [...annotations, newAnnotation];
         setAnnotations(updated);
 
-        // Save to Zustand store (primary)
+        // Save to Backend (WS or REST)
         if (effectiveBookId) {
-            storeAddAnnotation(effectiveBookId, newAnnotation);
+            if (connected && send) {
+                send({ type: 'create', entity: 'annotation', bookId: effectiveBookId, data: newAnnotation });
+            } else {
+                storeAddAnnotation(effectiveBookId, newAnnotation);
+            }
         }
 
         // Also save to localStorage for backward compatibility during migration
@@ -466,9 +541,13 @@ export default function EpubReader({
         const updated = annotations.filter(a => a.cfiRange !== activeAnnotation.data.cfiRange);
         setAnnotations(updated);
 
-        // Delete from Zustand store (primary)
+        // Delete from Backend (WS or REST)
         if (effectiveBookId) {
-            storeDeleteAnnotation(effectiveBookId, activeAnnotation.data.cfiRange);
+            if (connected && send && activeAnnotation.data.id) {
+                send({ type: 'delete', entity: 'annotation', bookId: effectiveBookId, entityId: activeAnnotation.data.id });
+            } else {
+                storeDeleteAnnotation(effectiveBookId, activeAnnotation.data.cfiRange);
+            }
         }
 
         // Also update localStorage for backward compatibility
@@ -604,6 +683,94 @@ export default function EpubReader({
         return item ? item.index : -1;
     };
 
+    // RSVP State & Logic
+    const [showRSVP, setShowRSVP] = useState(false);
+    const [initialRSVPText, setInitialRSVPText] = useState("");
+
+    const getChapterText = async (index: number): Promise<string | null> => {
+        if (!_book || index < 0) return null;
+        try {
+            // @ts-ignore - epubjs definitions might be strict on 'get'
+            const item = _book.spine.get(index);
+            if (!item) return null;
+
+            // Allow epubjs to load the document
+            // We use a temporary method or directly access the load hook if available
+            // Note: EpubJS doesn't expose a simple "get text" for arbitrary spine items easily without rendering or internal load.
+            // But we can use the `item.load()` method which returns a document.
+            // We need to bind it to the book object.
+
+            // @ts-ignore - 'load' might not be in the type def
+            const doc = await item.load(_book.load.bind(_book));
+            if (!doc) return null;
+
+            // Extract text from the document body
+            // This might include scripts/styles, so we should clean it
+            const text = doc instanceof Document ? doc.body.innerText : (doc as any).textContent;
+            return text || null;
+
+        } catch (e) {
+            console.error("Failed to load chapter text", e);
+            return null;
+        }
+    };
+
+    const handleRSVPNext = async () => {
+        if (!_book) return null;
+        const nextIndex = currentSpineIndex + 1;
+        // @ts-ignore
+        if (nextIndex >= _book.spine.length) return null;
+
+        // Navigate background reader
+        // @ts-ignore
+        const item = _book.spine.get(nextIndex);
+        if (item && rendition) {
+            await rendition.display(item.href);
+        }
+
+        return await getChapterText(nextIndex);
+    };
+
+    const handleRSVPPrev = async () => {
+        if (!_book) return null;
+        const prevIndex = currentSpineIndex - 1;
+        if (prevIndex < 0) return null;
+
+        // Navigate background reader
+        // @ts-ignore
+        const item = _book.spine.get(prevIndex);
+        if (item && rendition) {
+            await rendition.display(item.href);
+        }
+
+        return await getChapterText(prevIndex);
+    };
+
+    const handleToggleRSVP = async () => {
+        if (!showRSVP) {
+            // Check if we can get text from current rendition contents first (cheaper)
+            let text = "";
+            if (rendition) {
+                const contents = (rendition as any).getContents();
+                if (contents && contents.length > 0) {
+                    text = contents[0].document.body.innerText;
+                }
+            }
+
+            // Fallback to loading from spine if needed (e.g. if contents not ready)
+            if (!text && currentSpineIndex >= 0) {
+                text = await getChapterText(currentSpineIndex) || "";
+            }
+
+            if (text) {
+                setInitialRSVPText(text);
+                setShowRSVP(true);
+            }
+        } else {
+            setShowRSVP(false);
+        }
+    };
+
     const handleTOCNavigate = (href: string) => {
         if (rendition) {
             rendition.display(href);
@@ -666,6 +833,7 @@ export default function EpubReader({
             const storeProgress = getReadingProgress(storeBookId);
             if (storeProgress && storeProgress.currentCfi) {
                 newRendition.display(storeProgress.currentCfi);
+                setHasRestored(true);
             } else {
                 // Fallback to localStorage
                 const savedLocation = localStorage.getItem(bKey);
@@ -673,8 +841,10 @@ export default function EpubReader({
                     newRendition.display(savedLocation);
                     // Migrate to Zustand store
                     updateReadingProgress(storeBookId, savedLocation);
+                    setHasRestored(true);
                 } else {
                     newRendition.display();
+                    // Don't set hasRestored(true) - wait for reactive sync
                 }
             }
 
@@ -718,8 +888,8 @@ export default function EpubReader({
             }
 
             // 2. Update Store & Backend with CFI and Percentage
+            const storeBookId = bookId || bookKeyRef.current;
             if (bookKeyRef.current && location.start.cfi) {
-                const storeBookId = bookId || bookKeyRef.current;
                 updateReadingProgress(storeBookId, location.start.cfi, undefined, currentProgress);
                 localStorage.setItem(bookKeyRef.current, location.start.cfi);
             }
@@ -727,6 +897,14 @@ export default function EpubReader({
             // 3. Update Local UI State
             setProgress(currentProgress);
             onProgressChange?.(currentProgress);
+            if (connectedRef.current) {
+                if (location.start.cfi !== lastSyncedCfi.current) {
+                    sendRef.current({ type: 'update', entity: 'progress', bookId: storeBookId, data: { progressPercent: currentProgress, currentCfi: location.start.cfi } });
+                    lastSyncedCfi.current = location.start.cfi;
+                    pendingUpdateCfi.current = location.start.cfi;
+                    setTimeout(() => { if (pendingUpdateCfi.current === location.start.cfi) pendingUpdateCfi.current = null; }, 5000);
+                }
+            }
 
             // 4. Update Chapter Info
             if (location.start.index !== undefined) {
@@ -877,6 +1055,36 @@ export default function EpubReader({
         };
     }, [data, onClose, settings.flow, settings.spread, renderHighlightUnderlays]);
 
+    // Reset restoration state when switching books
+    useEffect(() => {
+        setHasRestored(false);
+    }, [bookId, data]);
+
+    // Reactive restoration effect for late-arriving data (Initial Load)
+    useEffect(() => {
+        if (rendition && storedProgress?.currentCfi && !hasRestored) {
+            console.log('Restoring EPUB progress via sync:', storedProgress.currentCfi);
+            rendition.display(storedProgress.currentCfi);
+            setHasRestored(true);
+        } else if (rendition && storedProgress && !hasRestored) {
+            setHasRestored(true);
+        }
+    }, [rendition, storedProgress, hasRestored]);
+
+    // Live Sync: React to remote progress updates (After Initial Load)
+    useEffect(() => {
+        if (!rendition || !hasRestored || !storedProgress?.currentCfi) return;
+
+        // Get current location safely
+        const currentLocation = rendition.location?.start?.cfi;
+
+        // Sync if remote CFI is different from current
+        if (currentLocation && storedProgress.currentCfi !== currentLocation) {
+            console.log('Syncing EPUB from remote:', storedProgress.currentCfi);
+            rendition.display(storedProgress.currentCfi);
+        }
+    }, [rendition, hasRestored, storedProgress]);
+
     useEffect(() => {
         if (rendition) {
             applyStyleSettings(settings);
@@ -890,7 +1098,14 @@ export default function EpubReader({
         }
     }, [rendition, settings, applyStyleSettings, annotations, renderHighlightUnderlays]);
 
-    // Re-render highlights when annotations change
+    // Sync from store and re-render
+    useEffect(() => {
+        if (storeAnnotations) {
+            setAnnotations(storeAnnotations);
+        }
+    }, [storeAnnotations]);
+
+    // Re-render highlights when local annotations change
     useEffect(() => {
         if (rendition && annotations.length >= 0) {
             renderHighlightUnderlays(rendition, annotations);
@@ -921,6 +1136,24 @@ export default function EpubReader({
                 note: note,
                 type: note ? 'note' : 'highlight'
             });
+
+            // Send to server
+            // Lookup fresh ID from store list
+            const freshAnnotation = annotations.find(a => a.cfiRange === activeAnnotation.data.cfiRange);
+            const realId = freshAnnotation?.id || activeAnnotation.data.id;
+
+            if (connectedRef.current && realId) {
+                sendRef.current({
+                    type: 'update',
+                    entity: 'annotation',
+                    bookId: effectiveBookId,
+                    entityId: realId,
+                    data: {
+                        note: note,
+                        type: note ? 'note' : 'highlight'
+                    }
+                });
+            }
         }
 
         // Also update localStorage for backward compatibility
@@ -959,132 +1192,158 @@ export default function EpubReader({
     }, [isChatOpen, rendition, sidebarWidth]);
 
     return (
-        <ReaderLayout
-            isSidebarOpen={isChatOpen}
-            sidebarWidth={sidebarWidth}
-            onSidebarResize={setSidebarWidth}
-            header={
-                <ReaderHeader
-                    title={bookTitle}
-                    subtitle={chapterTitle || 'Table of Contents'}
-                    progress={progress}
-                    coverUrl={coverUrl}
-                    onTitleClick={() => setShowBookInfo(true)}
-                    onClose={onClose}
-                    onToggleSettings={() => setShowSettings(!showSettings)}
-                    onToggleChat={() => setIsChatOpen(!isChatOpen)}
-                    onToggleTOC={() => setIsSidebarOpen(!isSidebarOpen)}
-                    isChatOpen={isChatOpen}
-                    isTocOpen={isSidebarOpen}
-                />
-            }
-            content={
-                <div className="relative w-full h-full flex-1 min-w-0">
-                    <div className={`book-viewer ${settings.flow === 'scrolled' ? 'scrolled-view' : ''}`} ref={viewerRef} />
-
-                    {settings.flow === 'paginated' && (
-                        <>
-                            <button className="nav-btn prev" onClick={prevPage}>
-                                <FiChevronLeft size={32} />
-                            </button>
-                            <button className="nav-btn next" onClick={nextPage}>
-                                <FiChevronRight size={32} />
-                            </button>
-                        </>
-                    )}
-
-                    {selection && !activeAnnotation && (
-                        <SelectionMenu
-                            x={selection.x}
-                            y={selection.y}
-                            onHighlight={handleHighlight}
-                            onAddNote={handleAddNote}
-                            onAddToChat={handleAddToChat}
-                            onClose={() => setSelection(null)}
-                        />
-                    )}
-
-                    {activeAnnotation && (
-                        <NotePopup
-                            x={activeAnnotation.x}
-                            y={activeAnnotation.y}
-                            annotation={activeAnnotation.data}
-                            onClose={() => setActiveAnnotation(null)}
-                            onDelete={deleteAnnotation}
-                            onEdit={handleEditAnnotation}
-                            onColorChange={(color) => {
-                                if (activeAnnotation && rendition) {
-                                    const updatedList = annotations.map(a =>
-                                        a.cfiRange === activeAnnotation.data.cfiRange ? { ...a, color } : a
-                                    );
-                                    setAnnotations(updatedList);
-                                    if (effectiveBookId) {
-                                        storeUpdateAnnotation(effectiveBookId, activeAnnotation.data.cfiRange, { color });
-                                    }
-                                    localStorage.setItem(`${bookKey}_annotations`, JSON.stringify(updatedList));
-                                    renderHighlightUnderlays(rendition, updatedList);
-                                }
-                            }}
-                        />
-                    )}
-                </div>
-            }
-            sidebar={
-                <ChatSidebar
-                    key={bookKey}
-                    isOpen={true}
-                    width={sidebarWidth}
-                    onClose={() => setIsChatOpen(false)}
-                    selectedSegments={chatSegments}
-                    onRemoveSegment={(index) => setChatSegments(prev => prev.filter((_, i) => i !== index))}
-                    onClearSegments={() => setChatSegments([])}
-                    toc={toc}
-                    annotations={annotations}
-                    onNavigate={handleNavigate}
-                    bookKey={bookKey}
-                    availableBooks={availableBooks}
-                    onSwitchBook={onSwitchBook}
-                    currentSessionId={sidebarState?.sessionId}
-                    currentNoteId={sidebarState?.noteId}
-                    viewMode={sidebarState?.type === 'chat' ? 'chat' : sidebarState?.type === 'notes' ? 'notes' : sidebarState?.type === 'highlights' ? 'highlights' : undefined}
-                    onSessionChange={_onChatSessionChange}
-                    onNoteChange={_onNoteChange}
-                    onViewModeChange={_onViewModeChange}
-                />
-            }
-            toc={
-                <TOCSidebar
-                    toc={toc}
-                    isOpen={isSidebarOpen}
-                    onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
-                    onNavigate={handleTOCNavigate}
-                    currentSpineIndex={currentSpineIndex}
-                    getSpineIndexByHref={getSpineIndexByHref}
-                />
-            }
-            settings={
-                <ReaderSettings
-                    settings={settings}
-                    onSettingsChange={setSettings}
-                    isOpen={showSettings}
-                    onOpenChange={setShowSettings}
-                />
-            }
-            externalDialog={
-                <>
-                    <BookInfo
-                        metadata={bookMetadata}
+        <>
+            <ReaderLayout
+                isSidebarOpen={isChatOpen}
+                sidebarWidth={sidebarWidth}
+                onSidebarResize={setSidebarWidth}
+                header={
+                    <ReaderHeader
+                        title={bookTitle}
+                        subtitle={chapterTitle || 'Table of Contents'}
+                        progress={progress}
                         coverUrl={coverUrl}
-                        isOpen={showBookInfo}
-                        onOpenChange={setShowBookInfo}
+                        onTitleClick={() => setShowBookInfo(true)}
+                        onClose={onClose}
+                        onToggleSettings={() => setShowSettings(!showSettings)}
+                        onToggleChat={() => setIsChatOpen(!isChatOpen)}
+                        onToggleTOC={() => setIsSidebarOpen(!isSidebarOpen)}
+                        onToggleRSVP={handleToggleRSVP}
+                        isChatOpen={isChatOpen}
+                        isTocOpen={isSidebarOpen}
                     />
-                    <LinkConfirmDialog
-                        href={pendingLink}
-                        onConfirm={handleLinkConfirm}
-                        onCancel={() => setPendingLink(null)}
+                }
+                content={
+                    <div className="relative w-full h-full flex-1 min-w-0">
+                        <div className={`book-viewer ${settings.flow === 'scrolled' ? 'scrolled-view' : ''}`} ref={viewerRef} />
+
+                        {settings.flow === 'paginated' && (
+                            <>
+                                <button className="nav-btn prev" onClick={prevPage}>
+                                    <FiChevronLeft size={32} />
+                                </button>
+                                <button className="nav-btn next" onClick={nextPage}>
+                                    <FiChevronRight size={32} />
+                                </button>
+                            </>
+                        )}
+
+                        {selection && !activeAnnotation && (
+                            <SelectionMenu
+                                x={selection.x}
+                                y={selection.y}
+                                onHighlight={handleHighlight}
+                                onAddNote={handleAddNote}
+                                onAddToChat={handleAddToChat}
+                                onClose={() => setSelection(null)}
+                            />
+                        )}
+
+                        {activeAnnotation && (
+                            <NotePopup
+                                x={activeAnnotation.x}
+                                y={activeAnnotation.y}
+                                annotation={activeAnnotation.data}
+                                onClose={() => setActiveAnnotation(null)}
+                                onDelete={deleteAnnotation}
+                                onEdit={handleEditAnnotation}
+                                onColorChange={(color) => {
+                                    if (activeAnnotation && rendition) {
+                                        const updatedList = annotations.map(a =>
+                                            a.cfiRange === activeAnnotation.data.cfiRange ? { ...a, color } : a
+                                        );
+                                        setAnnotations(updatedList);
+                                        if (effectiveBookId) {
+                                            storeUpdateAnnotation(effectiveBookId, activeAnnotation.data.cfiRange, { color });
+                                        }
+                                        localStorage.setItem(`${bookKey}_annotations`, JSON.stringify(updatedList));
+                                        renderHighlightUnderlays(rendition, updatedList);
+                                    }
+                                }}
+                            />
+                        )}
+                    </div>
+                }
+                sidebar={
+                    <ChatSidebar
+                        key={bookKey}
+                        isOpen={true}
+                        width={sidebarWidth}
+                        onClose={() => setIsChatOpen(false)}
+                        selectedSegments={chatSegments}
+                        onRemoveSegment={(index) => setChatSegments(prev => prev.filter((_, i) => i !== index))}
+                        onClearSegments={() => setChatSegments([])}
+                        toc={toc}
+                        annotations={annotations}
+                        onNavigate={handleNavigate}
+                        bookKey={bookKey}
+                        availableBooks={availableBooks}
+                        onSwitchBook={onSwitchBook}
+                        currentSessionId={sidebarState?.sessionId}
+                        currentNoteId={sidebarState?.noteId}
+                        viewMode={sidebarState?.type === 'chat' ? 'chat' : sidebarState?.type === 'notes' ? 'notes' : sidebarState?.type === 'highlights' ? 'highlights' : undefined}
+                        onSessionChange={_onChatSessionChange}
+                        onNoteChange={_onNoteChange}
+                        onViewModeChange={_onViewModeChange}
                     />
-                </>
-            }
-        />
+                }
+                toc={
+                    <TOCSidebar
+                        toc={toc}
+                        isOpen={isSidebarOpen}
+                        onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
+                        onNavigate={handleTOCNavigate}
+                        currentSpineIndex={currentSpineIndex}
+                        getSpineIndexByHref={getSpineIndexByHref}
+                    />
+                }
+                settings={
+                    <ReaderSettings
+                        settings={settings}
+                        onSettingsChange={setSettings}
+                        isOpen={showSettings}
+                        onOpenChange={setShowSettings}
+                    />
+                }
+                externalDialog={
+                    <>
+                        <BookInfo
+                            metadata={bookMetadata}
+                            coverUrl={coverUrl}
+                            isOpen={showBookInfo}
+                            onOpenChange={setShowBookInfo}
+                        />
+                        <LinkConfirmDialog
+                            href={pendingLink}
+                            onConfirm={handleLinkConfirm}
+                            onCancel={() => setPendingLink(null)}
+                        // onCancel needs to act
+                        />
+                    </>
+                }
+            />
+
+            {showRSVP && effectiveBookId && (() => {
+                const savedProgress = getRsvpProgress(effectiveBookId);
+                return (
+                    <RSVPReader
+                        initialText={initialRSVPText}
+                        title={chapterTitle || `Chapter ${currentSpineIndex + 1}`}
+                        onClose={() => setShowRSVP(false)}
+                        onNextChunk={handleRSVPNext}
+                        onPrevChunk={handleRSVPPrev}
+                        initialWordIndex={savedProgress?.chunkIndex === currentSpineIndex ? savedProgress.wordIndex : 0}
+                        initialWpm={savedProgress?.wpm}
+                        initialFontSize={savedProgress?.fontSize}
+                        onPositionChange={(pos) => updateRsvpProgress(effectiveBookId, {
+                            chunkIndex: currentSpineIndex,
+                            wordIndex: pos.wordIndex,
+                            wpm: pos.wpm,
+                            fontSize: pos.fontSize
+                        })}
+                    />
+                );
+            })()}
+        </>
     );
 }

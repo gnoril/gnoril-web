@@ -12,6 +12,7 @@ export interface AnnotationRect {
 }
 
 export interface Annotation {
+    id?: string;
     cfiRange: string;
     type: AnnotationType;
     style?: HighlightStyle;

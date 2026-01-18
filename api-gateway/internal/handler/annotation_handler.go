@@ -2,10 +2,12 @@ package handler
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
+	"google.golang.org/protobuf/encoding/protojson"
 
 	"gnoril/api-gateway/internal/auth"
 	"gnoril/api-gateway/internal/client"
@@ -28,8 +30,14 @@ func (h *AnnotationHandler) CreateAnnotation(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, `{"error": "failed to read request body"}`, http.StatusBadRequest)
+		return
+	}
+
 	var req pb.CreateAnnotationRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := protojson.Unmarshal(body, &req); err != nil {
 		http.Error(w, `{"error": "invalid request body"}`, http.StatusBadRequest)
 		return
 	}

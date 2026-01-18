@@ -145,14 +145,27 @@ func (m *Middleware) Authenticate(next http.Handler) http.Handler {
 
 	// 1. Return the middleware chain
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// A. BFF Support: Inject Token from Cookie if Header is missing
+		// A. BFF Support & WebSocket Support: Inject Token from Cookie or Query Param if Header is missing
 		if r.Header.Get("Authorization") == "" {
-			cookie, err := r.Cookie("gnoril_session")
-			if err == nil && cookie.Value != "" {
-				slog.Info("Injecting token from cookie", "cookieLen", len(cookie.Value))
-				r.Header.Set("Authorization", "Bearer "+cookie.Value)
+			// 1. Try Query Param (common for WebSockets)
+			queryToken := r.URL.Query().Get("token")
+			if queryToken == "" {
+				queryToken = r.URL.Query().Get("access_token")
+			}
+
+			if queryToken != "" {
+				// Don't log full token, just existence
+				slog.Info("Injecting token from query param")
+				r.Header.Set("Authorization", "Bearer "+queryToken)
 			} else {
-				slog.Warn("No gnoril_session cookie found", "err", err)
+				// 2. Try Cookie
+				cookie, err := r.Cookie("gnoril_session")
+				if err == nil && cookie.Value != "" {
+					slog.Info("Injecting token from cookie", "cookieLen", len(cookie.Value))
+					r.Header.Set("Authorization", "Bearer "+cookie.Value)
+				} else {
+					slog.Warn("No authorization found in header, query, or cookie")
+				}
 			}
 		} else {
 			slog.Info("Authorization header already present")

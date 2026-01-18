@@ -75,6 +75,7 @@ export async function updateReadingProgress(bookId: string, progress: {
     current_cfi: string;
     progress_percent: number;
     scale: number;
+    rsvp_progress_json?: string;
 }) {
     const response = await fetchWithAuth(`/books/${bookId}/progress`, {
         method: 'PUT',

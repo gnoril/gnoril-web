@@ -6,6 +6,7 @@ import './App.css';
 
 import { useEffect } from 'react';
 import { useAuthStore } from '@/stores/authStore';
+import { UnifiedSyncProvider } from '@/contexts/UnifiedSyncContext';
 
 function App() {
   const checkAuth = useAuthStore(state => state.checkAuth);
@@ -38,76 +39,78 @@ function App() {
   return (
     <TooltipProvider>
       <div className="app-container">
-        <Routes>
-          {/* Auth Callback Route */}
-          <Route path="/auth/token" element={<AuthCallback />} />
+        <UnifiedSyncProvider>
+          <Routes>
+            {/* Auth Callback Route */}
+            <Route path="/auth/token" element={<AuthCallback />} />
 
-          {/* Dashboard - redirects here after login */}
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <Library />
-              </ProtectedRoute>
-            }
-          />
+            {/* Dashboard - redirects here after login */}
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <Library />
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Home / Library - Protected */}
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <Library />
-              </ProtectedRoute>
-            }
-          />
+            {/* Home / Library - Protected */}
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <Library />
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Library Sub-routes */}
-          <Route
-            path="/notes"
-            element={
-              <ProtectedRoute>
-                <Library />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/highlights"
-            element={
-              <ProtectedRoute>
-                <Library />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/processing"
-            element={
-              <ProtectedRoute>
-                <Library />
-              </ProtectedRoute>
-            }
-          />
+            {/* Library Sub-routes */}
+            <Route
+              path="/notes"
+              element={
+                <ProtectedRoute>
+                  <Library />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/highlights"
+              element={
+                <ProtectedRoute>
+                  <Library />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/processing"
+              element={
+                <ProtectedRoute>
+                  <Library />
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Book Reader - Protected, handles all /book/:bookId/* routes */}
-          <Route
-            path="/book/:bookId/*"
-            element={
-              <ProtectedRoute>
-                <BookReader />
-              </ProtectedRoute>
-            }
-          />
+            {/* Book Reader - Protected, handles all /book/:bookId/* routes */}
+            <Route
+              path="/book/:bookId/*"
+              element={
+                <ProtectedRoute>
+                  <BookReader />
+                </ProtectedRoute>
+              }
+            />
 
-          {/* Fallback to library (protected) */}
-          <Route
-            path="*"
-            element={
-              <ProtectedRoute>
-                <Library />
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
+            {/* Fallback to library (protected) */}
+            <Route
+              path="*"
+              element={
+                <ProtectedRoute>
+                  <Library />
+                </ProtectedRoute>
+              }
+            />
+          </Routes>
+        </UnifiedSyncProvider>
       </div>
     </TooltipProvider>
   );

@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
+import 'react-pdf/dist/Page/TextLayer.css';
+import 'react-pdf/dist/Page/AnnotationLayer.css';
 import { FiChevronLeft, FiChevronRight, FiZoomIn, FiZoomOut } from 'react-icons/fi';
 import { Button } from './ui/button';
 import { ReaderHeader } from './reader/ReaderHeader';
@@ -10,29 +13,22 @@ import { TOCSidebar } from './reader/TOCSidebar';
 import type { TOCItem } from '@/types';
 import type { SidebarState } from '@/types/reader';
 
-import type { StoredBook } from '@/utils/storage';
 import { useBookStore } from '@/stores';
 import type { Annotation } from '@/stores';
+import { useUnifiedSyncContext } from '@/contexts/UnifiedSyncContext';
 import { SelectionMenu } from './reader/SelectionMenu';
 import { NotePopup } from './reader/NotePopup';
+import { RSVPReader } from './reader/RSVPReader';
 import { LinkConfirmDialog } from './reader/LinkConfirmDialog';
 
-// Import required styles for react-pdf
-import 'react-pdf/dist/Page/TextLayer.css';
-import 'react-pdf/dist/Page/AnnotationLayer.css';
-
-// Configure PDF.js worker using Vite's ?url import suffix
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+// Configure PDF Worker
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-
-
-
 interface PdfReaderProps {
-    data: ArrayBuffer;
+    data: any;
     onClose: () => void;
-    availableBooks?: StoredBook[];
-    bookId: string;
-    onSwitchBook?: (bookId: string, context?: { type: 'note' | 'highlight'; id?: string }) => void;
+    availableBooks?: { id: string; title: string; lastOpened: number; author?: string; isbn?: string; coverImage?: string }[];
+    bookId?: string;
+    onSwitchBook?: (bookId: string) => void;
     sidebarState?: SidebarState;
     onOpenChat?: (sessionId?: string) => void;
     onOpenNotes?: (noteId?: string) => void;
@@ -44,9 +40,7 @@ interface PdfReaderProps {
     onProgressChange?: (progress: number) => void;
 }
 
-
-
-export function PdfReader({
+export default function PdfReader({
     data,
     onClose,
     availableBooks = [],
@@ -56,25 +50,228 @@ export function PdfReader({
     onOpenChat,
     onOpenNotes,
     onOpenToc,
-    onOpenHighlights,
+
     onCloseSidebar,
     onChatSessionChange,
     onNoteChange,
     onProgressChange
 }: PdfReaderProps) {
+    // State initialization
     const [numPages, setNumPages] = useState<number>(0);
-    const [currentPage, setCurrentPage] = useState(1);
+    const [currentPage, setCurrentPage] = useState<number>(1);
     const [scale, setScale] = useState(1.0);
     const [title, setTitle] = useState('PDF Document');
     const [sidebarWidth, setSidebarWidth] = useState(() => typeof window !== 'undefined' ? window.innerWidth * 0.45 : 400);
 
+    const [toc, setToc] = useState<TOCItem[]>([]);
+    const books = useBookStore(state => state.books);
+    const annotations = bookId && books[bookId] ? books[bookId].annotations : [];
+    const [activeAnnotation, setActiveAnnotation] = useState<{ x: number; y: number; data: Annotation } | null>(null);
     const [selectionMenu, setSelectionMenu] = useState<{ x: number, y: number, text: string, rects: { x: number; y: number; w: number; h: number }[] } | null>(null);
     const [selectedSegments, setSelectedSegments] = useState<{ text: string; cfiRange: string }[]>([]);
-    const [activeAnnotation, setActiveAnnotation] = useState<{ x: number; y: number; data: Annotation } | null>(null);
-    const [containerWidth, setContainerWidth] = useState<number>();
-    const [toc, setToc] = useState<TOCItem[]>([{ id: 'loading', label: 'Loading TOC...', href: '#' }]);
     const [pendingLink, setPendingLink] = useState<string | null>(null);
+    const [containerWidth, setContainerWidth] = useState<number>(800);
+
+    // RSVP State
+    const [pdfDocument, setPdfDocument] = useState<any>(null);
+    const [showRSVP, setShowRSVP] = useState(false);
+    const [initialRSVPText, setInitialRSVPText] = useState("");
+
     const containerRef = useRef<HTMLDivElement>(null);
+    const isChatOpen = sidebarState?.type === 'chat' || sidebarState?.type === 'notes' || sidebarState?.type === 'highlights';
+
+    // Unified Sync Context
+    const { send, connected } = useUnifiedSyncContext();
+    const { updateAnnotation, getRsvpProgress, updateRsvpProgress, updateReadingProgress } = useBookStore();
+
+    // Subscribe to reactive reading progress
+    const storedProgress = useBookStore(state => bookId ? state.books[bookId]?.readingProgress : undefined);
+
+    // Track meaningful interaction/restoration
+    const [hasRestored, setHasRestored] = useState(false);
+    const lastSyncedCfi = useRef<string | null>(null);
+    const pendingUpdateCfi = useRef<string | null>(null);
+    const lastProcessedCfi = useRef<string | null>(null); // To detect actual store updates vs re-renders from local nav
+
+    // Reset restoration state when switching books
+    useEffect(() => {
+        setHasRestored(false);
+        lastSyncedCfi.current = null;
+        pendingUpdateCfi.current = null;
+        lastProcessedCfi.current = null;
+    }, [bookId]);
+
+    // Restore initial progress on mount or when data becomes available
+    useEffect(() => {
+        if (bookId && numPages > 0 && !hasRestored) {
+            // If we have stored progress, attempt restore
+            if (storedProgress?.currentCfi) {
+                const savedPage = parseInt(storedProgress.currentCfi, 10);
+                if (!isNaN(savedPage) && savedPage > 0 && savedPage <= numPages) {
+                    console.log('Restoring PDF progress to:', savedPage);
+                    // Mark as synced to avoid echoing initial restore
+                    lastSyncedCfi.current = storedProgress.currentCfi;
+                    lastProcessedCfi.current = storedProgress.currentCfi;
+                    setCurrentPage(savedPage);
+                    setHasRestored(true);
+                }
+            }
+            // If storedProgress is loaded but empty (new book), we can mark as restored
+            else if (storedProgress) {
+                setHasRestored(true);
+            }
+        }
+    }, [bookId, numPages, storedProgress, hasRestored]);
+
+    // Live Sync: React to remote progress updates
+    useEffect(() => {
+        if (!storedProgress || !hasRestored || !bookId) return;
+
+        // Ignore if the store value hasn't actually changed (prevents local nav from triggering "sync" against old store data)
+        if (storedProgress.currentCfi === lastProcessedCfi.current) {
+            return;
+        }
+        lastProcessedCfi.current = storedProgress.currentCfi;
+
+        const remotePage = parseInt(storedProgress.currentCfi, 10);
+
+        // If we have a pending update (we just moved), ignore incoming unless it matches our move (confirmation)
+        if (pendingUpdateCfi.current) {
+            if (storedProgress.currentCfi === pendingUpdateCfi.current) {
+                // Confirmation received, clear pending
+                pendingUpdateCfi.current = null;
+            } else {
+                console.log('Ignoring remote sync (waiting for confirmation):', remotePage, 'Pending:', pendingUpdateCfi.current);
+                return;
+            }
+        }
+
+        // Sync if remote page follows valid format and is different from current
+        if (!isNaN(remotePage) && remotePage > 0 && remotePage <= numPages && remotePage !== currentPage) {
+            console.log('Syncing PDF from remote:', remotePage);
+            lastSyncedCfi.current = storedProgress.currentCfi;
+            setCurrentPage(remotePage);
+        }
+    }, [storedProgress, hasRestored, bookId, numPages, currentPage]);
+
+    useEffect(() => {
+        if (containerRef.current) {
+            const observer = new ResizeObserver(entries => {
+                if (entries[0]) setContainerWidth(entries[0].contentRect.width);
+            });
+            observer.observe(containerRef.current);
+            return () => observer.disconnect();
+        }
+    }, []);
+
+    // Placeholder Handlers (Minimal Implementation to pass build)
+    const handleSaveHighlight = (color: string) => {
+        if (!selectionMenu) return;
+        const annot: Annotation = {
+            cfiRange: `${currentPage}-${Date.now()}`,
+            type: 'highlight',
+            color,
+            text: selectionMenu.text,
+            rects: selectionMenu.rects,
+            style: 'background',
+            chapter: `Page ${currentPage}`
+        };
+
+        if (connected && bookId) {
+            send({ type: 'create', entity: 'annotation', bookId, data: { ...annot, rectsJson: JSON.stringify(annot.rects) } });
+        } else {
+            console.warn("WS disconnected");
+        }
+        setSelectionMenu(null);
+    };
+
+    const handleSaveNote = (note: string, color: string) => {
+        if (!selectionMenu) return;
+        const annot: Annotation = {
+            cfiRange: `${currentPage}-${Date.now()}`,
+            type: 'note',
+            color,
+            text: selectionMenu.text,
+            rects: selectionMenu.rects,
+            note,
+            style: 'background',
+            chapter: `Page ${currentPage}`
+        };
+
+        if (connected && bookId) {
+            send({ type: 'create', entity: 'annotation', bookId, data: { ...annot, rectsJson: JSON.stringify(annot.rects) } });
+        } else {
+            console.warn("WS disconnected");
+        }
+        setSelectionMenu(null);
+    };
+
+    const handleDeleteAnnotation = () => {
+        if (!activeAnnotation) return;
+        if (connected && activeAnnotation.data.id && bookId) {
+            send({ type: 'delete', entity: 'annotation', bookId, entityId: activeAnnotation.data.id });
+        } else {
+            console.warn("WS disconnected");
+        }
+        setActiveAnnotation(null);
+    };
+
+    const handleEditAnnotation = (note: string) => {
+        if (!activeAnnotation) return;
+
+        // Optimistic local update
+        updateAnnotation(bookId || 'temp', activeAnnotation.data.cfiRange, { note });
+
+        // Lookup fresh ID from store since activeAnnotation state might be stale
+        const freshAnnotation = annotations.find(a => a.cfiRange === activeAnnotation.data.cfiRange);
+        const realId = freshAnnotation?.id || activeAnnotation.data.id;
+
+        // Send to server if connected and check for ID to ensure it's not a temp/offline one
+        if (connected && realId && bookId) {
+            send({
+                type: 'update',
+                entity: 'annotation',
+                bookId,
+                entityId: realId,
+                data: { note }
+            });
+        }
+    };
+
+    const handleColorChange = (color: string) => {
+        if (!activeAnnotation) return;
+        updateAnnotation(bookId || 'temp', activeAnnotation.data.cfiRange, { color });
+
+        const freshAnnotation = annotations.find(a => a.cfiRange === activeAnnotation.data.cfiRange);
+        const realId = freshAnnotation?.id || activeAnnotation.data.id;
+
+        if (connected && realId && bookId) {
+            send({
+                type: 'update',
+                entity: 'annotation',
+                bookId,
+                entityId: realId,
+                data: { color }
+            });
+        }
+    };
+
+    const handleAddToChat = () => {
+        if (!selectionMenu) return;
+        setSelectedSegments(prev => [...prev, { text: selectionMenu.text, cfiRange: selectionMenu.text.substring(0, 10) }]);
+        if (onOpenChat) onOpenChat();
+        setSelectionMenu(null);
+    };
+
+    const handleContainerClick = () => {
+        // Don't clear if user just made a selection (mouseup will handle it)
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed && selection.toString().trim()) {
+            return; // User is selecting text, don't clear
+        }
+        setSelectionMenu(null);
+        setActiveAnnotation(null);
+    };
 
     const handleLinkConfirm = () => {
         if (pendingLink) {
@@ -83,193 +280,96 @@ export function PdfReader({
         }
     };
 
-    const handleContainerClick = (e: React.MouseEvent) => {
-        const target = e.target as HTMLElement;
-        const link = target.closest('a');
-        if (link) {
-            const href = link.getAttribute('href');
-            if (href && (href.startsWith('http') || href.startsWith('mailto'))) {
-                e.preventDefault();
-                setPendingLink(href);
-            }
-        }
+    const handleViewModeChange = (mode: string) => {
+        if (mode === 'chat' && onOpenChat) onOpenChat();
+        if (mode === 'notes' && onOpenNotes) onOpenNotes();
     };
 
-
-    // Store hooks
-    const { updateReadingProgress, addAnnotation, deleteAnnotation, updateAnnotation, books } = useBookStore();
-    const storedBookData = books[bookId];
-    const annotations = storedBookData?.annotations || [];
-
-    // Load progress
-    useEffect(() => {
-        const progress = storedBookData?.readingProgress;
-        if (progress?.currentCfi) {
-            const page = parseInt(progress.currentCfi);
-            if (!isNaN(page) && page > 0) {
-                setCurrentPage(page);
-            }
-        }
-        if (progress?.scale) {
-            setScale(progress.scale);
-        }
-    }, [bookId]); // Run once per book to restore position
-
-    // Save progress
-    useEffect(() => {
-        if (currentPage > 0) {
-            const pct = numPages > 0 ? Math.round((currentPage / numPages) * 100) : 0;
-            updateReadingProgress(bookId, currentPage.toString(), scale, pct);
-        }
-    }, [currentPage, scale, bookId, updateReadingProgress, numPages]);
-
-    // Container Resize Observer
-    useEffect(() => {
-        if (!containerRef.current) return;
-        const observer = new ResizeObserver(entries => {
-            const entry = entries[0];
-            if (entry) {
-                // Use contentRect.width but subtract a small buffer for scrollbar prevention/padding
-                setContainerWidth(entry.contentRect.width - 40); // 40px margin (20px each side) matches CSS margin
-            }
-        });
-        observer.observe(containerRef.current);
-        return () => observer.disconnect();
-    }, []);
-
-    // Selection Handler
+    // Text Selection Handler
     useEffect(() => {
         const handleMouseUp = (e: MouseEvent) => {
-            // Check if clicking inside selection menu
-            if (e.target instanceof HTMLElement && e.target.closest('#selection-menu')) return;
-
             const selection = window.getSelection();
-            if (!selection || selection.isCollapsed) {
-                setSelectionMenu(null);
+            if (!selection || selection.isCollapsed || !selection.toString().trim()) {
                 return;
             }
 
-            // Verify selection is within PDF container
-            const container = document.querySelector('.react-pdf__Document');
-            if (container && container.contains(selection.anchorNode)) {
-                const range = selection.getRangeAt(0);
-                const rect = range.getBoundingClientRect();
+            const text = selection.toString().trim();
+            const range = selection.getRangeAt(0);
+            const rects = Array.from(range.getClientRects());
 
-                // Calculate persistent rects relative to Page immediately
-                let persistentRects: { x: number; y: number; w: number; h: number }[] = [];
-                const clientRects = range.getClientRects();
-                const pageElement = document.querySelector('.react-pdf__Page');
-                if (pageElement) {
-                    const pageRect = pageElement.getBoundingClientRect();
-                    for (let i = 0; i < clientRects.length; i++) {
-                        const r = clientRects[i];
-                        persistentRects.push({
-                            x: ((r.left - pageRect.left) / pageRect.width) * 100,
-                            y: ((r.top - pageRect.top) / pageRect.height) * 100,
-                            w: (r.width / pageRect.width) * 100,
-                            h: (r.height / pageRect.height) * 100
-                        });
-                    }
-                }
+            if (rects.length === 0) return;
 
-                setSelectionMenu({
-                    x: rect.left + rect.width / 2,
-                    y: rect.top,
-                    text: selection.toString(),
-                    rects: persistentRects
-                });
-            } else {
-                setSelectionMenu(null);
-            }
+            // Get container rect for relative positioning
+            const container = containerRef.current;
+            if (!container) return;
+            const containerRect = container.getBoundingClientRect();
+
+            // Convert to percentage positions relative to container
+            const relativeRects = rects.map(rect => ({
+                x: ((rect.left - containerRect.left) / containerRect.width) * 100,
+                y: ((rect.top - containerRect.top) / containerRect.height) * 100,
+                w: (rect.width / containerRect.width) * 100,
+                h: (rect.height / containerRect.height) * 100
+            }));
+
+            // Position menu at mouse location
+            setSelectionMenu({
+                x: e.clientX,
+                y: e.clientY,
+                text,
+                rects: relativeRects
+            });
         };
 
         document.addEventListener('mouseup', handleMouseUp);
         return () => document.removeEventListener('mouseup', handleMouseUp);
-    }, []);
+    }, [currentPage]);
 
-    const handleSaveHighlight = (color: string, style: 'background' | 'text' | 'underline' | 'strike') => {
-        if (selectionMenu) {
-            addAnnotation(bookId, {
-                cfiRange: `${currentPage}-${Date.now()}`,
-                type: 'highlight',
-                color: color,
-                style: style,
-                text: selectionMenu.text,
-                chapter: `Page ${currentPage}`,
-                rects: selectionMenu.rects
-            });
-            setSelectionMenu(null);
-            window.getSelection()?.removeAllRanges();
+    // Helper to get text from a page
+    const getPageText = async (pageArg: number): Promise<string | null> => {
+        if (!pdfDocument || pageArg < 1 || pageArg > numPages) return null;
+        try {
+            const page = await pdfDocument.getPage(pageArg);
+            const content = await page.getTextContent();
+            return content.items.map((item: any) => item.str).join(' ');
+        } catch (e) {
+            console.error("Failed to extract text", e);
+            return null;
         }
     };
 
-    const handleSaveNote = (note: string, color: string) => {
-        if (selectionMenu) {
-            addAnnotation(bookId, {
-                cfiRange: `${currentPage}-${Date.now()}`,
-                type: 'note',
-                color: color,
-                style: 'background',
-                text: selectionMenu.text,
-                note: note,
-                chapter: `Page ${currentPage}`,
-                rects: selectionMenu.rects
-            });
-            setSelectionMenu(null);
-            window.getSelection()?.removeAllRanges();
+    const handleRSVPNext = async () => {
+        const nextPageNum = currentPage + 1;
+        if (nextPageNum > numPages) return null;
+
+        setCurrentPage(nextPageNum);
+        return await getPageText(nextPageNum);
+    };
+
+    const handleRSVPPrev = async () => {
+        const prevPageNum = currentPage - 1;
+        if (prevPageNum < 1) return null;
+
+        setCurrentPage(prevPageNum);
+        return await getPageText(prevPageNum);
+    };
+
+    const handleToggleRSVP = async () => {
+        if (!showRSVP) {
+            // Open: Fetch current page text first
+            const text = await getPageText(currentPage);
+            if (text) {
+                setInitialRSVPText(text);
+                setShowRSVP(true);
+            }
+        } else {
+            setShowRSVP(false);
         }
-    };
-
-    const handleAddToChat = () => {
-        if (selectionMenu) {
-            setSelectedSegments(prev => [...prev, { text: selectionMenu.text, cfiRange: `${currentPage}-${Date.now()}` }]);
-            onOpenChat?.();
-            setSelectionMenu(null);
-            window.getSelection()?.removeAllRanges();
-        }
-    };
-
-    const handleDeleteAnnotation = () => {
-        if (!activeAnnotation) return;
-        deleteAnnotation(bookId, activeAnnotation.data.cfiRange);
-        setActiveAnnotation(null);
-    };
-
-    const handleEditAnnotation = (note: string) => {
-        if (!activeAnnotation) return;
-        updateAnnotation(bookId, activeAnnotation.data.cfiRange, {
-            note,
-            type: note ? 'note' : 'highlight'
-        });
-        setActiveAnnotation(null);
-    };
-
-    const handleColorChange = (color: string) => {
-        if (!activeAnnotation) return;
-        updateAnnotation(bookId, activeAnnotation.data.cfiRange, { color });
-        setActiveAnnotation(prev => prev ? ({
-            ...prev,
-            data: { ...prev.data, color }
-        }) : null);
-    };
-
-    // Sidebar state
-    const isChatOpen = sidebarState?.type === 'chat' || sidebarState?.type === 'notes' || sidebarState?.type === 'highlights';
-
-    // Unused vars removed
-    // const currentSessionId = sidebarState?.type === 'chat' ? sidebarState.sessionId : undefined;
-    // const currentNoteId = sidebarState?.type === 'notes' ? sidebarState.noteId : undefined;
-    // const viewMode = (sidebarState?.type === 'notes' || sidebarState?.type === 'highlights') ? sidebarState.type : 'chat';
-
-    // View mode handler
-    const handleViewModeChange = (mode: 'chat' | 'notes' | 'highlights') => {
-        if (mode === 'chat') onOpenChat?.();
-        else if (mode === 'notes') onOpenNotes?.();
-        else if (mode === 'highlights') onOpenHighlights?.();
     };
 
     // Load PDF Metadata & TOC
     const onDocumentLoadSuccess = useCallback(async (pdf: any) => {
+        setPdfDocument(pdf);
         setNumPages(pdf.numPages);
         console.log('PDF Loaded. Pages:', pdf.numPages);
 
@@ -388,19 +488,46 @@ export function PdfReader({
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [numPages]); // numPages dependency for bounds check implicitly handled by setters
 
-
-
-
-
+    // Progress calc needed for effect below
     const progress = numPages > 0 ? Math.round((currentPage / numPages) * 100) : 0;
+
 
     // Report progress changes
     useEffect(() => {
-        if (progress > 0) {
-            onProgressChange?.(progress);
-        }
-    }, [progress, onProgressChange]);
+        if (progress > 0 && hasRestored && bookId) {
+            // Update local store immediately to prevent "sync revert"
+            updateReadingProgress(bookId, currentPage.toString(), scale, progress);
 
+            onProgressChange?.(progress);
+
+            const cfi = currentPage.toString();
+            // Only send if this is NOT a reflection of the last synced remote state
+            if (cfi !== lastSyncedCfi.current) {
+                if (connected) {
+                    send({
+                        type: 'update',
+                        entity: 'progress',
+                        bookId,
+                        data: {
+                            progressPercent: progress,
+                            currentCfi: cfi,
+                            scale: scale
+                        }
+                    });
+                    // Mark this as our "last synced" state so we don't echo back our own echo (if server echoed)
+                    lastSyncedCfi.current = cfi;
+                    // Also mark as pending confirmation to block stale incoming messages
+                    pendingUpdateCfi.current = cfi;
+                    // Timeout safety
+                    setTimeout(() => {
+                        if (pendingUpdateCfi.current === cfi) {
+                            pendingUpdateCfi.current = null;
+                        }
+                    }, 5000);
+                }
+            }
+        }
+    }, [progress, onProgressChange, connected, send, hasRestored, currentPage, bookId, scale, updateReadingProgress]);
     return (
         <>
             <style>{`
@@ -434,13 +561,18 @@ export function PdfReader({
                     color: white;
                 }
                 
-                /* Ensure text layer aligns perfectly */
+                /* Ensure text layer aligns perfectly and is invisible but selectable */
                 .react-pdf__Page__textContent {
-                    opacity: 1 !important; /* Ensure selection is possible */
+                    opacity: 1 !important;
+                    color: transparent !important;
+                }
+                
+                .react-pdf__Page__textContent span {
+                    color: transparent !important;
                 }
 
                 :global(.dark) .react-pdf__Page__textContent {
-                    mix-blend-mode: screen; /* Helps with dark mode blending */
+                    mix-blend-mode: screen;
                 }
                 
                 /* Hide default scrollbars */
@@ -461,6 +593,7 @@ export function PdfReader({
                         onClose={onClose}
                         onToggleChat={() => isChatOpen ? onCloseSidebar?.() : onOpenChat?.()}
                         onToggleTOC={() => sidebarState?.type === 'toc' ? onCloseSidebar?.() : onOpenToc?.()}
+                        onToggleRSVP={handleToggleRSVP}
                         isChatOpen={!!isChatOpen}
                         isTocOpen={sidebarState?.type === 'toc'}
                         leftControls={
@@ -593,7 +726,7 @@ export function PdfReader({
                         isOpen={!!isChatOpen}
                         width={sidebarWidth}
                         onClose={onCloseSidebar ?? (() => { })}
-                        bookKey={bookId}
+                        bookKey={bookId || 'unknown_book'}
 
                         // Chat Props
                         currentSessionId={sidebarState?.sessionId || null}
@@ -644,8 +777,31 @@ export function PdfReader({
                     />
                 }
             />
+
+            {/* RSVP Reader Overlay */}
+            {showRSVP && bookId && (() => {
+                const savedProgress = getRsvpProgress(bookId);
+                return (
+                    <RSVPReader
+                        initialText={initialRSVPText}
+                        title={`Page ${currentPage}`}
+                        onClose={() => setShowRSVP(false)}
+                        onNextChunk={handleRSVPNext}
+                        onPrevChunk={handleRSVPPrev}
+                        initialWordIndex={savedProgress?.chunkIndex === currentPage ? savedProgress.wordIndex : 0}
+                        initialWpm={savedProgress?.wpm}
+                        initialFontSize={savedProgress?.fontSize}
+                        onPositionChange={(pos) => updateRsvpProgress(bookId, {
+                            chunkIndex: currentPage,
+                            wordIndex: pos.wordIndex,
+                            wpm: pos.wpm,
+                            fontSize: pos.fontSize
+                        })}
+                    />
+                );
+            })()}
         </>
     );
 }
 
-export default PdfReader;
+

@@ -17,6 +17,7 @@ import (
 	"gnoril/api-gateway/internal/handler"
 	"gnoril/api-gateway/internal/job"
 	"gnoril/api-gateway/internal/storage"
+	"gnoril/api-gateway/internal/ws"
 )
 
 func main() {
@@ -99,6 +100,10 @@ func main() {
 
 	fileHandler := handler.NewFileHandler(storageProvider)
 
+	// Initialize WebSocket Hub and Handler
+	wsHub := ws.NewHub()
+	unifiedWSHandler := handler.NewUnifiedWSHandler(wsHub, dlClient)
+
 	// Setup Router
 	r := chi.NewRouter()
 
@@ -161,6 +166,9 @@ func main() {
 		r.Route("/notes", func(r chi.Router) {
 			noteHandler.RegisterRoutes(r)
 		})
+
+		// WebSocket Routes for real-time sync
+		r.Get("/ws/sync", unifiedWSHandler.HandleConnection)
 
 		// Chat Routes
 		r.Route("/chat", func(r chi.Router) {
