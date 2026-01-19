@@ -17,8 +17,8 @@ Build the Zitadel image and push it to the registry.
 # Configure Docker Authentication
 gcloud auth configure-docker asia-south2-docker.pkg.dev
 
-# Build (from the zitadel directory)
-docker build -t asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/gnoril/zitadel:latest .
+# Build (from the auth-layer directory)
+docker build -t asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/gnoril/zitadel:latest ./auth-layer
 
 # Push
 docker push asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/gnoril/zitadel:latest
