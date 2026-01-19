@@ -51,6 +51,7 @@ jobs:
           DB_PASSWORD: password
           DB_NAME: gnoril_test
           DB_SSLMODE: disable
+          PORT: 50051
           DATA_LAYER_ADDR: localhost:50051
           # The service needs to start up before we test it.
           # We can run the server in background, or just use the e2e test to start it?
