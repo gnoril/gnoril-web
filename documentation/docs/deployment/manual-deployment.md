@@ -2,6 +2,26 @@
 
 This section provides manual deployment steps for all individual services in the Gnoril Core system.
 
+## Naming Conventions & Environments
+
+We maintain distinct naming conventions for our resources to ensure clarity and avoid conflicts.
+
+### Cloud Run Services
+We support multiple environments hosted on Cloud Run.
+
+| Environment | Suffix | Example Service Name | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Production** | *(None)* | `data-layer` | Live, user-facing traffic. |
+| **Staging** | `-staging` | `data-layer-staging` | Integration testing, pre-release validation. |
+
+### Artifact Registry Tags
+- `latest`: The current production-ready image.
+- `staging`: The current image deployed to the staging environment.
+- `sha-<commit-hash>`: Immutable reference to a specific commit.
+
+### Zones & Regions
+All services are currently deployed in the **`asia-south2`** region. Cloud Run automatically manages availability across zones.
+
 ## 1. Artifact Registry Setup
 
 First, ensure the Artifact Registry repository `gnoril` exists. This repository will store all container images.
