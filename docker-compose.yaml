@@ -201,9 +201,9 @@ services:
       - data-layer
     restart: always
 
-  # Gnoril Frontend (React + Vite)
-  gnoril:
-    build: ./gnoril
+  # Site (React + Vite)
+  site:
+    build: ./site
     ports:
       - "8090:80"
     volumes:
