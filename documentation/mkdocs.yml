@@ -33,6 +33,7 @@ nav:
       - General: setup/index.md
       - Auth Layer: setup/auth-layer.md
       - Data Layer: setup/data-layer.md
+      - Common Base: setup/common.md
   - Architecture:
       - Overview: architecture/overview.md
       - Decisions: architecture/decisions.md
