@@ -27,8 +27,13 @@ The base image is defined in `common/Dockerfile.base`. It performs the following
     -   `google-cloud-cpp[storage]` (GCS SDK)
 -   Clones header-only libraries like `SimSIMD` and `FP16`.
 
-## Usage in CI/CD
+## Local Usage
 
-While previously automated via GitHub Actions, the base image is now managed primarily as an infrastructure component. When dependencies in `common/Dockerfile.base` change, the image should be rebuilt and pushed to the Artifact Registry as `cpp-base:latest`.
+The base image is intended for **local development** and **build caching**. When building C++ services locally, using this base image ensures that you do not need to wait for heavy dependencies to re-compile every time you make a change to the service logic.
 
-Service developers can then rely on this stable foundation for rapid iteration.
+### How it optimizes local builds
+
+1. **Layer Sharing**: Docker identifies that multiple services (`cpp-indexer`, `cpp-search`) share the same base layers.
+2. **Persistence**: Once built locally, the base image remains in your local Docker registry, serving as a stable environment for all subsequent service builds.
+
+> **Note**: This base image is not part of the remote CI/CD pipeline and is not pushed to any Artifact Registry. It is strictly a tool to facilitate faster local iteration and consistent build environments across the development team.
