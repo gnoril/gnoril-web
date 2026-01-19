@@ -5,8 +5,8 @@ on:
     branches:
       - main
     paths:
-      - 'zitadel/**'
-      - '.github/workflows/deploy-zitadel.yaml'
+      - 'auth-layer/**'
+      - '.github/workflows/deploy-auth-layer.yaml'
   workflow_dispatch:
 
 env:
@@ -47,7 +47,7 @@ jobs:
           docker build \
             -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
             -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest \
-            ./zitadel
+            ./auth-layer
 
       - name: Push Docker Image
         run: |
