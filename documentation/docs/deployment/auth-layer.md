@@ -7,21 +7,9 @@ This documentation covers the step-by-step deployment of Zitadel on Google Cloud
 - **Region:** `asia-south2`
 - **Cloud SQL Instance:** `dev-postgres`
 
-## 1. Artifact Registry
 
-First, ensure the Artifact Registry repository exists.
 
-```bash
-# Check/Create Repository
-gcloud artifacts repositories create dev-auth \
-    --project=project-884dde1a-255d-4d73-af1 \
-    --repository-format=docker \
-    --location=asia-south2 \
-    --description="Zitadel Container Repository" \
-    || echo "Repository likely exists"
-```
-
-## 2. Pring & Push Container
+## 1. Build & Push Container
 
 Build the Zitadel image and push it to the registry.
 
@@ -30,13 +18,13 @@ Build the Zitadel image and push it to the registry.
 gcloud auth configure-docker asia-south2-docker.pkg.dev
 
 # Build (from the zitadel directory)
-docker build -t asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/dev-auth/zitadel:latest .
+docker build -t asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/gnoril/zitadel:latest .
 
 # Push
-docker push asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/dev-auth/zitadel:latest
+docker push asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/gnoril/zitadel:latest
 ```
 
-## 3. Database Setup
+## 2. Database Setup
 
 Ensure the Cloud SQL PostgreSQL database and user exist.
 
@@ -54,7 +42,9 @@ gcloud sql users create zitadel \
     --password=model_db_password
 ```
 
-## 4. Cloud Run: Dummy Deployment
+**Note:** You do not need to manually grant database permissions to the `zitadel` user. In Step 5, we provide the `postgres` (admin) credentials to Zitadel (handled automatically).
+
+## 3. Cloud Run: Dummy Deployment
 
 Deploy a dummy container first to establish the service and allow Load Balancer configuration.
 
@@ -67,14 +57,11 @@ gcloud run deploy zitadel \
     --port=8080
 ```
 
-## 5. Load Balancer & Routing
+## 4. Load Balancer & Routing
 
 Set up the Load Balancer to route traffic to the Cloud Run service.
 
-1.  **Reserve IP Address:**
-    ```bash
-    gcloud compute addresses create zitadel-ip --global --project=project-884dde1a-255d-4d73-af1
-    ```
+1.  **Reserve IP Address:** (Done in Manual Deployment Prerequisites)
 
 2.  **Create Serverless NEG:**
     ```bash
@@ -111,7 +98,7 @@ Set up the Load Balancer to route traffic to the Cloud Run service.
 5.  **Verify Domain:**
     Run `gcloud compute addresses describe zitadel-ip --global` to get the IP. Point your domain (A Record) to this IP.
 
-## 6. Final Deployment (Zitadel with Env Vars)
+## 5. Final Deployment (Zitadel with Env Vars)
 
 Update the Cloud Run service with the actual Zitadel image and the required environment variables.
 
@@ -121,7 +108,7 @@ Update the Cloud Run service with the actual Zitadel image and the required envi
 gcloud run deploy zitadel \
     --project=project-884dde1a-255d-4d73-af1 \
     --region=asia-south2 \
-    --image=asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/dev-auth/zitadel:latest \
+    --image=asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/gnoril/zitadel:latest \
     --add-cloudsql-instances=project-884dde1a-255d-4d73-af1:asia-south2:dev-postgres \
     --set-env-vars "^@^ZITADEL_DATABASE_POSTGRES_HOST=/cloudsql/project-884dde1a-255d-4d73-af1:asia-south2:dev-postgres,\
 ZITADEL_DATABASE_POSTGRES_PORT=5432,\
@@ -147,3 +134,5 @@ ZITADEL_DATABASE_POSTGRES_MAXIDLECONNS=0"
 **Important:**
 - Replace `your-cloud-run-service-url.run.app` with your actual Load Balancer domain or the Cloud Run URL.
 - Ensure the Cloud Run Service Account has the "Cloud SQL Client" IAM role.
+
+

@@ -30,7 +30,7 @@ func NewCloudRunJobScheduler() (*CloudRunJobScheduler, error) {
 
 	jobName := os.Getenv("BOOK_PROCESSOR_JOB_NAME")
 	if jobName == "" {
-		jobName = "book-processor"
+		jobName = "indexer"
 	}
 
 	ctx := context.Background()

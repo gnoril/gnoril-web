@@ -210,7 +210,7 @@ def process_job(job_id):
             from src.indexer_client import notify_indexer
             try:
                 base_path = file_path.rsplit('.', 1)[0]
-                chunks_path = f"gs://{gcs_bucket}/uploads/{job.user_id}/{book.id}/{book.id}_chunks.json"
+                chunks_path = f"gs://{gcs_bucket}/uploads/{job.user_id}/{book.id}/{book.id}`_chunks`.json"
                 embeddings_path = f"gs://{gcs_bucket}/uploads/{job.user_id}/{book.id}/{book.id}_chunk_embeddings.npy"
                 
                 notify_indexer(

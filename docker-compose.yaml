@@ -86,7 +86,7 @@ services:
       ZITADEL_CLIENT_ID: "353458918921338887"
       ZITADEL_PROJECT_ID: "353458623441010695"
       ZITADEL_KEY_PATH: "/app/zitadel-key.json"
-      BOOK_PROCESSOR_URL: "http://book-processor:8080"
+      BOOK_PROCESSOR_URL: "http://indexer:8080"
       AI_SERVICE_ADDR: "ai-service:50053"
     volumes:
       - ./api-gateway/internal/auth/353466493129719816.json:/app/zitadel-key.json
@@ -145,10 +145,10 @@ services:
       - ./python-cloud-function/main.py:/app/main.py
     restart: always
 
-  # Book Processor (Python Hybrid Service)
-  book-processor:
+  # Indexer (Python Hybrid Service)
+  indexer:
     build:
-      context: ./book-processor
+      context: ./indexer
       dockerfile: Dockerfile
     ports:
       - "8086:8080"
