@@ -1,19 +1,19 @@
-name: Build and Deploy Gnoril App
+name: Build and Deploy App
 
 on:
   push:
     branches:
       - main
     paths:
-      - 'gnoril/**'
-      - '.github/workflows/deploy-gnoril.yaml'
+      - 'app/**'
+      - '.github/workflows/deploy-app.yaml'
   workflow_dispatch:
 
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: asia-south2
   REPO_NAME: dev-auth
-  SERVICE_NAME: gnoril
+  SERVICE_NAME: app
   # The Service Account email
   SERVICE_ACCOUNT_EMAIL: github-actions-deployer@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com
   # The Provider String
@@ -47,7 +47,7 @@ jobs:
           docker build \
             -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
             -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest \
-            ./gnoril
+            ./app
 
       - name: Push Docker Image
         run: |
