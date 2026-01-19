@@ -1,4 +1,4 @@
 uploads/
 .env
-book-processor/.env
+indexer/.env
 cpp-indexer/data/
