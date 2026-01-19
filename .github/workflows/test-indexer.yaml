@@ -1,0 +1,104 @@
+name: Test Indexer
+
+on:
+  push:
+    branches:
+      - staging
+    paths:
+      - 'indexer/**'
+      - '.github/workflows/test-indexer.yaml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'indexer/**'
+      - '.github/workflows/test-indexer.yaml'
+
+jobs:
+  test-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: gnoril_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Start Data Layer
+        run: |
+          cd data-layer
+          go mod download
+          go build -o data-layer-app ./cmd/server/main.go
+          
+          # Start in background
+          export DB_HOST=localhost
+          export DB_PORT=5432
+          export DB_USER=postgres
+          export DB_PASSWORD=password
+          export DB_NAME=gnoril_test
+          export DB_SSLMODE=disable
+          export SEED_DATA=false
+          export PORT=50051
+          
+          ./data-layer-app > data-layer.log 2>&1 &
+          
+          # Wait for port
+          timeout 30s bash -c 'until echo > /dev/tcp/localhost/50051; do sleep 1; done'
+          echo "Data Layer started."
+
+      - name: Start Indexer
+        run: |
+          cd indexer
+          pip install -r requirements.txt
+          
+          # Start in background
+          export DATA_LAYER_ADDR=localhost:50051
+          export PORT=8080
+          export PYTHONPATH=$(pwd)
+          # Dummy key to avoid startup crash if any, though likely not checked until use
+          export GEMINI_API_KEY=dummy_key 
+          
+          python -m src.main > indexer.log 2>&1 &
+          
+          # Wait for port
+          timeout 30s bash -c 'until echo > /dev/tcp/localhost/8080; do sleep 1; done'
+          echo "Indexer started."
+
+      - name: Run Integration Test
+        run: |
+          cd indexer
+          export DATA_LAYER_ADDR=localhost:50051
+          export INDEXER_URL=http://localhost:8080
+          export PYTHONPATH=$(pwd)
+          
+          python tests/test_integration.py
+
+      - name: Show Logs on Failure
+        if: failure()
+        run: |
+          echo "=== DATA LAYER LOGS ==="
+          cat data-layer/data-layer.log
+          echo "=== INDEXER LOGS ==="
+          cat indexer/indexer.log
