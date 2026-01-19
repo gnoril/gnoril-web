@@ -118,33 +118,6 @@ services:
       - data-layer
     restart: always
 
-  # Python RAG Cloud Function
-  python-rag-function:
-    build: ./python-cloud-function
-    ports:
-      - "8081:8081"
-    env_file:
-      - ./python-cloud-function/.env
-    environment:
-      PORT: "8081"
-      DATA_DIR: "/app/hipporag_data"
-    # Override command for hot-reload during development
-    command: uvicorn main:app --host 0.0.0.0 --port 8081 --reload --reload-dir /app/src
-    deploy:
-      resources:
-        limits:
-          cpus: '2.0' # Limit to 2 CPU cores
-          memory: 4G # Maximum RAM allowed
-        reservations:
-          cpus: '0.5' # Minimum guaranteed CPU
-          memory: 1G # Minimum guaranteed RAM
-    volumes:
-      - ./python-cloud-function/oz_hipporag_index:/app/hipporag_data
-      # Mount source code for hot-reload
-      - ./python-cloud-function/src:/app/src
-      - ./python-cloud-function/main.py:/app/main.py
-    restart: always
-
   # Indexer (Python Hybrid Service)
   indexer:
     build:
