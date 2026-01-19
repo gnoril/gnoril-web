@@ -38,7 +38,6 @@ jobs:
         run: |
           cd indexer
           export PYTHONPATH=$(pwd)
-          # Dummy key for any initialization that might define it
-          export GEMINI_API_KEY=dummy_key
+          export GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
           
           pytest tests/test_unit.py
