@@ -59,7 +59,7 @@ jobs:
             --image=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest \
             --region=${{ env.REGION }} \
             --service-account=${{ env.SERVICE_ACCOUNT_EMAIL }} \
-            --set-env-vars=DATA_LAYER_ADDR=${{ secrets.DATA_LAYER_ADDR }},VECTOR_LAYER_ADDR=${{ secrets.VECTOR_LAYER_ADDR }},PYTHONUNBUFFERED=1,GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }} \
+            --set-env-vars=DATA_LAYER_ADDR=${{ secrets.DATA_LAYER_ADDR }},INDEX_LAYER_ADDR=${{ secrets.INDEX_LAYER_ADDR }},PYTHONUNBUFFERED=1,GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }} \
             --cpu=2 \
             --memory=4Gi \
             --timeout=3600 \
