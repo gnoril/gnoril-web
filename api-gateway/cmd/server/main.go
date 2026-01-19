@@ -64,7 +64,7 @@ func main() {
 		log.Println("Initializing HTTP Job Scheduler (development mode)...")
 		bookProcessorURL := os.Getenv("BOOK_PROCESSOR_URL")
 		if bookProcessorURL == "" {
-			bookProcessorURL = "http://book-processor:8080"
+			bookProcessorURL = "http://indexer:8080"
 		}
 		jobScheduler = job.NewHTTPJobScheduler(bookProcessorURL)
 		log.Println("HTTP Job Scheduler initialized successfully")

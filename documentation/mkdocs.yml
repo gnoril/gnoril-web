@@ -38,6 +38,12 @@ nav:
       - Database: schema/database.md
       - Knowledge Graph: schema/graph.md
   - API Reference: api/reference.md
+  - Testing: testing/testing.md
   - Deployment:
-      - Manual Deployment: deployment/zitadel-manual.md
+      - Manual Deployment: deployment/manual-deployment.md
+      - Auth Layer: deployment/auth-layer.md
+      - Data Layer: deployment/data-layer.md
+      - Indexer: deployment/indexer.md
+      - Cloud Tasks: deployment/cloud-tasks.md
+      - Testing Strategy: deployment/testing.md
       - CI/CD Pipeline: deployment/gcp-zitadel.md

@@ -5,7 +5,7 @@ This guide details how to deploy the custom Zitadel image to Google Cloud Run us
 ## Prerequisites
 
 1.  **Google Cloud Project**: A GCP project with billing enabled.
-2.  **Artifact Registry**: A Docker repository (e.g., `dev-auth`) created in your region.
+2.  **Artifact Registry**: A Docker repository (e.g., `gnoril`) created in your region.
 3.  **Cloud Run**: API enabled.
 
 ## Authentication: Workload Identity Federation
@@ -106,7 +106,7 @@ Update the `env` section in the workflow file with the full resource paths:
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: asia-south2 # Your region
-  REPO_NAME: dev-auth # Artifact Registry Repo Name
+  REPO_NAME: gnoril # Artifact Registry Repo Name
   SERVICE_NAME: zitadel
   
   # The Email of the Service Account created in Step 2

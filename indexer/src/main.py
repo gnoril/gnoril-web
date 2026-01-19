@@ -35,7 +35,7 @@ def health():
 def run_server():
     """Run in HTTP Server mode (for local dev)"""
     port = int(os.environ.get("PORT", 8080))
-    logger.info(f"Starting book-processor in SERVER mode on port {port}")
+    logger.info(f"Starting indexer in SERVER mode on port {port}")
     app.run(host='0.0.0.0', port=port)
 
 if __name__ == "__main__":
