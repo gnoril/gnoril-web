@@ -50,3 +50,21 @@ jobs:
         run: |
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:${{ github.sha }}
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:staging
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy ${{ env.SERVICE_NAME }} \
+            --image=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:staging \
+            --region=${{ env.REGION }} \
+            --service-account=${{ env.SERVICE_ACCOUNT_EMAIL }} \
+            --set-env-vars="DATA_LAYER_ADDR=${{ secrets.STAGING_DATA_LAYER_ADDR }},\
+INDEX_LAYER_ADDR=${{ secrets.STAGING_INDEX_LAYER_ADDR }},\
+RETRIEVAL_LAYER_ADDR=${{ secrets.STAGING_RETRIEVAL_LAYER_ADDR }},\
+GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }},\
+PORT=8080" \
+            --cpu=1 \
+            --memory=2Gi \
+            --timeout=300 \
+            --max-instances=5 \
+            --use-http2 \
+            --no-allow-unauthenticated
