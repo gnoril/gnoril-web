@@ -1,20 +1,21 @@
 
-name: Build and Push Gnoril UI
+
+name: Build and Push Site
 
 on:
   push:
     branches:
       - main
     paths:
-      - 'gnoril-ui/**'
-      - '.github/workflows/deploy-gnoril-ui.yaml'
+      - 'site/**'
+      - '.github/workflows/deploy-site.yaml'
   workflow_dispatch:
 
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: asia-south2
-  REPO_NAME: dev-auth
-  SERVICE_NAME: gnoril-ui
+  REPO_NAME: gnoril
+  SERVICE_NAME: site
   # The Service Account email you set up
   SERVICE_ACCOUNT_EMAIL: github-actions-deployer@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com
   # The Provider String you just generated
@@ -47,10 +48,11 @@ jobs:
           docker build \
             -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
             -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest \
-            ./gnoril-ui
+            ./site
 
 
       - name: Push Docker Image
         run: |
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest
+
