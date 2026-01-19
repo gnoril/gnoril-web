@@ -41,7 +41,9 @@ nav:
       - Database: schema/database.md
       - Knowledge Graph: schema/graph.md
   - API Reference: api/reference.md
-  - Testing: testing/testing.md
+  - Testing:
+      - Strategy: testing/testing.md
+      - Indexer: testing/indexer.md
   - Deployment:
       - Manual Deployment: deployment/manual-deployment.md
       - Auth Layer: deployment/auth-layer.md
