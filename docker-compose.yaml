@@ -153,7 +153,7 @@ services:
     ports:
       - "8086:8080"
     env_file:
-      - ./book-processor/.env
+      - ./indexer/.env
     environment:
       DATA_LAYER_ADDR: data-layer:50051
       CPP_INDEXER_ADDR: cpp-indexer:50052
