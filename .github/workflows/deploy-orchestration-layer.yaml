@@ -58,7 +58,7 @@ jobs:
             --region=${{ env.REGION }} \
             --service-account=${{ env.SERVICE_ACCOUNT_EMAIL }} \
             --set-env-vars="DATA_LAYER_ADDR=${{ secrets.STAGING_DATA_LAYER_ADDR }},\
-VECTOR_LAYER_ADDR=${{ secrets.STAGING_VECTOR_LAYER_ADDR }},\
+INDEX_LAYER_ADDR=${{ secrets.STAGING_INDEX_LAYER_ADDR }},\
 RETRIEVAL_LAYER_ADDR=${{ secrets.STAGING_RETRIEVAL_LAYER_ADDR }},\
 GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }},\
 PORT=8080" \
