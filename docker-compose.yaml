@@ -201,7 +201,20 @@ services:
       - data-layer
     restart: always
 
-  # Site (React + Vite)
+  # App (Frontend/Core App)
+  app:
+    build: ./app
+    ports:
+      - "8091:80"
+    volumes:
+      - ./uploads:/app/uploads:ro
+    environment:
+      - VITE_API_BASE_URL=/api
+    depends_on:
+      - api-gateway
+    restart: always
+
+  # Site (Landing/Docs Site)
   site:
     build: ./site
     ports:
