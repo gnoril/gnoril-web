@@ -1,0 +1,43 @@
+name: Test Ingestion Layer (Unit)
+
+on:
+  push:
+    branches:
+      - staging
+    paths:
+      - 'ingestion-layer/**'
+      - '.github/workflows/test-ingestion-layer.yaml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'ingestion-layer/**'
+      - '.github/workflows/test-ingestion-layer.yaml'
+
+jobs:
+  test-unit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Dependencies
+        run: |
+          cd ingestion-layer
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Run Unit Tests
+        run: |
+          cd ingestion-layer
+          export PYTHONPATH=$(pwd)
+          export GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+          
+          pytest tests/test_unit.py

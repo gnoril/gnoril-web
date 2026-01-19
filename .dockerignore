@@ -14,7 +14,7 @@ uploads/
 gnoril/node_modules
 gnoril/dist
 gnoril-ui
-cpp-indexer/data
-cpp-indexer/build
+index-layer/data
+index-layer/build
 python-cloud-function/hipporag_data
 postgres_data

@@ -28,9 +28,9 @@ func NewCloudRunJobScheduler() (*CloudRunJobScheduler, error) {
 		region = "asia-south2" // Default region
 	}
 
-	jobName := os.Getenv("BOOK_PROCESSOR_JOB_NAME")
+	jobName := os.Getenv("INGESTION_LAYER_JOB_NAME")
 	if jobName == "" {
-		jobName = "indexer"
+		jobName = "ingestion-layer"
 	}
 
 	ctx := context.Background()

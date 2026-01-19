@@ -15,12 +15,12 @@ import (
 )
 
 type ChatHandler struct {
-	dataLayer *client.DataLayerClient
-	aiService *client.AIServiceClient
+	dataLayer          *client.DataLayerClient
+	orchestrationLayer *client.OrchestrationLayerClient
 }
 
-func NewChatHandler(dataLayer *client.DataLayerClient, aiService *client.AIServiceClient) *ChatHandler {
-	return &ChatHandler{dataLayer: dataLayer, aiService: aiService}
+func NewChatHandler(dataLayer *client.DataLayerClient, orchestrationLayer *client.OrchestrationLayerClient) *ChatHandler {
+	return &ChatHandler{dataLayer: dataLayer, orchestrationLayer: orchestrationLayer}
 }
 
 func (h *ChatHandler) CreateChatSession(w http.ResponseWriter, r *http.Request) {
@@ -170,9 +170,9 @@ func (h *ChatHandler) StreamChat(w http.ResponseWriter, r *http.Request) {
 	// Get UserID from auth context
 	userID := auth.GetUserID(ctx)
 
-	// Call AI Service via gRPC stream
-	aiClient := pb.NewAIServiceClient(h.aiService.GetConnection())
-	stream, err := aiClient.StreamChat(ctx, &pb.StreamChatRequest{
+	// Call Orchestration Layer via gRPC stream
+	orchestrationClient := pb.NewAIServiceClient(h.orchestrationLayer.GetConnection())
+	stream, err := orchestrationClient.StreamChat(ctx, &pb.StreamChatRequest{
 		SessionId: req.SessionID,
 		UserQuery: req.Query,
 		BookId:    req.BookID,

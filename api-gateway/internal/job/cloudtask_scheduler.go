@@ -38,9 +38,9 @@ func NewCloudTaskScheduler() (*CloudTaskScheduler, error) {
 		queueName = "book-processing"
 	}
 
-	bookProcessorURL := os.Getenv("BOOK_PROCESSOR_URL")
+	bookProcessorURL := os.Getenv("INGESTION_LAYER_URL")
 	if bookProcessorURL == "" {
-		return nil, fmt.Errorf("BOOK_PROCESSOR_URL environment variable is required for Cloud Tasks")
+		return nil, fmt.Errorf("INGESTION_LAYER_URL environment variable is required for Cloud Tasks")
 	}
 
 	serviceAccountEmail := os.Getenv("CLOUD_TASKS_SERVICE_ACCOUNT")
