@@ -1,0 +1,496 @@
+syntax = "proto3";
+
+package gnoril.datalayer.v1;
+
+option go_package = "gnoril/data-layer/pkg/api/v1;datalayerv1";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/empty.proto";
+
+service DataLayerService {
+  // Users
+  rpc GetUser(GetUserRequest) returns (User);
+  rpc CreateUser(CreateUserRequest) returns (User);
+  rpc UpdateUser(UpdateUserRequest) returns (User);
+  rpc AddUserTokens(AddUserTokensRequest) returns (User);
+
+  // Books
+  rpc GetBook(GetBookRequest) returns (Book);
+  rpc ListBooks(ListBooksRequest) returns (ListBooksResponse);
+  rpc CreateBook(CreateBookRequest) returns (Book);
+  rpc DeleteBook(DeleteBookRequest) returns (google.protobuf.Empty);
+  
+  // Reading Progress
+  rpc UpdateReadingProgress(UpdateReadingProgressRequest) returns (ReadingProgress);
+  rpc GetReadingProgress(GetReadingProgressRequest) returns (ReadingProgress);
+  
+  // Annotations
+  rpc CreateAnnotation(CreateAnnotationRequest) returns (Annotation);
+  rpc ListAnnotations(ListAnnotationsRequest) returns (ListAnnotationsResponse);
+
+  // Notes (Standalone)
+  rpc CreateNote(CreateNoteRequest) returns (Note);
+  rpc ListNotes(ListNotesRequest) returns (ListNotesResponse);
+  rpc UpdateNote(UpdateNoteRequest) returns (Note);
+  rpc DeleteNote(DeleteNoteRequest) returns (google.protobuf.Empty);
+
+  // Chat
+  rpc CreateChatSession(CreateChatSessionRequest) returns (ChatSession);
+  rpc ListChatSessions(ListChatSessionsRequest) returns (ListChatSessionsResponse);
+  rpc CreateChatMessage(CreateChatMessageRequest) returns (ChatMessage);
+  rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse);
+
+  // Tags
+  rpc UpdateTagUsage(UpdateTagUsageRequest) returns (TagUsage);
+  rpc ListTopTags(ListTopTagsRequest) returns (ListTopTagsResponse);
+
+  // User Settings
+  rpc GetUserSettings(GetUserSettingsRequest) returns (UserSettings);
+  rpc UpdateUserSettings(UpdateUserSettingsRequest) returns (UserSettings);
+
+  // Processing Jobs
+  rpc CreateProcessingJob(CreateProcessingJobRequest) returns (ProcessingJob);
+  rpc GetProcessingJob(GetProcessingJobRequest) returns (ProcessingJob);
+  rpc UpdateProcessingJobStatus(UpdateProcessingJobStatusRequest) returns (ProcessingJob);
+}
+
+// --- Users ---
+
+message User {
+  string id = 1; // UUID
+  string email = 2;
+  string home_shard = 3;
+  string preferred_language = 4;
+  string tier = 5;
+  int64 used_tokens = 6;
+  int64 storage_used_bytes = 7;
+  int32 version = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  int64 allowed_tokens = 11;
+}
+
+message GetUserRequest {
+  string id = 1;
+}
+
+message CreateUserRequest {
+  string id = 1;
+  string email = 2;
+  string home_shard = 3;
+}
+
+message UpdateUserRequest {
+  string id = 1;
+  optional string preferred_language = 2;
+  optional string tier = 3;
+  int32 current_version = 4; // For Optimistic Locking
+}
+
+message AddUserTokensRequest {
+  string id = 1;
+  int64 tokens = 2;
+}
+
+// --- Books ---
+
+message Book {
+  string id = 1;
+  string user_id = 2;
+  string title = 3;
+  string author = 4;
+  string isbn = 5;
+  string cover_image_url = 6;
+  string file_url = 7;
+  string file_type = 8; // 'epub' or 'pdf'
+  int32 version = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp last_opened_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message GetBookRequest {
+  string id = 1;
+}
+
+message ListBooksRequest {
+  string user_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+  // Search filters
+  optional string title_contains = 4;
+  optional string author_contains = 5;
+  optional string file_type = 6;
+}
+
+message ListBooksResponse {
+  repeated Book books = 1;
+  string next_page_token = 2;
+}
+
+message CreateBookRequest {
+  string user_id = 1;
+  string title = 2;
+  string author = 3;
+  string file_url = 4;
+  string file_type = 5;
+}
+
+message DeleteBookRequest {
+  string id = 1;
+  string user_id = 2;
+}
+
+// --- Reading Progress ---
+
+message ReadingProgress {
+  string book_id = 1;
+  string user_id = 2;
+  string current_cfi = 3;
+  int32 progress_percent = 4;
+  float scale = 5;
+  google.protobuf.Timestamp last_read_at = 6;
+  int32 version = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message UpdateReadingProgressRequest {
+  string book_id = 1;
+  string user_id = 2;
+  string current_cfi = 3;
+  int32 progress_percent = 4;
+  float scale = 5;
+}
+
+message GetReadingProgressRequest {
+  string book_id = 1;
+  string user_id = 2;
+}
+
+// --- Annotations ---
+
+message Annotation {
+  string id = 1;
+  string book_id = 2;
+  string user_id = 3;
+  string cfi_range = 4;
+  string type = 5; // 'highlight', 'note'
+  string style = 6;
+  string color = 7;
+  string text = 8;
+  string note = 9;
+  string chapter_title = 10;
+  string rects_json = 11; // JSON string for PDF highlight coordinates
+  int32 version = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+}
+
+message CreateAnnotationRequest {
+  string book_id = 1;
+  string user_id = 2;
+  string cfi_range = 3;
+  string type = 4;
+  string color = 5;
+  string text = 6;
+  string note = 7;
+  string rects_json = 8;
+}
+
+message ListAnnotationsRequest {
+  string book_id = 1;
+  string user_id = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+  // Filters
+  optional string type = 5; // 'highlight' or 'note'
+  optional string color = 6;
+}
+
+message ListAnnotationsResponse {
+  repeated Annotation annotations = 1;
+  string next_page_token = 2;
+}
+
+// --- Notes ---
+
+message Note {
+  string id = 1;
+  string book_id = 2;
+  string user_id = 3;
+  string title = 4;
+  string content = 5;
+  int32 version = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message CreateNoteRequest {
+  string book_id = 1;
+  string user_id = 2;
+  string title = 3;
+  string content = 4;
+}
+
+message ListNotesRequest {
+  string book_id = 1;
+  string user_id = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+  // Filters
+  optional string title_contains = 5;
+}
+
+message ListNotesResponse {
+  repeated Note notes = 1;
+  string next_page_token = 2;
+}
+
+message UpdateNoteRequest {
+  string id = 1;
+  string title = 2;
+  string content = 3;
+}
+
+message DeleteNoteRequest {
+  string id = 1;
+}
+
+// --- Chat ---
+
+message ChatSession {
+  string id = 1;
+  string book_id = 2;
+  string user_id = 3;
+  string title = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message CreateChatSessionRequest {
+  string book_id = 1;
+  string user_id = 2;
+  string title = 3;
+}
+
+message ListChatSessionsRequest {
+  string book_id = 1;
+  string user_id = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+  optional string title_contains = 5;
+}
+
+message ListChatSessionsResponse {
+  repeated ChatSession sessions = 1;
+  string next_page_token = 2;
+}
+
+message ChatMessage {
+  string id = 1;
+  string session_id = 2;
+  string role = 3; // 'user' or 'assistant'
+  string content = 4;
+  string refs_json = 5; // JSON string for references
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message CreateChatMessageRequest {
+  string session_id = 1;
+  string role = 2;
+  string content = 3;
+  string refs_json = 4;
+}
+
+message ListChatMessagesRequest {
+  string session_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListChatMessagesResponse {
+  repeated ChatMessage messages = 1;
+  string next_page_token = 2;
+}
+
+// --- Tags ---
+
+message TagUsage {
+  string user_id = 1;
+  string book_id = 2;
+  string tag = 3;
+  int32 count = 4;
+}
+
+message UpdateTagUsageRequest {
+  string user_id = 1;
+  string book_id = 2;
+  string tag = 3;
+  int32 increment_by = 4;
+}
+
+message ListTopTagsRequest {
+  string user_id = 1;
+  string book_id = 2; 
+  int32 limit = 3;
+}
+
+message ListTopTagsResponse {
+  repeated TagUsage tags = 1;
+}
+
+// --- User Settings ---
+
+message UserSettings {
+  string user_id = 1;
+  string theme = 2;
+  bool sidebar_collapsed = 3;
+  string reader_config_json = 4;
+  int32 version = 5;
+}
+
+message GetUserSettingsRequest {
+  string user_id = 1;
+}
+
+message UpdateUserSettingsRequest {
+  string user_id = 1;
+  string theme = 2;
+  optional bool sidebar_collapsed = 3;
+  string reader_config_json = 4;
+  int32 current_version = 5;
+}
+
+// --- Processing Jobs ---
+
+message ProcessingJob {
+  string id = 1;
+  string user_id = 2;
+  string file_url = 3;
+  string file_type = 4;
+  string title = 5;
+  string author = 6;
+  string status = 7; // 'pending', 'processing', 'completed', 'failed'
+  string book_id = 8;
+  string error_message = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  int64 tokens_used = 12;
+  string cost_breakdown_json = 13; // JSON with activity-level cost breakdown
+}
+
+message CreateProcessingJobRequest {
+  string user_id = 1;
+  string file_url = 2;
+  string file_type = 3;
+  string title = 4;
+  string author = 5;
+}
+
+message GetProcessingJobRequest {
+  string id = 1;
+}
+
+message UpdateProcessingJobStatusRequest {
+  string id = 1;
+  string status = 2;
+  optional string book_id = 3;
+  optional string error_message = 4;
+  optional int64 tokens_used = 5;
+  optional string cost_breakdown_json = 6;
+}
+
+// --- Graph Indexing Service (index-layer: write-only) ---
+
+service GraphIndexingService {
+  // Notify C++ to load and index a graph from file path
+  rpc IndexGraph(IndexGraphRequest) returns (IndexGraphResponse);
+}
+
+// --- Graph Search Service (retrieval-layer: read-only) ---
+
+service GraphSearchService {
+  // Search the indexed graph using vector similarity + graph traversal
+  rpc SearchGraph(SearchGraphRequest) returns (SearchGraphResponse);
+}
+
+// Request to index a graph from file
+message IndexGraphRequest {
+  string book_id = 1;
+  string user_id = 2;
+  string title = 3;
+  string graph_path = 4;           // Path to _graph.json file
+  string embeddings_path = 5;      // Path to _sentence_embeddings.npy file
+  int32 total_nodes = 6;
+  int32 total_edges = 7;
+  int32 vector_dimension = 8;      // e.g., 768
+}
+
+// Response after indexing
+message IndexGraphResponse {
+  bool success = 1;
+  int32 nodes_indexed = 2;
+  int32 edges_indexed = 3;
+  string error_message = 4;
+}
+
+// --- Graph Search ---
+
+// Request to search the graph
+message SearchGraphRequest {
+  string book_id = 1;
+  repeated float query_vector = 2;  // Embedding of user's question
+  int32 top_k = 3;                  // Number of initial vector matches (e.g., 5)
+  int32 graph_hops = 4;             // Depth of graph traversal (e.g., 1)
+}
+
+// Response with matched nodes and their connections
+message SearchGraphResponse {
+  repeated NodeResult nodes = 1;    // Matched nodes
+  repeated EdgeResult edges = 2;    // Connections between nodes
+}
+
+// A single node result
+message NodeResult {
+  string id = 1;                    // Node ID (e.g., "sent_42")
+  float score = 2;                  // Similarity score
+  string metadata_json = 3;         // Full metadata from LMDB
+}
+
+// A single edge result
+message EdgeResult {
+  string source = 1;                // Source node ID
+  string target = 2;                // Target node ID
+  string relation = 3;              // Relation type (e.g., "Sequence", "contains")
+}
+
+// --- AI Service (RAG & Chat) ---
+
+service AIService {
+  // RAG Chat Stream
+  rpc StreamChat(ChatRequest) returns (stream ChatResponse);
+  
+  // Utility: Generate Embeddings
+  rpc EmbedQuery(EmbedQueryRequest) returns (EmbedQueryResponse);
+}
+
+message ChatRequest {
+  string session_id = 1;
+  string user_query = 2;
+  string book_id = 3; // Context scope
+  repeated ChatMessage history = 4;
+}
+
+message ChatResponse {
+  string content_delta = 1; // Streamed token
+  repeated NodeResult references = 2; // Sent only in first/last chunk
+}
+
+message EmbedQueryRequest {
+  string text = 1;
+}
+
+message EmbedQueryResponse {
+  repeated float embedding = 1;
+}

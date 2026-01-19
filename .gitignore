@@ -1,4 +1,10 @@
 uploads/
 .env
-indexer/.env
-cpp-indexer/data/
+ingestion-layer/.env
+index-layer/data/
+retrieval-layer/data/
+*.db
+*.mdb
+index-layer/data/lmdb/data.mdb
+api-gateway/main
+api-gateway/server

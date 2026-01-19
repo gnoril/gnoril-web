@@ -428,7 +428,7 @@ message ListProcessingJobsResponse {
   repeated ProcessingJob jobs = 1;
 }
 
-// --- AI Service (RAG & Chat) ---
+// --- Orchestration Layer (RAG & Chat) ---
 
 service AIService {
   // RAG Chat Stream

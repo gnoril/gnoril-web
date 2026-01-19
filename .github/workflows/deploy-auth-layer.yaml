@@ -1,4 +1,4 @@
-name: Build and Deploy Zitadel
+name: Build and Deploy Auth Layer
 
 on:
   push:

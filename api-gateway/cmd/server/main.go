@@ -40,14 +40,14 @@ func main() {
 	}
 	log.Println("Auth Middleware initialized successfully")
 
-	// Initialize AI Service Client
-	log.Println("Initializing AI Service Client...")
-	aiClient, err := client.NewAIServiceClient()
+	// Initialize Orchestration Layer Client
+	log.Println("Initializing Orchestration Layer Client...")
+	orchestrationClient, err := client.NewOrchestrationLayerClient()
 	if err != nil {
-		log.Printf("Warning: Failed to connect to AI service: %v (chat streaming will not work)", err)
+		log.Printf("Warning: Failed to connect to orchestration layer: %v (chat streaming will not work)", err)
 	} else {
-		defer aiClient.Close()
-		log.Println("AI Service Client initialized successfully")
+		defer orchestrationClient.Close()
+		log.Println("Orchestration Layer Client initialized successfully")
 	}
 
 	// Initialize Job Scheduler
@@ -61,13 +61,13 @@ func main() {
 		jobScheduler = cloudTaskScheduler
 		log.Println("Cloud Task Scheduler initialized successfully")
 	} else {
-		log.Println("Initializing HTTP Job Scheduler (development mode)...")
-		bookProcessorURL := os.Getenv("BOOK_PROCESSOR_URL")
+		log.Println("Initializing HTTP Ingestion Layer Scheduler (development mode)...")
+		bookProcessorURL := os.Getenv("INGESTION_LAYER_URL")
 		if bookProcessorURL == "" {
-			bookProcessorURL = "http://indexer:8080"
+			bookProcessorURL = "http://ingestion-layer:8080"
 		}
 		jobScheduler = job.NewHTTPJobScheduler(bookProcessorURL)
-		log.Println("HTTP Job Scheduler initialized successfully")
+		log.Println("HTTP Ingestion Layer Scheduler initialized successfully")
 	}
 
 	// Initialize Storage (moved before handlers since BookHandler needs it)
@@ -93,7 +93,7 @@ func main() {
 	bookHandler := handler.NewBookHandler(dlClient, jobScheduler, storageProvider)
 	annotationHandler := handler.NewAnnotationHandler(dlClient)
 	noteHandler := handler.NewNoteHandler(dlClient)
-	chatHandler := handler.NewChatHandler(dlClient, aiClient)
+	chatHandler := handler.NewChatHandler(dlClient, orchestrationClient)
 	settingsHandler := handler.NewSettingsHandler(dlClient)
 
 	authHandler := handler.NewAuthHandler()

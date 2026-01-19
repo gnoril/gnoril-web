@@ -1,0 +1,67 @@
+name: Build and Deploy Ingestion Layer
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'ingestion-layer/**'
+      - '.github/workflows/deploy-ingestion-layer.yaml'
+  workflow_dispatch:
+
+env:
+  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  REGION: asia-south2
+  REPO_NAME: gnoril
+  SERVICE_NAME: ingestion-layer
+  # The Service Account email you set up
+  SERVICE_ACCOUNT_EMAIL: github-actions-deployer@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com
+  # The Provider String you just generated
+  WORKLOAD_IDENTITY_PROVIDER: projects/543540158764/locations/global/workloadIdentityPools/github/providers/gnoril-core-services
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: 'read'
+      id-token: 'write' # Required for Workload Identity Federation
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # AUTHENTICATION: Updated to use Workload Identity Federation
+      - name: Google Auth
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.SERVICE_ACCOUNT_EMAIL }}
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev
+
+      - name: Build Docker Image
+        run: |
+          docker build \
+            -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
+            -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest \
+            ./ingestion-layer
+
+      - name: Push Docker Image
+        run: |
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy ${{ env.SERVICE_NAME }} \
+            --image=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest \
+            --region=${{ env.REGION }} \
+            --service-account=${{ env.SERVICE_ACCOUNT_EMAIL }} \
+            --set-env-vars=DATA_LAYER_ADDR=${{ secrets.DATA_LAYER_ADDR }},VECTOR_LAYER_ADDR=${{ secrets.VECTOR_LAYER_ADDR }},PYTHONUNBUFFERED=1,GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }} \
+            --cpu=2 \
+            --memory=4Gi \
+            --timeout=3600 \
+            --max-instances=10 \
+            --no-allow-unauthenticated

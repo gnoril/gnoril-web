@@ -1,11 +1,11 @@
 services:
-  # Documentation Service
-  docs:
-    build: ./documentation
+  # Walkthrough Service
+  walkthrough:
+    build: ./walkthrough
     ports:
       - "8000:8000"
     volumes:
-      - ./documentation:/docs
+      - ./walkthrough:/docs
     restart: always
 
   # PostgreSQL Database (Data Layer & Zitadel)
@@ -86,15 +86,16 @@ services:
       ZITADEL_CLIENT_ID: "353458918921338887"
       ZITADEL_PROJECT_ID: "353458623441010695"
       ZITADEL_KEY_PATH: "/app/zitadel-key.json"
-      BOOK_PROCESSOR_URL: "http://indexer:8080"
-      AI_SERVICE_ADDR: "ai-service:50053"
+      INGESTION_LAYER_URL: "http://ingestion-layer:8080"
+      ORCHESTRATION_LAYER_ADDR: "orchestration-layer:50053"
     volumes:
       - ./api-gateway/internal/auth/353466493129719816.json:/app/zitadel-key.json
       - ./uploads:/app/uploads
     depends_on:
       - data-layer
       - zitadel
-      - ai-service
+      - orchestration-layer
+      - ingestion-layer
     restart: always
 
   # pgAdmin
@@ -118,25 +119,25 @@ services:
       - data-layer
     restart: always
 
-  # Indexer (Python Hybrid Service)
-  indexer:
+  # Ingestion Layer (Python Hybrid Service)
+  ingestion-layer:
     build:
-      context: ./indexer
+      context: ./ingestion-layer
       dockerfile: Dockerfile
     ports:
       - "8086:8080"
     env_file:
-      - ./indexer/.env
+      - ./ingestion-layer/.env
     environment:
       DATA_LAYER_ADDR: data-layer:50051
-      CPP_INDEXER_ADDR: cpp-indexer:50052
+      INDEX_LAYER_ADDR: index-layer:50052
       PORT: 8080
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./uploads:/app/uploads
     depends_on:
       - data-layer
-      - cpp-indexer
+      - index-layer
     restart: always
 
   # Mailpit (Local SMTP for development)
@@ -150,10 +151,10 @@ services:
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
     restart: always
 
-  # C++ Graph Indexer (USearch + LMDB) - Write-only
-  cpp-indexer:
+  # Index Layer (C++ Graph Indexing)
+  index-layer:
     build:
-      context: ./cpp-indexer
+      context: ./index-layer
     ports:
       - "50052:50052"
     environment:
@@ -165,10 +166,10 @@ services:
       - cpp_index_data:/app/data
     restart: always
 
-  # C++ Graph Search (USearch + LMDB) - Read-only
-  cpp-search:
+  # Retrieval Layer (C++ Graph Search) - Read-only
+  retrieval-layer:
     build:
-      context: ./cpp-search
+      context: ./retrieval-layer
     ports:
       - "50054:50053"
     environment:
@@ -177,33 +178,34 @@ services:
     volumes:
       - cpp_index_data:/app/data:ro # Read-only access to shared indexes
     depends_on:
-      - cpp-indexer
+      - index-layer
     restart: always
 
-  # AI Service (Python gRPC - RAG & Chat)
-  ai-service:
+  # Orchestration Layer (Python gRPC - RAG & Chat)
+  orchestration-layer:
     build:
-      context: ./ai-service
+      context: ./orchestration-layer
     ports:
       - "50053:50053"
     env_file:
-      - ./ai-service/.env
+      - ./orchestration-layer/.env
     environment:
       PORT: "50053"
-      CPP_INDEXER_ADDR: cpp-indexer:50052
+      INDEX_LAYER_ADDR: index-layer:50052
+      RETRIEVAL_LAYER_ADDR: retrieval-layer:50053
       DATA_LAYER_ADDR: data-layer:50051
       GEMINI_API_KEY: "${GEMINI_API_KEY}"
       FASTEMBED_CACHE_PATH: "/app/fastembed_cache"
     volumes:
       - ai_model_cache:/app/fastembed_cache
     depends_on:
-      - cpp-indexer
+      - index-layer
       - data-layer
     restart: always
 
-  # App (Frontend/Core App)
-  app:
-    build: ./app
+  # App Layer (Frontend/Core App)
+  app-layer:
+    build: ./app-layer
     ports:
       - "8091:80"
     volumes:
@@ -214,9 +216,9 @@ services:
       - api-gateway
     restart: always
 
-  # Site (Landing/Docs Site)
-  site:
-    build: ./site
+  # Landing Layer (Landing/Docs Site)
+  landing-layer:
+    build: ./landing-layer
     ports:
       - "8090:80"
     volumes:
