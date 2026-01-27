@@ -6,8 +6,8 @@ export const sendWaitlistEmail = async (email: string) => {
                 'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-                from: 'Gnoril <onboarding@resend.dev>', // Use resend.dev for testing, or configurable domain
-                to: ['delivered@resend.dev'], // For testing/waitlist notification. 
+                from: 'no-reply@tanderrum.com', // Use resend.dev for testing, or configurable domain
+                to: ['no-reply@tanderrum.com'], // For testing/waitlist notification. 
                 // In a real waitlist, this might go to an admin email 
                 // OR send a confirmation to the user. 
                 // For now, let's assume we want to notify OURSELVES or add them to a list (via audience API usually, but user asked for email).
