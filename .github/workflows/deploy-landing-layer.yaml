@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - staging
     paths:
       - 'landing-layer/**'
       - '.github/workflows/deploy-landing-layer.yaml'
