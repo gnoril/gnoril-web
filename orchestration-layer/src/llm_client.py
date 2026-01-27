@@ -33,11 +33,22 @@ class LLMClient:
             logger.error(f"Error generating local embedding: {e}")
             raise
 
-    async def stream_chat(self, messages):
+    async def chat_with_tools(self, messages, tools=None):
+        """
+        Send a message to the model with optional tools.
+        Returns the full response object (which may contain function calls).
+        """
         try:
-            # Convert OpenAI-style messages to Gemini history/prompt
-            # Gemini 'messages' usually expects [{'role': 'user', 'parts': ['...']}, ...]
-            # or we can use chat session.
+            # Configure model with tools if provided
+            model = self.model
+            if tools:
+                # Re-instantiate with tools? Or use `request_options`?
+                # GenerativeModel supports tools in constructor.
+                # We can construct a fresh model instance with tools for this turn.
+                # Or pass tools to start_chat? start_chat doesn't take tools in v1beta?
+                # It does in newer versions. Let's try passing tool config to model.
+                from google.generativeai.types import Tool
+                model = genai.GenerativeModel(Config.CHAT_MODEL, tools=tools)
             
             gemini_history = []
             system_instruction = None
@@ -55,26 +66,25 @@ class LLMClient:
                     else:
                         gemini_history.append({'role': 'user', 'parts': [content]})
                 elif role == 'assistant':
+                    # Check if previous message had tool calls? 
+                    # For simplicity, just text parts for now.
                     gemini_history.append({'role': 'model', 'parts': [content]})
-            
-            # If system instruction exists, we might prepend or use system_instruction arg
-            # but current SDK handles it best via model config or just context.
-            # We will prepend it to the first message or context.
-            if system_instruction:
-                 # Simple hack: prepend to last message if history is empty, or context.
-                 # Actually, let's just make sure the PROMPT contains instructions.
-                 pass
+                elif role == 'tool':
+                     # Handle tool outputs if we are in a loop
+                     gemini_history.append({'role': 'function', 'parts': [content]}) # Check Generic Syntax
 
-            # Prepare chat session
-            chat = self.model.start_chat(history=gemini_history)
+            # If system instruction, prepend to history as user or model? 
+            # Gemini supports system_instruction on model init.
+            if system_instruction:
+                 if tools:
+                     model = genai.GenerativeModel(Config.CHAT_MODEL, tools=tools, system_instruction=system_instruction)
+                 else:
+                     model = genai.GenerativeModel(Config.CHAT_MODEL, system_instruction=system_instruction)
+
+            chat = model.start_chat(history=gemini_history)
+            response = await chat.send_message_async(last_user_message)
+            return response
             
-            # Send message with stream
-            response = await chat.send_message_async(last_user_message, stream=True)
-            
-            async for chunk in response:
-                if chunk.text:
-                    yield chunk.text
-                    
         except Exception as e:
-             logger.error(f"Error in Gemini chat stream: {e}")
+             logger.error(f"Error in Gemini chat with tools: {e}")
              raise

@@ -482,10 +482,12 @@ export default function EpubReader({
 
         // Save to Backend (WS or REST)
         if (effectiveBookId) {
+            // Always add to store first for optimistic update
+            storeAddAnnotation(effectiveBookId, newAnnotation);
+
+            // Then sync to server via WebSocket if connected
             if (connected && send) {
                 send({ type: 'create', entity: 'annotation', bookId: effectiveBookId, data: newAnnotation });
-            } else {
-                storeAddAnnotation(effectiveBookId, newAnnotation);
             }
         }
 
@@ -890,6 +892,9 @@ export default function EpubReader({
             // 2. Update Store & Backend with CFI and Percentage
             const storeBookId = bookId || bookKeyRef.current;
             if (bookKeyRef.current && location.start.cfi) {
+                // Set pending BEFORE store update to prevent Live Sync from reacting to our own change
+                pendingUpdateCfi.current = location.start.cfi;
+
                 updateReadingProgress(storeBookId, location.start.cfi, undefined, currentProgress);
                 localStorage.setItem(bookKeyRef.current, location.start.cfi);
             }
@@ -901,7 +906,7 @@ export default function EpubReader({
                 if (location.start.cfi !== lastSyncedCfi.current) {
                     sendRef.current({ type: 'update', entity: 'progress', bookId: storeBookId, data: { progressPercent: currentProgress, currentCfi: location.start.cfi } });
                     lastSyncedCfi.current = location.start.cfi;
-                    pendingUpdateCfi.current = location.start.cfi;
+                    // Clear pending after 5 seconds (for remote echoes)
                     setTimeout(() => { if (pendingUpdateCfi.current === location.start.cfi) pendingUpdateCfi.current = null; }, 5000);
                 }
             }
@@ -1072,16 +1077,38 @@ export default function EpubReader({
     }, [rendition, storedProgress, hasRestored]);
 
     // Live Sync: React to remote progress updates (After Initial Load)
+    // Use timestamp-based filtering to prevent feedback loops:
+    // - After local navigation, ignore remote syncs for 5 seconds
+    // - This allows your navigation to "settle" before accepting remote updates
     useEffect(() => {
-        if (!rendition || !hasRestored || !storedProgress?.currentCfi) return;
+        console.log('[Live Sync] Effect triggered:', {
+            hasRendition: !!rendition,
+            hasRestored,
+            storedCfi: storedProgress?.currentCfi,
+            pendingCfi: pendingUpdateCfi.current
+        });
+
+        if (!rendition || !hasRestored || !storedProgress?.currentCfi) {
+            console.log('[Live Sync] Early return - missing prerequisites');
+            return;
+        }
+
+        // Skip if we recently navigated locally (prevents feedback loops)
+        if (pendingUpdateCfi.current) {
+            console.log('[Live Sync] Skipping - pending local navigation:', pendingUpdateCfi.current);
+            return;
+        }
 
         // Get current location safely
         const currentLocation = rendition.location?.start?.cfi;
+        console.log('[Live Sync] Comparing:', { currentLocation, storedCfi: storedProgress.currentCfi });
 
-        // Sync if remote CFI is different from current
+        // Only sync if the stored CFI is different from where we currently are
         if (currentLocation && storedProgress.currentCfi !== currentLocation) {
-            console.log('Syncing EPUB from remote:', storedProgress.currentCfi);
+            console.log('[Live Sync] Syncing EPUB from remote:', storedProgress.currentCfi);
             rendition.display(storedProgress.currentCfi);
+        } else {
+            console.log('[Live Sync] No sync needed - already at stored location');
         }
     }, [rendition, hasRestored, storedProgress]);
 

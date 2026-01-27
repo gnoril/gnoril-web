@@ -18,6 +18,16 @@ public:
         const gnoril::datalayer::v1::SearchGraphRequest* request,
         gnoril::datalayer::v1::SearchGraphResponse* response) override;
 
+    grpc::Status GetBookTOC(
+        grpc::ServerContext* context,
+        const gnoril::datalayer::v1::GetBookTOCRequest* request,
+        gnoril::datalayer::v1::GetBookTOCResponse* response) override;
+
+    grpc::Status GetChapterSummaries(
+        grpc::ServerContext* context,
+        const gnoril::datalayer::v1::GetChapterSummariesRequest* request,
+        gnoril::datalayer::v1::GetChapterSummariesResponse* response) override;
+
 private:
     std::string lmdb_base_path_;
     vector_layer::VectorIndex& vectors_;

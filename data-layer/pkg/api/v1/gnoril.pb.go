@@ -385,6 +385,7 @@ type Book struct {
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	LastOpenedAt  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_opened_at,json=lastOpenedAt,proto3" json:"last_opened_at,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	TocJson       string                 `protobuf:"bytes,13,opt,name=toc_json,json=tocJson,proto3" json:"toc_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -503,6 +504,13 @@ func (x *Book) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Book) GetTocJson() string {
+	if x != nil {
+		return x.TocJson
+	}
+	return ""
+}
+
 type GetBookRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -547,6 +555,94 @@ func (x *GetBookRequest) GetId() string {
 	return ""
 }
 
+type GetBookTOCRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBookTOCRequest) Reset() {
+	*x = GetBookTOCRequest{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBookTOCRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBookTOCRequest) ProtoMessage() {}
+
+func (x *GetBookTOCRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBookTOCRequest.ProtoReflect.Descriptor instead.
+func (*GetBookTOCRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetBookTOCRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetBookTOCResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TocJson       string                 `protobuf:"bytes,1,opt,name=toc_json,json=tocJson,proto3" json:"toc_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBookTOCResponse) Reset() {
+	*x = GetBookTOCResponse{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBookTOCResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBookTOCResponse) ProtoMessage() {}
+
+func (x *GetBookTOCResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBookTOCResponse.ProtoReflect.Descriptor instead.
+func (*GetBookTOCResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetBookTOCResponse) GetTocJson() string {
+	if x != nil {
+		return x.TocJson
+	}
+	return ""
+}
+
 type ListBooksRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	UserId    string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -562,7 +658,7 @@ type ListBooksRequest struct {
 
 func (x *ListBooksRequest) Reset() {
 	*x = ListBooksRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[7]
+	mi := &file_api_proto_gnoril_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -574,7 +670,7 @@ func (x *ListBooksRequest) String() string {
 func (*ListBooksRequest) ProtoMessage() {}
 
 func (x *ListBooksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[7]
+	mi := &file_api_proto_gnoril_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -587,7 +683,7 @@ func (x *ListBooksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBooksRequest.ProtoReflect.Descriptor instead.
 func (*ListBooksRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{7}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListBooksRequest) GetUserId() string {
@@ -642,7 +738,7 @@ type ListBooksResponse struct {
 
 func (x *ListBooksResponse) Reset() {
 	*x = ListBooksResponse{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[8]
+	mi := &file_api_proto_gnoril_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -654,7 +750,7 @@ func (x *ListBooksResponse) String() string {
 func (*ListBooksResponse) ProtoMessage() {}
 
 func (x *ListBooksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[8]
+	mi := &file_api_proto_gnoril_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -667,7 +763,7 @@ func (x *ListBooksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBooksResponse.ProtoReflect.Descriptor instead.
 func (*ListBooksResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{8}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListBooksResponse) GetBooks() []*Book {
@@ -691,13 +787,15 @@ type CreateBookRequest struct {
 	Author        string                 `protobuf:"bytes,3,opt,name=author,proto3" json:"author,omitempty"`
 	FileUrl       string                 `protobuf:"bytes,4,opt,name=file_url,json=fileUrl,proto3" json:"file_url,omitempty"`
 	FileType      string                 `protobuf:"bytes,5,opt,name=file_type,json=fileType,proto3" json:"file_type,omitempty"`
+	CoverImageUrl string                 `protobuf:"bytes,6,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`
+	TocJson       string                 `protobuf:"bytes,7,opt,name=toc_json,json=tocJson,proto3" json:"toc_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateBookRequest) Reset() {
 	*x = CreateBookRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[9]
+	mi := &file_api_proto_gnoril_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -709,7 +807,7 @@ func (x *CreateBookRequest) String() string {
 func (*CreateBookRequest) ProtoMessage() {}
 
 func (x *CreateBookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[9]
+	mi := &file_api_proto_gnoril_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -722,7 +820,7 @@ func (x *CreateBookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBookRequest.ProtoReflect.Descriptor instead.
 func (*CreateBookRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{9}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateBookRequest) GetUserId() string {
@@ -760,6 +858,20 @@ func (x *CreateBookRequest) GetFileType() string {
 	return ""
 }
 
+func (x *CreateBookRequest) GetCoverImageUrl() string {
+	if x != nil {
+		return x.CoverImageUrl
+	}
+	return ""
+}
+
+func (x *CreateBookRequest) GetTocJson() string {
+	if x != nil {
+		return x.TocJson
+	}
+	return ""
+}
+
 type DeleteBookRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -770,7 +882,7 @@ type DeleteBookRequest struct {
 
 func (x *DeleteBookRequest) Reset() {
 	*x = DeleteBookRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[10]
+	mi := &file_api_proto_gnoril_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -782,7 +894,7 @@ func (x *DeleteBookRequest) String() string {
 func (*DeleteBookRequest) ProtoMessage() {}
 
 func (x *DeleteBookRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[10]
+	mi := &file_api_proto_gnoril_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -795,7 +907,7 @@ func (x *DeleteBookRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteBookRequest.ProtoReflect.Descriptor instead.
 func (*DeleteBookRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{10}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteBookRequest) GetId() string {
@@ -830,7 +942,7 @@ type ReadingProgress struct {
 
 func (x *ReadingProgress) Reset() {
 	*x = ReadingProgress{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[11]
+	mi := &file_api_proto_gnoril_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -842,7 +954,7 @@ func (x *ReadingProgress) String() string {
 func (*ReadingProgress) ProtoMessage() {}
 
 func (x *ReadingProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[11]
+	mi := &file_api_proto_gnoril_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -855,7 +967,7 @@ func (x *ReadingProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadingProgress.ProtoReflect.Descriptor instead.
 func (*ReadingProgress) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{11}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ReadingProgress) GetBookId() string {
@@ -942,7 +1054,7 @@ type UpdateReadingProgressRequest struct {
 
 func (x *UpdateReadingProgressRequest) Reset() {
 	*x = UpdateReadingProgressRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[12]
+	mi := &file_api_proto_gnoril_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -954,7 +1066,7 @@ func (x *UpdateReadingProgressRequest) String() string {
 func (*UpdateReadingProgressRequest) ProtoMessage() {}
 
 func (x *UpdateReadingProgressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[12]
+	mi := &file_api_proto_gnoril_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -967,7 +1079,7 @@ func (x *UpdateReadingProgressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateReadingProgressRequest.ProtoReflect.Descriptor instead.
 func (*UpdateReadingProgressRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{12}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateReadingProgressRequest) GetBookId() string {
@@ -1022,7 +1134,7 @@ type GetReadingProgressRequest struct {
 
 func (x *GetReadingProgressRequest) Reset() {
 	*x = GetReadingProgressRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[13]
+	mi := &file_api_proto_gnoril_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1146,7 @@ func (x *GetReadingProgressRequest) String() string {
 func (*GetReadingProgressRequest) ProtoMessage() {}
 
 func (x *GetReadingProgressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[13]
+	mi := &file_api_proto_gnoril_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +1159,7 @@ func (x *GetReadingProgressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReadingProgressRequest.ProtoReflect.Descriptor instead.
 func (*GetReadingProgressRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{13}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetReadingProgressRequest) GetBookId() string {
@@ -1086,7 +1198,7 @@ type Annotation struct {
 
 func (x *Annotation) Reset() {
 	*x = Annotation{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[14]
+	mi := &file_api_proto_gnoril_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1098,7 +1210,7 @@ func (x *Annotation) String() string {
 func (*Annotation) ProtoMessage() {}
 
 func (x *Annotation) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[14]
+	mi := &file_api_proto_gnoril_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1111,7 +1223,7 @@ func (x *Annotation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Annotation.ProtoReflect.Descriptor instead.
 func (*Annotation) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{14}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Annotation) GetId() string {
@@ -1228,7 +1340,7 @@ type CreateAnnotationRequest struct {
 
 func (x *CreateAnnotationRequest) Reset() {
 	*x = CreateAnnotationRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[15]
+	mi := &file_api_proto_gnoril_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1240,7 +1352,7 @@ func (x *CreateAnnotationRequest) String() string {
 func (*CreateAnnotationRequest) ProtoMessage() {}
 
 func (x *CreateAnnotationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[15]
+	mi := &file_api_proto_gnoril_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1253,7 +1365,7 @@ func (x *CreateAnnotationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAnnotationRequest.ProtoReflect.Descriptor instead.
 func (*CreateAnnotationRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{15}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CreateAnnotationRequest) GetBookId() string {
@@ -1327,7 +1439,7 @@ type ListAnnotationsRequest struct {
 
 func (x *ListAnnotationsRequest) Reset() {
 	*x = ListAnnotationsRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[16]
+	mi := &file_api_proto_gnoril_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1451,7 @@ func (x *ListAnnotationsRequest) String() string {
 func (*ListAnnotationsRequest) ProtoMessage() {}
 
 func (x *ListAnnotationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[16]
+	mi := &file_api_proto_gnoril_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1464,7 @@ func (x *ListAnnotationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAnnotationsRequest.ProtoReflect.Descriptor instead.
 func (*ListAnnotationsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{16}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListAnnotationsRequest) GetBookId() string {
@@ -1407,7 +1519,7 @@ type ListAnnotationsResponse struct {
 
 func (x *ListAnnotationsResponse) Reset() {
 	*x = ListAnnotationsResponse{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[17]
+	mi := &file_api_proto_gnoril_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +1531,7 @@ func (x *ListAnnotationsResponse) String() string {
 func (*ListAnnotationsResponse) ProtoMessage() {}
 
 func (x *ListAnnotationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[17]
+	mi := &file_api_proto_gnoril_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,7 +1544,7 @@ func (x *ListAnnotationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAnnotationsResponse.ProtoReflect.Descriptor instead.
 func (*ListAnnotationsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{17}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListAnnotationsResponse) GetAnnotations() []*Annotation {
@@ -1458,7 +1570,7 @@ type DeleteAnnotationRequest struct {
 
 func (x *DeleteAnnotationRequest) Reset() {
 	*x = DeleteAnnotationRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[18]
+	mi := &file_api_proto_gnoril_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1470,7 +1582,7 @@ func (x *DeleteAnnotationRequest) String() string {
 func (*DeleteAnnotationRequest) ProtoMessage() {}
 
 func (x *DeleteAnnotationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[18]
+	mi := &file_api_proto_gnoril_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1483,7 +1595,7 @@ func (x *DeleteAnnotationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAnnotationRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAnnotationRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{18}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DeleteAnnotationRequest) GetId() string {
@@ -1509,7 +1621,7 @@ type Note struct {
 
 func (x *Note) Reset() {
 	*x = Note{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[19]
+	mi := &file_api_proto_gnoril_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1521,7 +1633,7 @@ func (x *Note) String() string {
 func (*Note) ProtoMessage() {}
 
 func (x *Note) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[19]
+	mi := &file_api_proto_gnoril_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1534,7 +1646,7 @@ func (x *Note) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Note.ProtoReflect.Descriptor instead.
 func (*Note) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{19}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Note) GetId() string {
@@ -1605,7 +1717,7 @@ type CreateNoteRequest struct {
 
 func (x *CreateNoteRequest) Reset() {
 	*x = CreateNoteRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[20]
+	mi := &file_api_proto_gnoril_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1617,7 +1729,7 @@ func (x *CreateNoteRequest) String() string {
 func (*CreateNoteRequest) ProtoMessage() {}
 
 func (x *CreateNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[20]
+	mi := &file_api_proto_gnoril_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1630,7 +1742,7 @@ func (x *CreateNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateNoteRequest.ProtoReflect.Descriptor instead.
 func (*CreateNoteRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{20}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CreateNoteRequest) GetBookId() string {
@@ -1670,7 +1782,7 @@ type GetNoteRequest struct {
 
 func (x *GetNoteRequest) Reset() {
 	*x = GetNoteRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[21]
+	mi := &file_api_proto_gnoril_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1682,7 +1794,7 @@ func (x *GetNoteRequest) String() string {
 func (*GetNoteRequest) ProtoMessage() {}
 
 func (x *GetNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[21]
+	mi := &file_api_proto_gnoril_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1695,7 +1807,7 @@ func (x *GetNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNoteRequest.ProtoReflect.Descriptor instead.
 func (*GetNoteRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{21}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetNoteRequest) GetId() string {
@@ -1719,7 +1831,7 @@ type ListNotesRequest struct {
 
 func (x *ListNotesRequest) Reset() {
 	*x = ListNotesRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[22]
+	mi := &file_api_proto_gnoril_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1731,7 +1843,7 @@ func (x *ListNotesRequest) String() string {
 func (*ListNotesRequest) ProtoMessage() {}
 
 func (x *ListNotesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[22]
+	mi := &file_api_proto_gnoril_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1744,7 +1856,7 @@ func (x *ListNotesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNotesRequest.ProtoReflect.Descriptor instead.
 func (*ListNotesRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{22}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListNotesRequest) GetBookId() string {
@@ -1792,7 +1904,7 @@ type ListNotesResponse struct {
 
 func (x *ListNotesResponse) Reset() {
 	*x = ListNotesResponse{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[23]
+	mi := &file_api_proto_gnoril_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1804,7 +1916,7 @@ func (x *ListNotesResponse) String() string {
 func (*ListNotesResponse) ProtoMessage() {}
 
 func (x *ListNotesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[23]
+	mi := &file_api_proto_gnoril_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1817,7 +1929,7 @@ func (x *ListNotesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNotesResponse.ProtoReflect.Descriptor instead.
 func (*ListNotesResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{23}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListNotesResponse) GetNotes() []*Note {
@@ -1845,7 +1957,7 @@ type UpdateNoteRequest struct {
 
 func (x *UpdateNoteRequest) Reset() {
 	*x = UpdateNoteRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[24]
+	mi := &file_api_proto_gnoril_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1857,7 +1969,7 @@ func (x *UpdateNoteRequest) String() string {
 func (*UpdateNoteRequest) ProtoMessage() {}
 
 func (x *UpdateNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[24]
+	mi := &file_api_proto_gnoril_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1870,7 +1982,7 @@ func (x *UpdateNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNoteRequest.ProtoReflect.Descriptor instead.
 func (*UpdateNoteRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{24}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateNoteRequest) GetId() string {
@@ -1903,7 +2015,7 @@ type DeleteNoteRequest struct {
 
 func (x *DeleteNoteRequest) Reset() {
 	*x = DeleteNoteRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[25]
+	mi := &file_api_proto_gnoril_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1915,7 +2027,7 @@ func (x *DeleteNoteRequest) String() string {
 func (*DeleteNoteRequest) ProtoMessage() {}
 
 func (x *DeleteNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[25]
+	mi := &file_api_proto_gnoril_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1928,7 +2040,7 @@ func (x *DeleteNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNoteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteNoteRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{25}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DeleteNoteRequest) GetId() string {
@@ -1952,7 +2064,7 @@ type ChatSession struct {
 
 func (x *ChatSession) Reset() {
 	*x = ChatSession{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[26]
+	mi := &file_api_proto_gnoril_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1964,7 +2076,7 @@ func (x *ChatSession) String() string {
 func (*ChatSession) ProtoMessage() {}
 
 func (x *ChatSession) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[26]
+	mi := &file_api_proto_gnoril_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1977,7 +2089,7 @@ func (x *ChatSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatSession.ProtoReflect.Descriptor instead.
 func (*ChatSession) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{26}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ChatSession) GetId() string {
@@ -2033,7 +2145,7 @@ type CreateChatSessionRequest struct {
 
 func (x *CreateChatSessionRequest) Reset() {
 	*x = CreateChatSessionRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[27]
+	mi := &file_api_proto_gnoril_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2045,7 +2157,7 @@ func (x *CreateChatSessionRequest) String() string {
 func (*CreateChatSessionRequest) ProtoMessage() {}
 
 func (x *CreateChatSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[27]
+	mi := &file_api_proto_gnoril_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2058,7 +2170,7 @@ func (x *CreateChatSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChatSessionRequest.ProtoReflect.Descriptor instead.
 func (*CreateChatSessionRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{27}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CreateChatSessionRequest) GetBookId() string {
@@ -2095,7 +2207,7 @@ type ListChatSessionsRequest struct {
 
 func (x *ListChatSessionsRequest) Reset() {
 	*x = ListChatSessionsRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[28]
+	mi := &file_api_proto_gnoril_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2107,7 +2219,7 @@ func (x *ListChatSessionsRequest) String() string {
 func (*ListChatSessionsRequest) ProtoMessage() {}
 
 func (x *ListChatSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[28]
+	mi := &file_api_proto_gnoril_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2120,7 +2232,7 @@ func (x *ListChatSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChatSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListChatSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{28}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListChatSessionsRequest) GetBookId() string {
@@ -2168,7 +2280,7 @@ type ListChatSessionsResponse struct {
 
 func (x *ListChatSessionsResponse) Reset() {
 	*x = ListChatSessionsResponse{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[29]
+	mi := &file_api_proto_gnoril_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2180,7 +2292,7 @@ func (x *ListChatSessionsResponse) String() string {
 func (*ListChatSessionsResponse) ProtoMessage() {}
 
 func (x *ListChatSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[29]
+	mi := &file_api_proto_gnoril_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2193,7 +2305,7 @@ func (x *ListChatSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChatSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListChatSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{29}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListChatSessionsResponse) GetSessions() []*ChatSession {
@@ -2220,7 +2332,7 @@ type UpdateChatSessionRequest struct {
 
 func (x *UpdateChatSessionRequest) Reset() {
 	*x = UpdateChatSessionRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[30]
+	mi := &file_api_proto_gnoril_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2232,7 +2344,7 @@ func (x *UpdateChatSessionRequest) String() string {
 func (*UpdateChatSessionRequest) ProtoMessage() {}
 
 func (x *UpdateChatSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[30]
+	mi := &file_api_proto_gnoril_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2245,7 +2357,7 @@ func (x *UpdateChatSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateChatSessionRequest.ProtoReflect.Descriptor instead.
 func (*UpdateChatSessionRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{30}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *UpdateChatSessionRequest) GetId() string {
@@ -2276,7 +2388,7 @@ type ChatMessage struct {
 
 func (x *ChatMessage) Reset() {
 	*x = ChatMessage{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[31]
+	mi := &file_api_proto_gnoril_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2288,7 +2400,7 @@ func (x *ChatMessage) String() string {
 func (*ChatMessage) ProtoMessage() {}
 
 func (x *ChatMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[31]
+	mi := &file_api_proto_gnoril_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2301,7 +2413,7 @@ func (x *ChatMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatMessage.ProtoReflect.Descriptor instead.
 func (*ChatMessage) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{31}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ChatMessage) GetId() string {
@@ -2358,7 +2470,7 @@ type CreateChatMessageRequest struct {
 
 func (x *CreateChatMessageRequest) Reset() {
 	*x = CreateChatMessageRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[32]
+	mi := &file_api_proto_gnoril_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2370,7 +2482,7 @@ func (x *CreateChatMessageRequest) String() string {
 func (*CreateChatMessageRequest) ProtoMessage() {}
 
 func (x *CreateChatMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[32]
+	mi := &file_api_proto_gnoril_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2383,7 +2495,7 @@ func (x *CreateChatMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateChatMessageRequest.ProtoReflect.Descriptor instead.
 func (*CreateChatMessageRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{32}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CreateChatMessageRequest) GetSessionId() string {
@@ -2425,7 +2537,7 @@ type ListChatMessagesRequest struct {
 
 func (x *ListChatMessagesRequest) Reset() {
 	*x = ListChatMessagesRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[33]
+	mi := &file_api_proto_gnoril_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2437,7 +2549,7 @@ func (x *ListChatMessagesRequest) String() string {
 func (*ListChatMessagesRequest) ProtoMessage() {}
 
 func (x *ListChatMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[33]
+	mi := &file_api_proto_gnoril_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2450,7 +2562,7 @@ func (x *ListChatMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChatMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ListChatMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{33}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListChatMessagesRequest) GetSessionId() string {
@@ -2484,7 +2596,7 @@ type ListChatMessagesResponse struct {
 
 func (x *ListChatMessagesResponse) Reset() {
 	*x = ListChatMessagesResponse{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[34]
+	mi := &file_api_proto_gnoril_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2496,7 +2608,7 @@ func (x *ListChatMessagesResponse) String() string {
 func (*ListChatMessagesResponse) ProtoMessage() {}
 
 func (x *ListChatMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[34]
+	mi := &file_api_proto_gnoril_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2509,7 +2621,7 @@ func (x *ListChatMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChatMessagesResponse.ProtoReflect.Descriptor instead.
 func (*ListChatMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{34}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListChatMessagesResponse) GetMessages() []*ChatMessage {
@@ -2538,7 +2650,7 @@ type TagUsage struct {
 
 func (x *TagUsage) Reset() {
 	*x = TagUsage{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[35]
+	mi := &file_api_proto_gnoril_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2550,7 +2662,7 @@ func (x *TagUsage) String() string {
 func (*TagUsage) ProtoMessage() {}
 
 func (x *TagUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[35]
+	mi := &file_api_proto_gnoril_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2563,7 +2675,7 @@ func (x *TagUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TagUsage.ProtoReflect.Descriptor instead.
 func (*TagUsage) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{35}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *TagUsage) GetUserId() string {
@@ -2606,7 +2718,7 @@ type UpdateTagUsageRequest struct {
 
 func (x *UpdateTagUsageRequest) Reset() {
 	*x = UpdateTagUsageRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[36]
+	mi := &file_api_proto_gnoril_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2618,7 +2730,7 @@ func (x *UpdateTagUsageRequest) String() string {
 func (*UpdateTagUsageRequest) ProtoMessage() {}
 
 func (x *UpdateTagUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[36]
+	mi := &file_api_proto_gnoril_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2631,7 +2743,7 @@ func (x *UpdateTagUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTagUsageRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTagUsageRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{36}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *UpdateTagUsageRequest) GetUserId() string {
@@ -2673,7 +2785,7 @@ type ListTopTagsRequest struct {
 
 func (x *ListTopTagsRequest) Reset() {
 	*x = ListTopTagsRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[37]
+	mi := &file_api_proto_gnoril_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2685,7 +2797,7 @@ func (x *ListTopTagsRequest) String() string {
 func (*ListTopTagsRequest) ProtoMessage() {}
 
 func (x *ListTopTagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[37]
+	mi := &file_api_proto_gnoril_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2698,7 +2810,7 @@ func (x *ListTopTagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopTagsRequest.ProtoReflect.Descriptor instead.
 func (*ListTopTagsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{37}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListTopTagsRequest) GetUserId() string {
@@ -2731,7 +2843,7 @@ type ListTopTagsResponse struct {
 
 func (x *ListTopTagsResponse) Reset() {
 	*x = ListTopTagsResponse{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[38]
+	mi := &file_api_proto_gnoril_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2743,7 +2855,7 @@ func (x *ListTopTagsResponse) String() string {
 func (*ListTopTagsResponse) ProtoMessage() {}
 
 func (x *ListTopTagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[38]
+	mi := &file_api_proto_gnoril_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2756,7 +2868,7 @@ func (x *ListTopTagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopTagsResponse.ProtoReflect.Descriptor instead.
 func (*ListTopTagsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{38}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListTopTagsResponse) GetTags() []*TagUsage {
@@ -2779,7 +2891,7 @@ type UserSettings struct {
 
 func (x *UserSettings) Reset() {
 	*x = UserSettings{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[39]
+	mi := &file_api_proto_gnoril_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2791,7 +2903,7 @@ func (x *UserSettings) String() string {
 func (*UserSettings) ProtoMessage() {}
 
 func (x *UserSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[39]
+	mi := &file_api_proto_gnoril_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2804,7 +2916,7 @@ func (x *UserSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserSettings.ProtoReflect.Descriptor instead.
 func (*UserSettings) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{39}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *UserSettings) GetUserId() string {
@@ -2851,7 +2963,7 @@ type GetUserSettingsRequest struct {
 
 func (x *GetUserSettingsRequest) Reset() {
 	*x = GetUserSettingsRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[40]
+	mi := &file_api_proto_gnoril_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2863,7 +2975,7 @@ func (x *GetUserSettingsRequest) String() string {
 func (*GetUserSettingsRequest) ProtoMessage() {}
 
 func (x *GetUserSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[40]
+	mi := &file_api_proto_gnoril_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2876,7 +2988,7 @@ func (x *GetUserSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUserSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetUserSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{40}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetUserSettingsRequest) GetUserId() string {
@@ -2899,7 +3011,7 @@ type UpdateUserSettingsRequest struct {
 
 func (x *UpdateUserSettingsRequest) Reset() {
 	*x = UpdateUserSettingsRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[41]
+	mi := &file_api_proto_gnoril_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2911,7 +3023,7 @@ func (x *UpdateUserSettingsRequest) String() string {
 func (*UpdateUserSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateUserSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[41]
+	mi := &file_api_proto_gnoril_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2924,7 +3036,7 @@ func (x *UpdateUserSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateUserSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{41}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *UpdateUserSettingsRequest) GetUserId() string {
@@ -2977,13 +3089,18 @@ type ProcessingJob struct {
 	UpdatedAt         *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	TokensUsed        int64                  `protobuf:"varint,12,opt,name=tokens_used,json=tokensUsed,proto3" json:"tokens_used,omitempty"`
 	CostBreakdownJson string                 `protobuf:"bytes,13,opt,name=cost_breakdown_json,json=costBreakdownJson,proto3" json:"cost_breakdown_json,omitempty"` // JSON with activity-level cost breakdown
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Progress tracking
+	CurrentStage    string `protobuf:"bytes,14,opt,name=current_stage,json=currentStage,proto3" json:"current_stage,omitempty"`           // e.g., 'downloading', 'extracting', 'chunking'
+	ProgressPercent int32  `protobuf:"varint,15,opt,name=progress_percent,json=progressPercent,proto3" json:"progress_percent,omitempty"` // 0-100
+	ProgressMessage string `protobuf:"bytes,16,opt,name=progress_message,json=progressMessage,proto3" json:"progress_message,omitempty"`  // Human-readable status message
+	CoverImageUrl   string `protobuf:"bytes,17,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`      // Cover image URL from initial upload
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ProcessingJob) Reset() {
 	*x = ProcessingJob{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[42]
+	mi := &file_api_proto_gnoril_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2995,7 +3112,7 @@ func (x *ProcessingJob) String() string {
 func (*ProcessingJob) ProtoMessage() {}
 
 func (x *ProcessingJob) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[42]
+	mi := &file_api_proto_gnoril_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3008,7 +3125,7 @@ func (x *ProcessingJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessingJob.ProtoReflect.Descriptor instead.
 func (*ProcessingJob) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{42}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ProcessingJob) GetId() string {
@@ -3102,6 +3219,34 @@ func (x *ProcessingJob) GetCostBreakdownJson() string {
 	return ""
 }
 
+func (x *ProcessingJob) GetCurrentStage() string {
+	if x != nil {
+		return x.CurrentStage
+	}
+	return ""
+}
+
+func (x *ProcessingJob) GetProgressPercent() int32 {
+	if x != nil {
+		return x.ProgressPercent
+	}
+	return 0
+}
+
+func (x *ProcessingJob) GetProgressMessage() string {
+	if x != nil {
+		return x.ProgressMessage
+	}
+	return ""
+}
+
+func (x *ProcessingJob) GetCoverImageUrl() string {
+	if x != nil {
+		return x.CoverImageUrl
+	}
+	return ""
+}
+
 type CreateProcessingJobRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -3109,13 +3254,14 @@ type CreateProcessingJobRequest struct {
 	FileType      string                 `protobuf:"bytes,3,opt,name=file_type,json=fileType,proto3" json:"file_type,omitempty"`
 	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
 	Author        string                 `protobuf:"bytes,5,opt,name=author,proto3" json:"author,omitempty"`
+	CoverImageUrl string                 `protobuf:"bytes,6,opt,name=cover_image_url,json=coverImageUrl,proto3" json:"cover_image_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateProcessingJobRequest) Reset() {
 	*x = CreateProcessingJobRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[43]
+	mi := &file_api_proto_gnoril_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3127,7 +3273,7 @@ func (x *CreateProcessingJobRequest) String() string {
 func (*CreateProcessingJobRequest) ProtoMessage() {}
 
 func (x *CreateProcessingJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[43]
+	mi := &file_api_proto_gnoril_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3140,7 +3286,7 @@ func (x *CreateProcessingJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProcessingJobRequest.ProtoReflect.Descriptor instead.
 func (*CreateProcessingJobRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{43}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CreateProcessingJobRequest) GetUserId() string {
@@ -3178,6 +3324,13 @@ func (x *CreateProcessingJobRequest) GetAuthor() string {
 	return ""
 }
 
+func (x *CreateProcessingJobRequest) GetCoverImageUrl() string {
+	if x != nil {
+		return x.CoverImageUrl
+	}
+	return ""
+}
+
 type GetProcessingJobRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3187,7 +3340,7 @@ type GetProcessingJobRequest struct {
 
 func (x *GetProcessingJobRequest) Reset() {
 	*x = GetProcessingJobRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[44]
+	mi := &file_api_proto_gnoril_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3199,7 +3352,7 @@ func (x *GetProcessingJobRequest) String() string {
 func (*GetProcessingJobRequest) ProtoMessage() {}
 
 func (x *GetProcessingJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[44]
+	mi := &file_api_proto_gnoril_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3212,7 +3365,7 @@ func (x *GetProcessingJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProcessingJobRequest.ProtoReflect.Descriptor instead.
 func (*GetProcessingJobRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{44}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetProcessingJobRequest) GetId() string {
@@ -3236,7 +3389,7 @@ type UpdateProcessingJobStatusRequest struct {
 
 func (x *UpdateProcessingJobStatusRequest) Reset() {
 	*x = UpdateProcessingJobStatusRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[45]
+	mi := &file_api_proto_gnoril_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3248,7 +3401,7 @@ func (x *UpdateProcessingJobStatusRequest) String() string {
 func (*UpdateProcessingJobStatusRequest) ProtoMessage() {}
 
 func (x *UpdateProcessingJobStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[45]
+	mi := &file_api_proto_gnoril_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3261,7 +3414,7 @@ func (x *UpdateProcessingJobStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProcessingJobStatusRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProcessingJobStatusRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{45}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *UpdateProcessingJobStatusRequest) GetId() string {
@@ -3306,6 +3459,74 @@ func (x *UpdateProcessingJobStatusRequest) GetCostBreakdownJson() string {
 	return ""
 }
 
+type UpdateProcessingJobProgressRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Stage           string                 `protobuf:"bytes,2,opt,name=stage,proto3" json:"stage,omitempty"`                                             // Stage name: 'downloading', 'extracting', etc.
+	ProgressPercent int32                  `protobuf:"varint,3,opt,name=progress_percent,json=progressPercent,proto3" json:"progress_percent,omitempty"` // 0-100
+	Message         string                 `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`                                         // Human-readable message
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *UpdateProcessingJobProgressRequest) Reset() {
+	*x = UpdateProcessingJobProgressRequest{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateProcessingJobProgressRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateProcessingJobProgressRequest) ProtoMessage() {}
+
+func (x *UpdateProcessingJobProgressRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateProcessingJobProgressRequest.ProtoReflect.Descriptor instead.
+func (*UpdateProcessingJobProgressRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *UpdateProcessingJobProgressRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateProcessingJobProgressRequest) GetStage() string {
+	if x != nil {
+		return x.Stage
+	}
+	return ""
+}
+
+func (x *UpdateProcessingJobProgressRequest) GetProgressPercent() int32 {
+	if x != nil {
+		return x.ProgressPercent
+	}
+	return 0
+}
+
+func (x *UpdateProcessingJobProgressRequest) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
 type ListProcessingJobsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -3315,7 +3536,7 @@ type ListProcessingJobsRequest struct {
 
 func (x *ListProcessingJobsRequest) Reset() {
 	*x = ListProcessingJobsRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[46]
+	mi := &file_api_proto_gnoril_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3327,7 +3548,7 @@ func (x *ListProcessingJobsRequest) String() string {
 func (*ListProcessingJobsRequest) ProtoMessage() {}
 
 func (x *ListProcessingJobsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[46]
+	mi := &file_api_proto_gnoril_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3340,7 +3561,7 @@ func (x *ListProcessingJobsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProcessingJobsRequest.ProtoReflect.Descriptor instead.
 func (*ListProcessingJobsRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{46}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListProcessingJobsRequest) GetUserId() string {
@@ -3359,7 +3580,7 @@ type ListProcessingJobsResponse struct {
 
 func (x *ListProcessingJobsResponse) Reset() {
 	*x = ListProcessingJobsResponse{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[47]
+	mi := &file_api_proto_gnoril_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3371,7 +3592,7 @@ func (x *ListProcessingJobsResponse) String() string {
 func (*ListProcessingJobsResponse) ProtoMessage() {}
 
 func (x *ListProcessingJobsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[47]
+	mi := &file_api_proto_gnoril_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3384,7 +3605,7 @@ func (x *ListProcessingJobsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProcessingJobsResponse.ProtoReflect.Descriptor instead.
 func (*ListProcessingJobsResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{47}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListProcessingJobsResponse) GetJobs() []*ProcessingJob {
@@ -3407,7 +3628,7 @@ type StreamChatRequest struct {
 
 func (x *StreamChatRequest) Reset() {
 	*x = StreamChatRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[48]
+	mi := &file_api_proto_gnoril_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3419,7 +3640,7 @@ func (x *StreamChatRequest) String() string {
 func (*StreamChatRequest) ProtoMessage() {}
 
 func (x *StreamChatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[48]
+	mi := &file_api_proto_gnoril_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3432,7 +3653,7 @@ func (x *StreamChatRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamChatRequest.ProtoReflect.Descriptor instead.
 func (*StreamChatRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{48}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *StreamChatRequest) GetSessionId() string {
@@ -3480,7 +3701,7 @@ type StreamChatResponse struct {
 
 func (x *StreamChatResponse) Reset() {
 	*x = StreamChatResponse{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[49]
+	mi := &file_api_proto_gnoril_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3492,7 +3713,7 @@ func (x *StreamChatResponse) String() string {
 func (*StreamChatResponse) ProtoMessage() {}
 
 func (x *StreamChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[49]
+	mi := &file_api_proto_gnoril_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3505,7 +3726,7 @@ func (x *StreamChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamChatResponse.ProtoReflect.Descriptor instead.
 func (*StreamChatResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{49}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *StreamChatResponse) GetContentDelta() string {
@@ -3531,7 +3752,7 @@ type EmbedQueryRequest struct {
 
 func (x *EmbedQueryRequest) Reset() {
 	*x = EmbedQueryRequest{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[50]
+	mi := &file_api_proto_gnoril_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3543,7 +3764,7 @@ func (x *EmbedQueryRequest) String() string {
 func (*EmbedQueryRequest) ProtoMessage() {}
 
 func (x *EmbedQueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[50]
+	mi := &file_api_proto_gnoril_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3556,7 +3777,7 @@ func (x *EmbedQueryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbedQueryRequest.ProtoReflect.Descriptor instead.
 func (*EmbedQueryRequest) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{50}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *EmbedQueryRequest) GetText() string {
@@ -3575,7 +3796,7 @@ type EmbedQueryResponse struct {
 
 func (x *EmbedQueryResponse) Reset() {
 	*x = EmbedQueryResponse{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[51]
+	mi := &file_api_proto_gnoril_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3587,7 +3808,7 @@ func (x *EmbedQueryResponse) String() string {
 func (*EmbedQueryResponse) ProtoMessage() {}
 
 func (x *EmbedQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[51]
+	mi := &file_api_proto_gnoril_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3600,7 +3821,7 @@ func (x *EmbedQueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbedQueryResponse.ProtoReflect.Descriptor instead.
 func (*EmbedQueryResponse) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{51}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *EmbedQueryResponse) GetEmbedding() []float32 {
@@ -3622,7 +3843,7 @@ type NodeResult struct {
 
 func (x *NodeResult) Reset() {
 	*x = NodeResult{}
-	mi := &file_api_proto_gnoril_proto_msgTypes[52]
+	mi := &file_api_proto_gnoril_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3634,7 +3855,7 @@ func (x *NodeResult) String() string {
 func (*NodeResult) ProtoMessage() {}
 
 func (x *NodeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_api_proto_gnoril_proto_msgTypes[52]
+	mi := &file_api_proto_gnoril_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3647,7 +3868,7 @@ func (x *NodeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeResult.ProtoReflect.Descriptor instead.
 func (*NodeResult) Descriptor() ([]byte, []int) {
-	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{52}
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *NodeResult) GetId() string {
@@ -3667,6 +3888,367 @@ func (x *NodeResult) GetScore() float32 {
 func (x *NodeResult) GetMetadataJson() string {
 	if x != nil {
 		return x.MetadataJson
+	}
+	return ""
+}
+
+// Request to index a graph from file
+type IndexGraphRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	BookId          string                 `protobuf:"bytes,1,opt,name=book_id,json=bookId,proto3" json:"book_id,omitempty"`
+	UserId          string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Title           string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	GraphPath       string                 `protobuf:"bytes,4,opt,name=graph_path,json=graphPath,proto3" json:"graph_path,omitempty"`                // Path to _graph.json file
+	EmbeddingsPath  string                 `protobuf:"bytes,5,opt,name=embeddings_path,json=embeddingsPath,proto3" json:"embeddings_path,omitempty"` // Path to _sentence_embeddings.npy file
+	TotalNodes      int32                  `protobuf:"varint,6,opt,name=total_nodes,json=totalNodes,proto3" json:"total_nodes,omitempty"`
+	TotalEdges      int32                  `protobuf:"varint,7,opt,name=total_edges,json=totalEdges,proto3" json:"total_edges,omitempty"`
+	VectorDimension int32                  `protobuf:"varint,8,opt,name=vector_dimension,json=vectorDimension,proto3" json:"vector_dimension,omitempty"` // e.g., 768
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *IndexGraphRequest) Reset() {
+	*x = IndexGraphRequest{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IndexGraphRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IndexGraphRequest) ProtoMessage() {}
+
+func (x *IndexGraphRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IndexGraphRequest.ProtoReflect.Descriptor instead.
+func (*IndexGraphRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *IndexGraphRequest) GetBookId() string {
+	if x != nil {
+		return x.BookId
+	}
+	return ""
+}
+
+func (x *IndexGraphRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *IndexGraphRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *IndexGraphRequest) GetGraphPath() string {
+	if x != nil {
+		return x.GraphPath
+	}
+	return ""
+}
+
+func (x *IndexGraphRequest) GetEmbeddingsPath() string {
+	if x != nil {
+		return x.EmbeddingsPath
+	}
+	return ""
+}
+
+func (x *IndexGraphRequest) GetTotalNodes() int32 {
+	if x != nil {
+		return x.TotalNodes
+	}
+	return 0
+}
+
+func (x *IndexGraphRequest) GetTotalEdges() int32 {
+	if x != nil {
+		return x.TotalEdges
+	}
+	return 0
+}
+
+func (x *IndexGraphRequest) GetVectorDimension() int32 {
+	if x != nil {
+		return x.VectorDimension
+	}
+	return 0
+}
+
+// Response after indexing
+type IndexGraphResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Success       bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	NodesIndexed  int32                  `protobuf:"varint,2,opt,name=nodes_indexed,json=nodesIndexed,proto3" json:"nodes_indexed,omitempty"`
+	EdgesIndexed  int32                  `protobuf:"varint,3,opt,name=edges_indexed,json=edgesIndexed,proto3" json:"edges_indexed,omitempty"`
+	ErrorMessage  string                 `protobuf:"bytes,4,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IndexGraphResponse) Reset() {
+	*x = IndexGraphResponse{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IndexGraphResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IndexGraphResponse) ProtoMessage() {}
+
+func (x *IndexGraphResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IndexGraphResponse.ProtoReflect.Descriptor instead.
+func (*IndexGraphResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *IndexGraphResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *IndexGraphResponse) GetNodesIndexed() int32 {
+	if x != nil {
+		return x.NodesIndexed
+	}
+	return 0
+}
+
+func (x *IndexGraphResponse) GetEdgesIndexed() int32 {
+	if x != nil {
+		return x.EdgesIndexed
+	}
+	return 0
+}
+
+func (x *IndexGraphResponse) GetErrorMessage() string {
+	if x != nil {
+		return x.ErrorMessage
+	}
+	return ""
+}
+
+// Request to search the graph
+type SearchGraphRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BookId        string                 `protobuf:"bytes,1,opt,name=book_id,json=bookId,proto3" json:"book_id,omitempty"`
+	QueryVector   []float32              `protobuf:"fixed32,2,rep,packed,name=query_vector,json=queryVector,proto3" json:"query_vector,omitempty"` // Embedding of user's question
+	TopK          int32                  `protobuf:"varint,3,opt,name=top_k,json=topK,proto3" json:"top_k,omitempty"`                              // Number of initial vector matches (e.g., 5)
+	GraphHops     int32                  `protobuf:"varint,4,opt,name=graph_hops,json=graphHops,proto3" json:"graph_hops,omitempty"`               // Depth of graph traversal (e.g., 1)
+	UserId        string                 `protobuf:"bytes,5,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`                         // User ID for user-specific GCS paths
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchGraphRequest) Reset() {
+	*x = SearchGraphRequest{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchGraphRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchGraphRequest) ProtoMessage() {}
+
+func (x *SearchGraphRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchGraphRequest.ProtoReflect.Descriptor instead.
+func (*SearchGraphRequest) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *SearchGraphRequest) GetBookId() string {
+	if x != nil {
+		return x.BookId
+	}
+	return ""
+}
+
+func (x *SearchGraphRequest) GetQueryVector() []float32 {
+	if x != nil {
+		return x.QueryVector
+	}
+	return nil
+}
+
+func (x *SearchGraphRequest) GetTopK() int32 {
+	if x != nil {
+		return x.TopK
+	}
+	return 0
+}
+
+func (x *SearchGraphRequest) GetGraphHops() int32 {
+	if x != nil {
+		return x.GraphHops
+	}
+	return 0
+}
+
+func (x *SearchGraphRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+// Response with matched nodes and their connections
+type SearchGraphResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Nodes         []*NodeResult          `protobuf:"bytes,1,rep,name=nodes,proto3" json:"nodes,omitempty"` // Matched nodes
+	Edges         []*EdgeResult          `protobuf:"bytes,2,rep,name=edges,proto3" json:"edges,omitempty"` // Connections between nodes
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchGraphResponse) Reset() {
+	*x = SearchGraphResponse{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchGraphResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchGraphResponse) ProtoMessage() {}
+
+func (x *SearchGraphResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchGraphResponse.ProtoReflect.Descriptor instead.
+func (*SearchGraphResponse) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *SearchGraphResponse) GetNodes() []*NodeResult {
+	if x != nil {
+		return x.Nodes
+	}
+	return nil
+}
+
+func (x *SearchGraphResponse) GetEdges() []*EdgeResult {
+	if x != nil {
+		return x.Edges
+	}
+	return nil
+}
+
+// A single edge result
+type EdgeResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Source        string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`     // Source node ID
+	Target        string                 `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`     // Target node ID
+	Relation      string                 `protobuf:"bytes,3,opt,name=relation,proto3" json:"relation,omitempty"` // Relation type (e.g., "Sequence", "contains")
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EdgeResult) Reset() {
+	*x = EdgeResult{}
+	mi := &file_api_proto_gnoril_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EdgeResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EdgeResult) ProtoMessage() {}
+
+func (x *EdgeResult) ProtoReflect() protoreflect.Message {
+	mi := &file_api_proto_gnoril_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EdgeResult.ProtoReflect.Descriptor instead.
+func (*EdgeResult) Descriptor() ([]byte, []int) {
+	return file_api_proto_gnoril_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *EdgeResult) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *EdgeResult) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *EdgeResult) GetRelation() string {
+	if x != nil {
+		return x.Relation
 	}
 	return ""
 }
@@ -3709,7 +4291,7 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"\x05_tier\">\n" +
 	"\x14AddUserTokensRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06tokens\x18\x02 \x01(\x03R\x06tokens\"\xa3\x03\n" +
+	"\x06tokens\x18\x02 \x01(\x03R\x06tokens\"\xbe\x03\n" +
 	"\x04Book\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x14\n" +
@@ -3725,9 +4307,14 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12@\n" +
 	"\x0elast_opened_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\flastOpenedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\" \n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x19\n" +
+	"\btoc_json\x18\r \x01(\tR\atocJson\" \n" +
 	"\x0eGetBookRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x98\x02\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"#\n" +
+	"\x11GetBookTOCRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"/\n" +
+	"\x12GetBookTOCResponse\x12\x19\n" +
+	"\btoc_json\x18\x01 \x01(\tR\atocJson\"\x98\x02\n" +
 	"\x10ListBooksRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
@@ -3742,13 +4329,15 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"_file_type\"l\n" +
 	"\x11ListBooksResponse\x12/\n" +
 	"\x05books\x18\x01 \x03(\v2\x19.gnoril.datalayer.v1.BookR\x05books\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x92\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xd5\x01\n" +
 	"\x11CreateBookRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
 	"\x06author\x18\x03 \x01(\tR\x06author\x12\x19\n" +
 	"\bfile_url\x18\x04 \x01(\tR\afileUrl\x12\x1b\n" +
-	"\tfile_type\x18\x05 \x01(\tR\bfileType\"<\n" +
+	"\tfile_type\x18\x05 \x01(\tR\bfileType\x12&\n" +
+	"\x0fcover_image_url\x18\x06 \x01(\tR\rcoverImageUrl\x12\x19\n" +
+	"\btoc_json\x18\a \x01(\tR\atocJson\"<\n" +
 	"\x11DeleteBookRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\"\xa1\x03\n" +
@@ -3941,7 +4530,7 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"\x11sidebar_collapsed\x18\x03 \x01(\bH\x00R\x10sidebarCollapsed\x88\x01\x01\x12,\n" +
 	"\x12reader_config_json\x18\x04 \x01(\tR\x10readerConfigJson\x12'\n" +
 	"\x0fcurrent_version\x18\x05 \x01(\x05R\x0ecurrentVersionB\x14\n" +
-	"\x12_sidebar_collapsed\"\xbb\x03\n" +
+	"\x12_sidebar_collapsed\"\xde\x04\n" +
 	"\rProcessingJob\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x19\n" +
@@ -3959,13 +4548,18 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
 	"\vtokens_used\x18\f \x01(\x03R\n" +
 	"tokensUsed\x12.\n" +
-	"\x13cost_breakdown_json\x18\r \x01(\tR\x11costBreakdownJson\"\x9b\x01\n" +
+	"\x13cost_breakdown_json\x18\r \x01(\tR\x11costBreakdownJson\x12#\n" +
+	"\rcurrent_stage\x18\x0e \x01(\tR\fcurrentStage\x12)\n" +
+	"\x10progress_percent\x18\x0f \x01(\x05R\x0fprogressPercent\x12)\n" +
+	"\x10progress_message\x18\x10 \x01(\tR\x0fprogressMessage\x12&\n" +
+	"\x0fcover_image_url\x18\x11 \x01(\tR\rcoverImageUrl\"\xc3\x01\n" +
 	"\x1aCreateProcessingJobRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x19\n" +
 	"\bfile_url\x18\x02 \x01(\tR\afileUrl\x12\x1b\n" +
 	"\tfile_type\x18\x03 \x01(\tR\bfileType\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x16\n" +
-	"\x06author\x18\x05 \x01(\tR\x06author\")\n" +
+	"\x06author\x18\x05 \x01(\tR\x06author\x12&\n" +
+	"\x0fcover_image_url\x18\x06 \x01(\tR\rcoverImageUrl\")\n" +
 	"\x17GetProcessingJobRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\xb3\x02\n" +
 	" UpdateProcessingJobStatusRequest\x12\x0e\n" +
@@ -3980,7 +4574,12 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"\b_book_idB\x10\n" +
 	"\x0e_error_messageB\x0e\n" +
 	"\f_tokens_usedB\x16\n" +
-	"\x14_cost_breakdown_json\"4\n" +
+	"\x14_cost_breakdown_json\"\x8f\x01\n" +
+	"\"UpdateProcessingJobProgressRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05stage\x18\x02 \x01(\tR\x05stage\x12)\n" +
+	"\x10progress_percent\x18\x03 \x01(\x05R\x0fprogressPercent\x12\x18\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"4\n" +
 	"\x19ListProcessingJobsRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"T\n" +
 	"\x1aListProcessingJobsResponse\x126\n" +
@@ -4006,7 +4605,39 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"NodeResult\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05score\x18\x02 \x01(\x02R\x05score\x12#\n" +
-	"\rmetadata_json\x18\x03 \x01(\tR\fmetadataJson2\x9c\x17\n" +
+	"\rmetadata_json\x18\x03 \x01(\tR\fmetadataJson\"\x90\x02\n" +
+	"\x11IndexGraphRequest\x12\x17\n" +
+	"\abook_id\x18\x01 \x01(\tR\x06bookId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1d\n" +
+	"\n" +
+	"graph_path\x18\x04 \x01(\tR\tgraphPath\x12'\n" +
+	"\x0fembeddings_path\x18\x05 \x01(\tR\x0eembeddingsPath\x12\x1f\n" +
+	"\vtotal_nodes\x18\x06 \x01(\x05R\n" +
+	"totalNodes\x12\x1f\n" +
+	"\vtotal_edges\x18\a \x01(\x05R\n" +
+	"totalEdges\x12)\n" +
+	"\x10vector_dimension\x18\b \x01(\x05R\x0fvectorDimension\"\x9d\x01\n" +
+	"\x12IndexGraphResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\x12#\n" +
+	"\rnodes_indexed\x18\x02 \x01(\x05R\fnodesIndexed\x12#\n" +
+	"\redges_indexed\x18\x03 \x01(\x05R\fedgesIndexed\x12#\n" +
+	"\rerror_message\x18\x04 \x01(\tR\ferrorMessage\"\x9d\x01\n" +
+	"\x12SearchGraphRequest\x12\x17\n" +
+	"\abook_id\x18\x01 \x01(\tR\x06bookId\x12!\n" +
+	"\fquery_vector\x18\x02 \x03(\x02R\vqueryVector\x12\x13\n" +
+	"\x05top_k\x18\x03 \x01(\x05R\x04topK\x12\x1d\n" +
+	"\n" +
+	"graph_hops\x18\x04 \x01(\x05R\tgraphHops\x12\x17\n" +
+	"\auser_id\x18\x05 \x01(\tR\x06userId\"\x83\x01\n" +
+	"\x13SearchGraphResponse\x125\n" +
+	"\x05nodes\x18\x01 \x03(\v2\x1f.gnoril.datalayer.v1.NodeResultR\x05nodes\x125\n" +
+	"\x05edges\x18\x02 \x03(\v2\x1f.gnoril.datalayer.v1.EdgeResultR\x05edges\"X\n" +
+	"\n" +
+	"EdgeResult\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\x12\x16\n" +
+	"\x06target\x18\x02 \x01(\tR\x06target\x12\x1a\n" +
+	"\brelation\x18\x03 \x01(\tR\brelation2\xf7\x18\n" +
 	"\x10DataLayerService\x12I\n" +
 	"\aGetUser\x12#.gnoril.datalayer.v1.GetUserRequest\x1a\x19.gnoril.datalayer.v1.User\x12O\n" +
 	"\n" +
@@ -4017,17 +4648,19 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"\aGetBook\x12#.gnoril.datalayer.v1.GetBookRequest\x1a\x19.gnoril.datalayer.v1.Book\x12Z\n" +
 	"\tListBooks\x12%.gnoril.datalayer.v1.ListBooksRequest\x1a&.gnoril.datalayer.v1.ListBooksResponse\x12O\n" +
 	"\n" +
-	"CreateBook\x12&.gnoril.datalayer.v1.CreateBookRequest\x1a\x19.gnoril.datalayer.v1.Book\x12L\n" +
+	"CreateBook\x12&.gnoril.datalayer.v1.CreateBookRequest\x1a\x19.gnoril.datalayer.v1.Book\x12]\n" +
+	"\n" +
+	"GetBookTOC\x12&.gnoril.datalayer.v1.GetBookTOCRequest\x1a'.gnoril.datalayer.v1.GetBookTOCResponse\x12L\n" +
 	"\n" +
 	"DeleteBook\x12&.gnoril.datalayer.v1.DeleteBookRequest\x1a\x16.google.protobuf.Empty\x12p\n" +
 	"\x15UpdateReadingProgress\x121.gnoril.datalayer.v1.UpdateReadingProgressRequest\x1a$.gnoril.datalayer.v1.ReadingProgress\x12j\n" +
 	"\x12GetReadingProgress\x12..gnoril.datalayer.v1.GetReadingProgressRequest\x1a$.gnoril.datalayer.v1.ReadingProgress\x12a\n" +
 	"\x10CreateAnnotation\x12,.gnoril.datalayer.v1.CreateAnnotationRequest\x1a\x1f.gnoril.datalayer.v1.Annotation\x12l\n" +
 	"\x0fListAnnotations\x12+.gnoril.datalayer.v1.ListAnnotationsRequest\x1a,.gnoril.datalayer.v1.ListAnnotationsResponse\x12X\n" +
-	"\x10DeleteAnnotation\x12,.gnoril.datalayer.v1.DeleteAnnotationRequest\x1a\x16.google.protobuf.Empty\x12O\n" +
+	"\x10DeleteAnnotation\x12,.gnoril.datalayer.v1.DeleteAnnotationRequest\x1a\x16.google.protobuf.Empty\x12I\n" +
+	"\aGetNote\x12#.gnoril.datalayer.v1.GetNoteRequest\x1a\x19.gnoril.datalayer.v1.Note\x12O\n" +
 	"\n" +
-	"CreateNote\x12&.gnoril.datalayer.v1.CreateNoteRequest\x1a\x19.gnoril.datalayer.v1.Note\x12I\n" +
-	"\aGetNote\x12#.gnoril.datalayer.v1.GetNoteRequest\x1a\x19.gnoril.datalayer.v1.Note\x12Z\n" +
+	"CreateNote\x12&.gnoril.datalayer.v1.CreateNoteRequest\x1a\x19.gnoril.datalayer.v1.Note\x12Z\n" +
 	"\tListNotes\x12%.gnoril.datalayer.v1.ListNotesRequest\x1a&.gnoril.datalayer.v1.ListNotesResponse\x12O\n" +
 	"\n" +
 	"UpdateNote\x12&.gnoril.datalayer.v1.UpdateNoteRequest\x1a\x19.gnoril.datalayer.v1.Note\x12L\n" +
@@ -4044,13 +4677,19 @@ const file_api_proto_gnoril_proto_rawDesc = "" +
 	"\x12UpdateUserSettings\x12..gnoril.datalayer.v1.UpdateUserSettingsRequest\x1a!.gnoril.datalayer.v1.UserSettings\x12j\n" +
 	"\x13CreateProcessingJob\x12/.gnoril.datalayer.v1.CreateProcessingJobRequest\x1a\".gnoril.datalayer.v1.ProcessingJob\x12d\n" +
 	"\x10GetProcessingJob\x12,.gnoril.datalayer.v1.GetProcessingJobRequest\x1a\".gnoril.datalayer.v1.ProcessingJob\x12v\n" +
-	"\x19UpdateProcessingJobStatus\x125.gnoril.datalayer.v1.UpdateProcessingJobStatusRequest\x1a\".gnoril.datalayer.v1.ProcessingJob\x12u\n" +
+	"\x19UpdateProcessingJobStatus\x125.gnoril.datalayer.v1.UpdateProcessingJobStatusRequest\x1a\".gnoril.datalayer.v1.ProcessingJob\x12z\n" +
+	"\x1bUpdateProcessingJobProgress\x127.gnoril.datalayer.v1.UpdateProcessingJobProgressRequest\x1a\".gnoril.datalayer.v1.ProcessingJob\x12u\n" +
 	"\x12ListProcessingJobs\x12..gnoril.datalayer.v1.ListProcessingJobsRequest\x1a/.gnoril.datalayer.v1.ListProcessingJobsResponse2\xcb\x01\n" +
 	"\tAIService\x12_\n" +
 	"\n" +
 	"StreamChat\x12&.gnoril.datalayer.v1.StreamChatRequest\x1a'.gnoril.datalayer.v1.StreamChatResponse0\x01\x12]\n" +
 	"\n" +
-	"EmbedQuery\x12&.gnoril.datalayer.v1.EmbedQueryRequest\x1a'.gnoril.datalayer.v1.EmbedQueryResponseB*Z(gnoril/data-layer/pkg/api/v1;datalayerv1b\x06proto3"
+	"EmbedQuery\x12&.gnoril.datalayer.v1.EmbedQueryRequest\x1a'.gnoril.datalayer.v1.EmbedQueryResponse2u\n" +
+	"\x14GraphIndexingService\x12]\n" +
+	"\n" +
+	"IndexGraph\x12&.gnoril.datalayer.v1.IndexGraphRequest\x1a'.gnoril.datalayer.v1.IndexGraphResponse2v\n" +
+	"\x12GraphSearchService\x12`\n" +
+	"\vSearchGraph\x12'.gnoril.datalayer.v1.SearchGraphRequest\x1a(.gnoril.datalayer.v1.SearchGraphResponseB*Z(gnoril/data-layer/pkg/api/v1;datalayerv1b\x06proto3"
 
 var (
 	file_api_proto_gnoril_proto_rawDescOnce sync.Once
@@ -4064,162 +4703,180 @@ func file_api_proto_gnoril_proto_rawDescGZIP() []byte {
 	return file_api_proto_gnoril_proto_rawDescData
 }
 
-var file_api_proto_gnoril_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
+var file_api_proto_gnoril_proto_msgTypes = make([]protoimpl.MessageInfo, 61)
 var file_api_proto_gnoril_proto_goTypes = []any{
-	(*User)(nil),                             // 0: gnoril.datalayer.v1.User
-	(*GetUserRequest)(nil),                   // 1: gnoril.datalayer.v1.GetUserRequest
-	(*CreateUserRequest)(nil),                // 2: gnoril.datalayer.v1.CreateUserRequest
-	(*UpdateUserRequest)(nil),                // 3: gnoril.datalayer.v1.UpdateUserRequest
-	(*AddUserTokensRequest)(nil),             // 4: gnoril.datalayer.v1.AddUserTokensRequest
-	(*Book)(nil),                             // 5: gnoril.datalayer.v1.Book
-	(*GetBookRequest)(nil),                   // 6: gnoril.datalayer.v1.GetBookRequest
-	(*ListBooksRequest)(nil),                 // 7: gnoril.datalayer.v1.ListBooksRequest
-	(*ListBooksResponse)(nil),                // 8: gnoril.datalayer.v1.ListBooksResponse
-	(*CreateBookRequest)(nil),                // 9: gnoril.datalayer.v1.CreateBookRequest
-	(*DeleteBookRequest)(nil),                // 10: gnoril.datalayer.v1.DeleteBookRequest
-	(*ReadingProgress)(nil),                  // 11: gnoril.datalayer.v1.ReadingProgress
-	(*UpdateReadingProgressRequest)(nil),     // 12: gnoril.datalayer.v1.UpdateReadingProgressRequest
-	(*GetReadingProgressRequest)(nil),        // 13: gnoril.datalayer.v1.GetReadingProgressRequest
-	(*Annotation)(nil),                       // 14: gnoril.datalayer.v1.Annotation
-	(*CreateAnnotationRequest)(nil),          // 15: gnoril.datalayer.v1.CreateAnnotationRequest
-	(*ListAnnotationsRequest)(nil),           // 16: gnoril.datalayer.v1.ListAnnotationsRequest
-	(*ListAnnotationsResponse)(nil),          // 17: gnoril.datalayer.v1.ListAnnotationsResponse
-	(*DeleteAnnotationRequest)(nil),          // 18: gnoril.datalayer.v1.DeleteAnnotationRequest
-	(*Note)(nil),                             // 19: gnoril.datalayer.v1.Note
-	(*CreateNoteRequest)(nil),                // 20: gnoril.datalayer.v1.CreateNoteRequest
-	(*GetNoteRequest)(nil),                   // 21: gnoril.datalayer.v1.GetNoteRequest
-	(*ListNotesRequest)(nil),                 // 22: gnoril.datalayer.v1.ListNotesRequest
-	(*ListNotesResponse)(nil),                // 23: gnoril.datalayer.v1.ListNotesResponse
-	(*UpdateNoteRequest)(nil),                // 24: gnoril.datalayer.v1.UpdateNoteRequest
-	(*DeleteNoteRequest)(nil),                // 25: gnoril.datalayer.v1.DeleteNoteRequest
-	(*ChatSession)(nil),                      // 26: gnoril.datalayer.v1.ChatSession
-	(*CreateChatSessionRequest)(nil),         // 27: gnoril.datalayer.v1.CreateChatSessionRequest
-	(*ListChatSessionsRequest)(nil),          // 28: gnoril.datalayer.v1.ListChatSessionsRequest
-	(*ListChatSessionsResponse)(nil),         // 29: gnoril.datalayer.v1.ListChatSessionsResponse
-	(*UpdateChatSessionRequest)(nil),         // 30: gnoril.datalayer.v1.UpdateChatSessionRequest
-	(*ChatMessage)(nil),                      // 31: gnoril.datalayer.v1.ChatMessage
-	(*CreateChatMessageRequest)(nil),         // 32: gnoril.datalayer.v1.CreateChatMessageRequest
-	(*ListChatMessagesRequest)(nil),          // 33: gnoril.datalayer.v1.ListChatMessagesRequest
-	(*ListChatMessagesResponse)(nil),         // 34: gnoril.datalayer.v1.ListChatMessagesResponse
-	(*TagUsage)(nil),                         // 35: gnoril.datalayer.v1.TagUsage
-	(*UpdateTagUsageRequest)(nil),            // 36: gnoril.datalayer.v1.UpdateTagUsageRequest
-	(*ListTopTagsRequest)(nil),               // 37: gnoril.datalayer.v1.ListTopTagsRequest
-	(*ListTopTagsResponse)(nil),              // 38: gnoril.datalayer.v1.ListTopTagsResponse
-	(*UserSettings)(nil),                     // 39: gnoril.datalayer.v1.UserSettings
-	(*GetUserSettingsRequest)(nil),           // 40: gnoril.datalayer.v1.GetUserSettingsRequest
-	(*UpdateUserSettingsRequest)(nil),        // 41: gnoril.datalayer.v1.UpdateUserSettingsRequest
-	(*ProcessingJob)(nil),                    // 42: gnoril.datalayer.v1.ProcessingJob
-	(*CreateProcessingJobRequest)(nil),       // 43: gnoril.datalayer.v1.CreateProcessingJobRequest
-	(*GetProcessingJobRequest)(nil),          // 44: gnoril.datalayer.v1.GetProcessingJobRequest
-	(*UpdateProcessingJobStatusRequest)(nil), // 45: gnoril.datalayer.v1.UpdateProcessingJobStatusRequest
-	(*ListProcessingJobsRequest)(nil),        // 46: gnoril.datalayer.v1.ListProcessingJobsRequest
-	(*ListProcessingJobsResponse)(nil),       // 47: gnoril.datalayer.v1.ListProcessingJobsResponse
-	(*StreamChatRequest)(nil),                // 48: gnoril.datalayer.v1.StreamChatRequest
-	(*StreamChatResponse)(nil),               // 49: gnoril.datalayer.v1.StreamChatResponse
-	(*EmbedQueryRequest)(nil),                // 50: gnoril.datalayer.v1.EmbedQueryRequest
-	(*EmbedQueryResponse)(nil),               // 51: gnoril.datalayer.v1.EmbedQueryResponse
-	(*NodeResult)(nil),                       // 52: gnoril.datalayer.v1.NodeResult
-	(*timestamppb.Timestamp)(nil),            // 53: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),                    // 54: google.protobuf.Empty
+	(*User)(nil),                               // 0: gnoril.datalayer.v1.User
+	(*GetUserRequest)(nil),                     // 1: gnoril.datalayer.v1.GetUserRequest
+	(*CreateUserRequest)(nil),                  // 2: gnoril.datalayer.v1.CreateUserRequest
+	(*UpdateUserRequest)(nil),                  // 3: gnoril.datalayer.v1.UpdateUserRequest
+	(*AddUserTokensRequest)(nil),               // 4: gnoril.datalayer.v1.AddUserTokensRequest
+	(*Book)(nil),                               // 5: gnoril.datalayer.v1.Book
+	(*GetBookRequest)(nil),                     // 6: gnoril.datalayer.v1.GetBookRequest
+	(*GetBookTOCRequest)(nil),                  // 7: gnoril.datalayer.v1.GetBookTOCRequest
+	(*GetBookTOCResponse)(nil),                 // 8: gnoril.datalayer.v1.GetBookTOCResponse
+	(*ListBooksRequest)(nil),                   // 9: gnoril.datalayer.v1.ListBooksRequest
+	(*ListBooksResponse)(nil),                  // 10: gnoril.datalayer.v1.ListBooksResponse
+	(*CreateBookRequest)(nil),                  // 11: gnoril.datalayer.v1.CreateBookRequest
+	(*DeleteBookRequest)(nil),                  // 12: gnoril.datalayer.v1.DeleteBookRequest
+	(*ReadingProgress)(nil),                    // 13: gnoril.datalayer.v1.ReadingProgress
+	(*UpdateReadingProgressRequest)(nil),       // 14: gnoril.datalayer.v1.UpdateReadingProgressRequest
+	(*GetReadingProgressRequest)(nil),          // 15: gnoril.datalayer.v1.GetReadingProgressRequest
+	(*Annotation)(nil),                         // 16: gnoril.datalayer.v1.Annotation
+	(*CreateAnnotationRequest)(nil),            // 17: gnoril.datalayer.v1.CreateAnnotationRequest
+	(*ListAnnotationsRequest)(nil),             // 18: gnoril.datalayer.v1.ListAnnotationsRequest
+	(*ListAnnotationsResponse)(nil),            // 19: gnoril.datalayer.v1.ListAnnotationsResponse
+	(*DeleteAnnotationRequest)(nil),            // 20: gnoril.datalayer.v1.DeleteAnnotationRequest
+	(*Note)(nil),                               // 21: gnoril.datalayer.v1.Note
+	(*CreateNoteRequest)(nil),                  // 22: gnoril.datalayer.v1.CreateNoteRequest
+	(*GetNoteRequest)(nil),                     // 23: gnoril.datalayer.v1.GetNoteRequest
+	(*ListNotesRequest)(nil),                   // 24: gnoril.datalayer.v1.ListNotesRequest
+	(*ListNotesResponse)(nil),                  // 25: gnoril.datalayer.v1.ListNotesResponse
+	(*UpdateNoteRequest)(nil),                  // 26: gnoril.datalayer.v1.UpdateNoteRequest
+	(*DeleteNoteRequest)(nil),                  // 27: gnoril.datalayer.v1.DeleteNoteRequest
+	(*ChatSession)(nil),                        // 28: gnoril.datalayer.v1.ChatSession
+	(*CreateChatSessionRequest)(nil),           // 29: gnoril.datalayer.v1.CreateChatSessionRequest
+	(*ListChatSessionsRequest)(nil),            // 30: gnoril.datalayer.v1.ListChatSessionsRequest
+	(*ListChatSessionsResponse)(nil),           // 31: gnoril.datalayer.v1.ListChatSessionsResponse
+	(*UpdateChatSessionRequest)(nil),           // 32: gnoril.datalayer.v1.UpdateChatSessionRequest
+	(*ChatMessage)(nil),                        // 33: gnoril.datalayer.v1.ChatMessage
+	(*CreateChatMessageRequest)(nil),           // 34: gnoril.datalayer.v1.CreateChatMessageRequest
+	(*ListChatMessagesRequest)(nil),            // 35: gnoril.datalayer.v1.ListChatMessagesRequest
+	(*ListChatMessagesResponse)(nil),           // 36: gnoril.datalayer.v1.ListChatMessagesResponse
+	(*TagUsage)(nil),                           // 37: gnoril.datalayer.v1.TagUsage
+	(*UpdateTagUsageRequest)(nil),              // 38: gnoril.datalayer.v1.UpdateTagUsageRequest
+	(*ListTopTagsRequest)(nil),                 // 39: gnoril.datalayer.v1.ListTopTagsRequest
+	(*ListTopTagsResponse)(nil),                // 40: gnoril.datalayer.v1.ListTopTagsResponse
+	(*UserSettings)(nil),                       // 41: gnoril.datalayer.v1.UserSettings
+	(*GetUserSettingsRequest)(nil),             // 42: gnoril.datalayer.v1.GetUserSettingsRequest
+	(*UpdateUserSettingsRequest)(nil),          // 43: gnoril.datalayer.v1.UpdateUserSettingsRequest
+	(*ProcessingJob)(nil),                      // 44: gnoril.datalayer.v1.ProcessingJob
+	(*CreateProcessingJobRequest)(nil),         // 45: gnoril.datalayer.v1.CreateProcessingJobRequest
+	(*GetProcessingJobRequest)(nil),            // 46: gnoril.datalayer.v1.GetProcessingJobRequest
+	(*UpdateProcessingJobStatusRequest)(nil),   // 47: gnoril.datalayer.v1.UpdateProcessingJobStatusRequest
+	(*UpdateProcessingJobProgressRequest)(nil), // 48: gnoril.datalayer.v1.UpdateProcessingJobProgressRequest
+	(*ListProcessingJobsRequest)(nil),          // 49: gnoril.datalayer.v1.ListProcessingJobsRequest
+	(*ListProcessingJobsResponse)(nil),         // 50: gnoril.datalayer.v1.ListProcessingJobsResponse
+	(*StreamChatRequest)(nil),                  // 51: gnoril.datalayer.v1.StreamChatRequest
+	(*StreamChatResponse)(nil),                 // 52: gnoril.datalayer.v1.StreamChatResponse
+	(*EmbedQueryRequest)(nil),                  // 53: gnoril.datalayer.v1.EmbedQueryRequest
+	(*EmbedQueryResponse)(nil),                 // 54: gnoril.datalayer.v1.EmbedQueryResponse
+	(*NodeResult)(nil),                         // 55: gnoril.datalayer.v1.NodeResult
+	(*IndexGraphRequest)(nil),                  // 56: gnoril.datalayer.v1.IndexGraphRequest
+	(*IndexGraphResponse)(nil),                 // 57: gnoril.datalayer.v1.IndexGraphResponse
+	(*SearchGraphRequest)(nil),                 // 58: gnoril.datalayer.v1.SearchGraphRequest
+	(*SearchGraphResponse)(nil),                // 59: gnoril.datalayer.v1.SearchGraphResponse
+	(*EdgeResult)(nil),                         // 60: gnoril.datalayer.v1.EdgeResult
+	(*timestamppb.Timestamp)(nil),              // 61: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),                      // 62: google.protobuf.Empty
 }
 var file_api_proto_gnoril_proto_depIdxs = []int32{
-	53, // 0: gnoril.datalayer.v1.User.created_at:type_name -> google.protobuf.Timestamp
-	53, // 1: gnoril.datalayer.v1.User.updated_at:type_name -> google.protobuf.Timestamp
-	53, // 2: gnoril.datalayer.v1.Book.created_at:type_name -> google.protobuf.Timestamp
-	53, // 3: gnoril.datalayer.v1.Book.last_opened_at:type_name -> google.protobuf.Timestamp
-	53, // 4: gnoril.datalayer.v1.Book.updated_at:type_name -> google.protobuf.Timestamp
+	61, // 0: gnoril.datalayer.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	61, // 1: gnoril.datalayer.v1.User.updated_at:type_name -> google.protobuf.Timestamp
+	61, // 2: gnoril.datalayer.v1.Book.created_at:type_name -> google.protobuf.Timestamp
+	61, // 3: gnoril.datalayer.v1.Book.last_opened_at:type_name -> google.protobuf.Timestamp
+	61, // 4: gnoril.datalayer.v1.Book.updated_at:type_name -> google.protobuf.Timestamp
 	5,  // 5: gnoril.datalayer.v1.ListBooksResponse.books:type_name -> gnoril.datalayer.v1.Book
-	53, // 6: gnoril.datalayer.v1.ReadingProgress.last_read_at:type_name -> google.protobuf.Timestamp
-	53, // 7: gnoril.datalayer.v1.ReadingProgress.created_at:type_name -> google.protobuf.Timestamp
-	53, // 8: gnoril.datalayer.v1.ReadingProgress.updated_at:type_name -> google.protobuf.Timestamp
-	53, // 9: gnoril.datalayer.v1.Annotation.created_at:type_name -> google.protobuf.Timestamp
-	53, // 10: gnoril.datalayer.v1.Annotation.updated_at:type_name -> google.protobuf.Timestamp
-	14, // 11: gnoril.datalayer.v1.ListAnnotationsResponse.annotations:type_name -> gnoril.datalayer.v1.Annotation
-	53, // 12: gnoril.datalayer.v1.Note.created_at:type_name -> google.protobuf.Timestamp
-	53, // 13: gnoril.datalayer.v1.Note.updated_at:type_name -> google.protobuf.Timestamp
-	19, // 14: gnoril.datalayer.v1.ListNotesResponse.notes:type_name -> gnoril.datalayer.v1.Note
-	53, // 15: gnoril.datalayer.v1.ChatSession.created_at:type_name -> google.protobuf.Timestamp
-	53, // 16: gnoril.datalayer.v1.ChatSession.updated_at:type_name -> google.protobuf.Timestamp
-	26, // 17: gnoril.datalayer.v1.ListChatSessionsResponse.sessions:type_name -> gnoril.datalayer.v1.ChatSession
-	53, // 18: gnoril.datalayer.v1.ChatMessage.created_at:type_name -> google.protobuf.Timestamp
-	31, // 19: gnoril.datalayer.v1.ListChatMessagesResponse.messages:type_name -> gnoril.datalayer.v1.ChatMessage
-	35, // 20: gnoril.datalayer.v1.ListTopTagsResponse.tags:type_name -> gnoril.datalayer.v1.TagUsage
-	53, // 21: gnoril.datalayer.v1.ProcessingJob.created_at:type_name -> google.protobuf.Timestamp
-	53, // 22: gnoril.datalayer.v1.ProcessingJob.updated_at:type_name -> google.protobuf.Timestamp
-	42, // 23: gnoril.datalayer.v1.ListProcessingJobsResponse.jobs:type_name -> gnoril.datalayer.v1.ProcessingJob
-	31, // 24: gnoril.datalayer.v1.StreamChatRequest.history:type_name -> gnoril.datalayer.v1.ChatMessage
-	52, // 25: gnoril.datalayer.v1.StreamChatResponse.references:type_name -> gnoril.datalayer.v1.NodeResult
-	1,  // 26: gnoril.datalayer.v1.DataLayerService.GetUser:input_type -> gnoril.datalayer.v1.GetUserRequest
-	2,  // 27: gnoril.datalayer.v1.DataLayerService.CreateUser:input_type -> gnoril.datalayer.v1.CreateUserRequest
-	3,  // 28: gnoril.datalayer.v1.DataLayerService.UpdateUser:input_type -> gnoril.datalayer.v1.UpdateUserRequest
-	4,  // 29: gnoril.datalayer.v1.DataLayerService.AddUserTokens:input_type -> gnoril.datalayer.v1.AddUserTokensRequest
-	6,  // 30: gnoril.datalayer.v1.DataLayerService.GetBook:input_type -> gnoril.datalayer.v1.GetBookRequest
-	7,  // 31: gnoril.datalayer.v1.DataLayerService.ListBooks:input_type -> gnoril.datalayer.v1.ListBooksRequest
-	9,  // 32: gnoril.datalayer.v1.DataLayerService.CreateBook:input_type -> gnoril.datalayer.v1.CreateBookRequest
-	10, // 33: gnoril.datalayer.v1.DataLayerService.DeleteBook:input_type -> gnoril.datalayer.v1.DeleteBookRequest
-	12, // 34: gnoril.datalayer.v1.DataLayerService.UpdateReadingProgress:input_type -> gnoril.datalayer.v1.UpdateReadingProgressRequest
-	13, // 35: gnoril.datalayer.v1.DataLayerService.GetReadingProgress:input_type -> gnoril.datalayer.v1.GetReadingProgressRequest
-	15, // 36: gnoril.datalayer.v1.DataLayerService.CreateAnnotation:input_type -> gnoril.datalayer.v1.CreateAnnotationRequest
-	16, // 37: gnoril.datalayer.v1.DataLayerService.ListAnnotations:input_type -> gnoril.datalayer.v1.ListAnnotationsRequest
-	18, // 38: gnoril.datalayer.v1.DataLayerService.DeleteAnnotation:input_type -> gnoril.datalayer.v1.DeleteAnnotationRequest
-	20, // 39: gnoril.datalayer.v1.DataLayerService.CreateNote:input_type -> gnoril.datalayer.v1.CreateNoteRequest
-	21, // 40: gnoril.datalayer.v1.DataLayerService.GetNote:input_type -> gnoril.datalayer.v1.GetNoteRequest
-	22, // 41: gnoril.datalayer.v1.DataLayerService.ListNotes:input_type -> gnoril.datalayer.v1.ListNotesRequest
-	24, // 42: gnoril.datalayer.v1.DataLayerService.UpdateNote:input_type -> gnoril.datalayer.v1.UpdateNoteRequest
-	25, // 43: gnoril.datalayer.v1.DataLayerService.DeleteNote:input_type -> gnoril.datalayer.v1.DeleteNoteRequest
-	27, // 44: gnoril.datalayer.v1.DataLayerService.CreateChatSession:input_type -> gnoril.datalayer.v1.CreateChatSessionRequest
-	28, // 45: gnoril.datalayer.v1.DataLayerService.ListChatSessions:input_type -> gnoril.datalayer.v1.ListChatSessionsRequest
-	30, // 46: gnoril.datalayer.v1.DataLayerService.UpdateChatSession:input_type -> gnoril.datalayer.v1.UpdateChatSessionRequest
-	32, // 47: gnoril.datalayer.v1.DataLayerService.CreateChatMessage:input_type -> gnoril.datalayer.v1.CreateChatMessageRequest
-	33, // 48: gnoril.datalayer.v1.DataLayerService.ListChatMessages:input_type -> gnoril.datalayer.v1.ListChatMessagesRequest
-	36, // 49: gnoril.datalayer.v1.DataLayerService.UpdateTagUsage:input_type -> gnoril.datalayer.v1.UpdateTagUsageRequest
-	37, // 50: gnoril.datalayer.v1.DataLayerService.ListTopTags:input_type -> gnoril.datalayer.v1.ListTopTagsRequest
-	40, // 51: gnoril.datalayer.v1.DataLayerService.GetUserSettings:input_type -> gnoril.datalayer.v1.GetUserSettingsRequest
-	41, // 52: gnoril.datalayer.v1.DataLayerService.UpdateUserSettings:input_type -> gnoril.datalayer.v1.UpdateUserSettingsRequest
-	43, // 53: gnoril.datalayer.v1.DataLayerService.CreateProcessingJob:input_type -> gnoril.datalayer.v1.CreateProcessingJobRequest
-	44, // 54: gnoril.datalayer.v1.DataLayerService.GetProcessingJob:input_type -> gnoril.datalayer.v1.GetProcessingJobRequest
-	45, // 55: gnoril.datalayer.v1.DataLayerService.UpdateProcessingJobStatus:input_type -> gnoril.datalayer.v1.UpdateProcessingJobStatusRequest
-	46, // 56: gnoril.datalayer.v1.DataLayerService.ListProcessingJobs:input_type -> gnoril.datalayer.v1.ListProcessingJobsRequest
-	48, // 57: gnoril.datalayer.v1.AIService.StreamChat:input_type -> gnoril.datalayer.v1.StreamChatRequest
-	50, // 58: gnoril.datalayer.v1.AIService.EmbedQuery:input_type -> gnoril.datalayer.v1.EmbedQueryRequest
-	0,  // 59: gnoril.datalayer.v1.DataLayerService.GetUser:output_type -> gnoril.datalayer.v1.User
-	0,  // 60: gnoril.datalayer.v1.DataLayerService.CreateUser:output_type -> gnoril.datalayer.v1.User
-	0,  // 61: gnoril.datalayer.v1.DataLayerService.UpdateUser:output_type -> gnoril.datalayer.v1.User
-	0,  // 62: gnoril.datalayer.v1.DataLayerService.AddUserTokens:output_type -> gnoril.datalayer.v1.User
-	5,  // 63: gnoril.datalayer.v1.DataLayerService.GetBook:output_type -> gnoril.datalayer.v1.Book
-	8,  // 64: gnoril.datalayer.v1.DataLayerService.ListBooks:output_type -> gnoril.datalayer.v1.ListBooksResponse
-	5,  // 65: gnoril.datalayer.v1.DataLayerService.CreateBook:output_type -> gnoril.datalayer.v1.Book
-	54, // 66: gnoril.datalayer.v1.DataLayerService.DeleteBook:output_type -> google.protobuf.Empty
-	11, // 67: gnoril.datalayer.v1.DataLayerService.UpdateReadingProgress:output_type -> gnoril.datalayer.v1.ReadingProgress
-	11, // 68: gnoril.datalayer.v1.DataLayerService.GetReadingProgress:output_type -> gnoril.datalayer.v1.ReadingProgress
-	14, // 69: gnoril.datalayer.v1.DataLayerService.CreateAnnotation:output_type -> gnoril.datalayer.v1.Annotation
-	17, // 70: gnoril.datalayer.v1.DataLayerService.ListAnnotations:output_type -> gnoril.datalayer.v1.ListAnnotationsResponse
-	54, // 71: gnoril.datalayer.v1.DataLayerService.DeleteAnnotation:output_type -> google.protobuf.Empty
-	19, // 72: gnoril.datalayer.v1.DataLayerService.CreateNote:output_type -> gnoril.datalayer.v1.Note
-	19, // 73: gnoril.datalayer.v1.DataLayerService.GetNote:output_type -> gnoril.datalayer.v1.Note
-	23, // 74: gnoril.datalayer.v1.DataLayerService.ListNotes:output_type -> gnoril.datalayer.v1.ListNotesResponse
-	19, // 75: gnoril.datalayer.v1.DataLayerService.UpdateNote:output_type -> gnoril.datalayer.v1.Note
-	54, // 76: gnoril.datalayer.v1.DataLayerService.DeleteNote:output_type -> google.protobuf.Empty
-	26, // 77: gnoril.datalayer.v1.DataLayerService.CreateChatSession:output_type -> gnoril.datalayer.v1.ChatSession
-	29, // 78: gnoril.datalayer.v1.DataLayerService.ListChatSessions:output_type -> gnoril.datalayer.v1.ListChatSessionsResponse
-	26, // 79: gnoril.datalayer.v1.DataLayerService.UpdateChatSession:output_type -> gnoril.datalayer.v1.ChatSession
-	31, // 80: gnoril.datalayer.v1.DataLayerService.CreateChatMessage:output_type -> gnoril.datalayer.v1.ChatMessage
-	34, // 81: gnoril.datalayer.v1.DataLayerService.ListChatMessages:output_type -> gnoril.datalayer.v1.ListChatMessagesResponse
-	35, // 82: gnoril.datalayer.v1.DataLayerService.UpdateTagUsage:output_type -> gnoril.datalayer.v1.TagUsage
-	38, // 83: gnoril.datalayer.v1.DataLayerService.ListTopTags:output_type -> gnoril.datalayer.v1.ListTopTagsResponse
-	39, // 84: gnoril.datalayer.v1.DataLayerService.GetUserSettings:output_type -> gnoril.datalayer.v1.UserSettings
-	39, // 85: gnoril.datalayer.v1.DataLayerService.UpdateUserSettings:output_type -> gnoril.datalayer.v1.UserSettings
-	42, // 86: gnoril.datalayer.v1.DataLayerService.CreateProcessingJob:output_type -> gnoril.datalayer.v1.ProcessingJob
-	42, // 87: gnoril.datalayer.v1.DataLayerService.GetProcessingJob:output_type -> gnoril.datalayer.v1.ProcessingJob
-	42, // 88: gnoril.datalayer.v1.DataLayerService.UpdateProcessingJobStatus:output_type -> gnoril.datalayer.v1.ProcessingJob
-	47, // 89: gnoril.datalayer.v1.DataLayerService.ListProcessingJobs:output_type -> gnoril.datalayer.v1.ListProcessingJobsResponse
-	49, // 90: gnoril.datalayer.v1.AIService.StreamChat:output_type -> gnoril.datalayer.v1.StreamChatResponse
-	51, // 91: gnoril.datalayer.v1.AIService.EmbedQuery:output_type -> gnoril.datalayer.v1.EmbedQueryResponse
-	59, // [59:92] is the sub-list for method output_type
-	26, // [26:59] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	61, // 6: gnoril.datalayer.v1.ReadingProgress.last_read_at:type_name -> google.protobuf.Timestamp
+	61, // 7: gnoril.datalayer.v1.ReadingProgress.created_at:type_name -> google.protobuf.Timestamp
+	61, // 8: gnoril.datalayer.v1.ReadingProgress.updated_at:type_name -> google.protobuf.Timestamp
+	61, // 9: gnoril.datalayer.v1.Annotation.created_at:type_name -> google.protobuf.Timestamp
+	61, // 10: gnoril.datalayer.v1.Annotation.updated_at:type_name -> google.protobuf.Timestamp
+	16, // 11: gnoril.datalayer.v1.ListAnnotationsResponse.annotations:type_name -> gnoril.datalayer.v1.Annotation
+	61, // 12: gnoril.datalayer.v1.Note.created_at:type_name -> google.protobuf.Timestamp
+	61, // 13: gnoril.datalayer.v1.Note.updated_at:type_name -> google.protobuf.Timestamp
+	21, // 14: gnoril.datalayer.v1.ListNotesResponse.notes:type_name -> gnoril.datalayer.v1.Note
+	61, // 15: gnoril.datalayer.v1.ChatSession.created_at:type_name -> google.protobuf.Timestamp
+	61, // 16: gnoril.datalayer.v1.ChatSession.updated_at:type_name -> google.protobuf.Timestamp
+	28, // 17: gnoril.datalayer.v1.ListChatSessionsResponse.sessions:type_name -> gnoril.datalayer.v1.ChatSession
+	61, // 18: gnoril.datalayer.v1.ChatMessage.created_at:type_name -> google.protobuf.Timestamp
+	33, // 19: gnoril.datalayer.v1.ListChatMessagesResponse.messages:type_name -> gnoril.datalayer.v1.ChatMessage
+	37, // 20: gnoril.datalayer.v1.ListTopTagsResponse.tags:type_name -> gnoril.datalayer.v1.TagUsage
+	61, // 21: gnoril.datalayer.v1.ProcessingJob.created_at:type_name -> google.protobuf.Timestamp
+	61, // 22: gnoril.datalayer.v1.ProcessingJob.updated_at:type_name -> google.protobuf.Timestamp
+	44, // 23: gnoril.datalayer.v1.ListProcessingJobsResponse.jobs:type_name -> gnoril.datalayer.v1.ProcessingJob
+	33, // 24: gnoril.datalayer.v1.StreamChatRequest.history:type_name -> gnoril.datalayer.v1.ChatMessage
+	55, // 25: gnoril.datalayer.v1.StreamChatResponse.references:type_name -> gnoril.datalayer.v1.NodeResult
+	55, // 26: gnoril.datalayer.v1.SearchGraphResponse.nodes:type_name -> gnoril.datalayer.v1.NodeResult
+	60, // 27: gnoril.datalayer.v1.SearchGraphResponse.edges:type_name -> gnoril.datalayer.v1.EdgeResult
+	1,  // 28: gnoril.datalayer.v1.DataLayerService.GetUser:input_type -> gnoril.datalayer.v1.GetUserRequest
+	2,  // 29: gnoril.datalayer.v1.DataLayerService.CreateUser:input_type -> gnoril.datalayer.v1.CreateUserRequest
+	3,  // 30: gnoril.datalayer.v1.DataLayerService.UpdateUser:input_type -> gnoril.datalayer.v1.UpdateUserRequest
+	4,  // 31: gnoril.datalayer.v1.DataLayerService.AddUserTokens:input_type -> gnoril.datalayer.v1.AddUserTokensRequest
+	6,  // 32: gnoril.datalayer.v1.DataLayerService.GetBook:input_type -> gnoril.datalayer.v1.GetBookRequest
+	9,  // 33: gnoril.datalayer.v1.DataLayerService.ListBooks:input_type -> gnoril.datalayer.v1.ListBooksRequest
+	11, // 34: gnoril.datalayer.v1.DataLayerService.CreateBook:input_type -> gnoril.datalayer.v1.CreateBookRequest
+	7,  // 35: gnoril.datalayer.v1.DataLayerService.GetBookTOC:input_type -> gnoril.datalayer.v1.GetBookTOCRequest
+	12, // 36: gnoril.datalayer.v1.DataLayerService.DeleteBook:input_type -> gnoril.datalayer.v1.DeleteBookRequest
+	14, // 37: gnoril.datalayer.v1.DataLayerService.UpdateReadingProgress:input_type -> gnoril.datalayer.v1.UpdateReadingProgressRequest
+	15, // 38: gnoril.datalayer.v1.DataLayerService.GetReadingProgress:input_type -> gnoril.datalayer.v1.GetReadingProgressRequest
+	17, // 39: gnoril.datalayer.v1.DataLayerService.CreateAnnotation:input_type -> gnoril.datalayer.v1.CreateAnnotationRequest
+	18, // 40: gnoril.datalayer.v1.DataLayerService.ListAnnotations:input_type -> gnoril.datalayer.v1.ListAnnotationsRequest
+	20, // 41: gnoril.datalayer.v1.DataLayerService.DeleteAnnotation:input_type -> gnoril.datalayer.v1.DeleteAnnotationRequest
+	23, // 42: gnoril.datalayer.v1.DataLayerService.GetNote:input_type -> gnoril.datalayer.v1.GetNoteRequest
+	22, // 43: gnoril.datalayer.v1.DataLayerService.CreateNote:input_type -> gnoril.datalayer.v1.CreateNoteRequest
+	24, // 44: gnoril.datalayer.v1.DataLayerService.ListNotes:input_type -> gnoril.datalayer.v1.ListNotesRequest
+	26, // 45: gnoril.datalayer.v1.DataLayerService.UpdateNote:input_type -> gnoril.datalayer.v1.UpdateNoteRequest
+	27, // 46: gnoril.datalayer.v1.DataLayerService.DeleteNote:input_type -> gnoril.datalayer.v1.DeleteNoteRequest
+	29, // 47: gnoril.datalayer.v1.DataLayerService.CreateChatSession:input_type -> gnoril.datalayer.v1.CreateChatSessionRequest
+	30, // 48: gnoril.datalayer.v1.DataLayerService.ListChatSessions:input_type -> gnoril.datalayer.v1.ListChatSessionsRequest
+	32, // 49: gnoril.datalayer.v1.DataLayerService.UpdateChatSession:input_type -> gnoril.datalayer.v1.UpdateChatSessionRequest
+	34, // 50: gnoril.datalayer.v1.DataLayerService.CreateChatMessage:input_type -> gnoril.datalayer.v1.CreateChatMessageRequest
+	35, // 51: gnoril.datalayer.v1.DataLayerService.ListChatMessages:input_type -> gnoril.datalayer.v1.ListChatMessagesRequest
+	38, // 52: gnoril.datalayer.v1.DataLayerService.UpdateTagUsage:input_type -> gnoril.datalayer.v1.UpdateTagUsageRequest
+	39, // 53: gnoril.datalayer.v1.DataLayerService.ListTopTags:input_type -> gnoril.datalayer.v1.ListTopTagsRequest
+	42, // 54: gnoril.datalayer.v1.DataLayerService.GetUserSettings:input_type -> gnoril.datalayer.v1.GetUserSettingsRequest
+	43, // 55: gnoril.datalayer.v1.DataLayerService.UpdateUserSettings:input_type -> gnoril.datalayer.v1.UpdateUserSettingsRequest
+	45, // 56: gnoril.datalayer.v1.DataLayerService.CreateProcessingJob:input_type -> gnoril.datalayer.v1.CreateProcessingJobRequest
+	46, // 57: gnoril.datalayer.v1.DataLayerService.GetProcessingJob:input_type -> gnoril.datalayer.v1.GetProcessingJobRequest
+	47, // 58: gnoril.datalayer.v1.DataLayerService.UpdateProcessingJobStatus:input_type -> gnoril.datalayer.v1.UpdateProcessingJobStatusRequest
+	48, // 59: gnoril.datalayer.v1.DataLayerService.UpdateProcessingJobProgress:input_type -> gnoril.datalayer.v1.UpdateProcessingJobProgressRequest
+	49, // 60: gnoril.datalayer.v1.DataLayerService.ListProcessingJobs:input_type -> gnoril.datalayer.v1.ListProcessingJobsRequest
+	51, // 61: gnoril.datalayer.v1.AIService.StreamChat:input_type -> gnoril.datalayer.v1.StreamChatRequest
+	53, // 62: gnoril.datalayer.v1.AIService.EmbedQuery:input_type -> gnoril.datalayer.v1.EmbedQueryRequest
+	56, // 63: gnoril.datalayer.v1.GraphIndexingService.IndexGraph:input_type -> gnoril.datalayer.v1.IndexGraphRequest
+	58, // 64: gnoril.datalayer.v1.GraphSearchService.SearchGraph:input_type -> gnoril.datalayer.v1.SearchGraphRequest
+	0,  // 65: gnoril.datalayer.v1.DataLayerService.GetUser:output_type -> gnoril.datalayer.v1.User
+	0,  // 66: gnoril.datalayer.v1.DataLayerService.CreateUser:output_type -> gnoril.datalayer.v1.User
+	0,  // 67: gnoril.datalayer.v1.DataLayerService.UpdateUser:output_type -> gnoril.datalayer.v1.User
+	0,  // 68: gnoril.datalayer.v1.DataLayerService.AddUserTokens:output_type -> gnoril.datalayer.v1.User
+	5,  // 69: gnoril.datalayer.v1.DataLayerService.GetBook:output_type -> gnoril.datalayer.v1.Book
+	10, // 70: gnoril.datalayer.v1.DataLayerService.ListBooks:output_type -> gnoril.datalayer.v1.ListBooksResponse
+	5,  // 71: gnoril.datalayer.v1.DataLayerService.CreateBook:output_type -> gnoril.datalayer.v1.Book
+	8,  // 72: gnoril.datalayer.v1.DataLayerService.GetBookTOC:output_type -> gnoril.datalayer.v1.GetBookTOCResponse
+	62, // 73: gnoril.datalayer.v1.DataLayerService.DeleteBook:output_type -> google.protobuf.Empty
+	13, // 74: gnoril.datalayer.v1.DataLayerService.UpdateReadingProgress:output_type -> gnoril.datalayer.v1.ReadingProgress
+	13, // 75: gnoril.datalayer.v1.DataLayerService.GetReadingProgress:output_type -> gnoril.datalayer.v1.ReadingProgress
+	16, // 76: gnoril.datalayer.v1.DataLayerService.CreateAnnotation:output_type -> gnoril.datalayer.v1.Annotation
+	19, // 77: gnoril.datalayer.v1.DataLayerService.ListAnnotations:output_type -> gnoril.datalayer.v1.ListAnnotationsResponse
+	62, // 78: gnoril.datalayer.v1.DataLayerService.DeleteAnnotation:output_type -> google.protobuf.Empty
+	21, // 79: gnoril.datalayer.v1.DataLayerService.GetNote:output_type -> gnoril.datalayer.v1.Note
+	21, // 80: gnoril.datalayer.v1.DataLayerService.CreateNote:output_type -> gnoril.datalayer.v1.Note
+	25, // 81: gnoril.datalayer.v1.DataLayerService.ListNotes:output_type -> gnoril.datalayer.v1.ListNotesResponse
+	21, // 82: gnoril.datalayer.v1.DataLayerService.UpdateNote:output_type -> gnoril.datalayer.v1.Note
+	62, // 83: gnoril.datalayer.v1.DataLayerService.DeleteNote:output_type -> google.protobuf.Empty
+	28, // 84: gnoril.datalayer.v1.DataLayerService.CreateChatSession:output_type -> gnoril.datalayer.v1.ChatSession
+	31, // 85: gnoril.datalayer.v1.DataLayerService.ListChatSessions:output_type -> gnoril.datalayer.v1.ListChatSessionsResponse
+	28, // 86: gnoril.datalayer.v1.DataLayerService.UpdateChatSession:output_type -> gnoril.datalayer.v1.ChatSession
+	33, // 87: gnoril.datalayer.v1.DataLayerService.CreateChatMessage:output_type -> gnoril.datalayer.v1.ChatMessage
+	36, // 88: gnoril.datalayer.v1.DataLayerService.ListChatMessages:output_type -> gnoril.datalayer.v1.ListChatMessagesResponse
+	37, // 89: gnoril.datalayer.v1.DataLayerService.UpdateTagUsage:output_type -> gnoril.datalayer.v1.TagUsage
+	40, // 90: gnoril.datalayer.v1.DataLayerService.ListTopTags:output_type -> gnoril.datalayer.v1.ListTopTagsResponse
+	41, // 91: gnoril.datalayer.v1.DataLayerService.GetUserSettings:output_type -> gnoril.datalayer.v1.UserSettings
+	41, // 92: gnoril.datalayer.v1.DataLayerService.UpdateUserSettings:output_type -> gnoril.datalayer.v1.UserSettings
+	44, // 93: gnoril.datalayer.v1.DataLayerService.CreateProcessingJob:output_type -> gnoril.datalayer.v1.ProcessingJob
+	44, // 94: gnoril.datalayer.v1.DataLayerService.GetProcessingJob:output_type -> gnoril.datalayer.v1.ProcessingJob
+	44, // 95: gnoril.datalayer.v1.DataLayerService.UpdateProcessingJobStatus:output_type -> gnoril.datalayer.v1.ProcessingJob
+	44, // 96: gnoril.datalayer.v1.DataLayerService.UpdateProcessingJobProgress:output_type -> gnoril.datalayer.v1.ProcessingJob
+	50, // 97: gnoril.datalayer.v1.DataLayerService.ListProcessingJobs:output_type -> gnoril.datalayer.v1.ListProcessingJobsResponse
+	52, // 98: gnoril.datalayer.v1.AIService.StreamChat:output_type -> gnoril.datalayer.v1.StreamChatResponse
+	54, // 99: gnoril.datalayer.v1.AIService.EmbedQuery:output_type -> gnoril.datalayer.v1.EmbedQueryResponse
+	57, // 100: gnoril.datalayer.v1.GraphIndexingService.IndexGraph:output_type -> gnoril.datalayer.v1.IndexGraphResponse
+	59, // 101: gnoril.datalayer.v1.GraphSearchService.SearchGraph:output_type -> gnoril.datalayer.v1.SearchGraphResponse
+	65, // [65:102] is the sub-list for method output_type
+	28, // [28:65] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_api_proto_gnoril_proto_init() }
@@ -4228,22 +4885,22 @@ func file_api_proto_gnoril_proto_init() {
 		return
 	}
 	file_api_proto_gnoril_proto_msgTypes[3].OneofWrappers = []any{}
-	file_api_proto_gnoril_proto_msgTypes[7].OneofWrappers = []any{}
-	file_api_proto_gnoril_proto_msgTypes[12].OneofWrappers = []any{}
-	file_api_proto_gnoril_proto_msgTypes[16].OneofWrappers = []any{}
-	file_api_proto_gnoril_proto_msgTypes[22].OneofWrappers = []any{}
-	file_api_proto_gnoril_proto_msgTypes[28].OneofWrappers = []any{}
-	file_api_proto_gnoril_proto_msgTypes[41].OneofWrappers = []any{}
-	file_api_proto_gnoril_proto_msgTypes[45].OneofWrappers = []any{}
+	file_api_proto_gnoril_proto_msgTypes[9].OneofWrappers = []any{}
+	file_api_proto_gnoril_proto_msgTypes[14].OneofWrappers = []any{}
+	file_api_proto_gnoril_proto_msgTypes[18].OneofWrappers = []any{}
+	file_api_proto_gnoril_proto_msgTypes[24].OneofWrappers = []any{}
+	file_api_proto_gnoril_proto_msgTypes[30].OneofWrappers = []any{}
+	file_api_proto_gnoril_proto_msgTypes[43].OneofWrappers = []any{}
+	file_api_proto_gnoril_proto_msgTypes[47].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_proto_gnoril_proto_rawDesc), len(file_api_proto_gnoril_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   53,
+			NumMessages:   61,
 			NumExtensions: 0,
-			NumServices:   2,
+			NumServices:   4,
 		},
 		GoTypes:           file_api_proto_gnoril_proto_goTypes,
 		DependencyIndexes: file_api_proto_gnoril_proto_depIdxs,

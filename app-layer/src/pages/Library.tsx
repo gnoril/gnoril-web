@@ -19,10 +19,7 @@ import {
     FiChevronLeft,
     FiChevronRight,
     FiUser,
-    FiCpu,
-    FiAlertCircle,
-    FiCheckCircle,
-    FiLoader
+    FiCpu
 } from 'react-icons/fi';
 
 
@@ -107,18 +104,30 @@ export function Library() {
         localStorage.setItem('gnoril-sidebar-collapsed', JSON.stringify(newState));
     };
 
-    // Initialize theme from localStorage
+    // Initialize theme from backend
     useEffect(() => {
+        // Optimistically set from local storage first to prevent flash
         const savedTheme = localStorage.getItem('gnoril-theme') as 'light' | 'dark' | null;
-        const preferredTheme = savedTheme || 'dark';
-        setTheme(preferredTheme);
-
-        // Apply theme to document
-        if (preferredTheme === 'dark') {
-            document.documentElement.classList.add('dark');
-        } else {
-            document.documentElement.classList.remove('dark');
+        if (savedTheme) {
+            setTheme(savedTheme);
+            if (savedTheme === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
         }
+
+        // Then sync with backend
+        import('@/services/api').then(({ fetchSettings }) => {
+            fetchSettings().then((settings: any) => {
+                if (settings && settings.theme && (settings.theme === 'light' || settings.theme === 'dark')) {
+                    const backendTheme = settings.theme as 'light' | 'dark';
+                    if (backendTheme !== savedTheme) {
+                        setTheme(backendTheme);
+                        localStorage.setItem('gnoril-theme', backendTheme);
+                        if (backendTheme === 'dark') document.documentElement.classList.add('dark');
+                        else document.documentElement.classList.remove('dark');
+                    }
+                }
+            }).catch(err => console.warn('Failed to fetch settings:', err));
+        });
     }, []);
 
     // Toggle theme
@@ -132,6 +141,11 @@ export function Library() {
         } else {
             document.documentElement.classList.remove('dark');
         }
+
+        // Sync with backend
+        import('@/services/api').then(({ updateSettings }) => {
+            updateSettings({ theme: newTheme }).catch(err => console.error('Failed to update theme settings:', err));
+        });
     };
 
     const loadProcessingJobs = useCallback(async () => {
@@ -141,6 +155,26 @@ export function Library() {
         } catch (error) {
             console.error('Failed to load processing jobs:', error);
         }
+    }, []);
+
+    // Listen for job_progress WebSocket events
+    useEffect(() => {
+        const handleJobProgress = (event: CustomEvent<any>) => {
+            const updatedJob = event.detail;
+            if (!updatedJob?.id) return;
+
+            console.log('[Library] Job progress update:', updatedJob);
+            setProcessingJobs(prev =>
+                prev.map(job =>
+                    job.id === updatedJob.id
+                        ? { ...job, ...updatedJob }
+                        : job
+                )
+            );
+        };
+
+        window.addEventListener('job_progress', handleJobProgress as EventListener);
+        return () => window.removeEventListener('job_progress', handleJobProgress as EventListener);
     }, []);
 
     useEffect(() => {
@@ -314,9 +348,9 @@ export function Library() {
             });
             console.log("Book created:", newBook);
 
-            // 4. Refresh List
+            // 4. Refresh List and go to Processing page
             await loadBooks();
-            navigate(`/book/${newBook.id}`);
+            navigate('/processing');
 
         } catch (e: any) {
             console.error("Critical upload failure:", e);
@@ -782,12 +816,13 @@ function BookCardGrid({
         >
             <div className="border border-border rounded-lg overflow-hidden hover:border-border/80 hover:bg-muted/10 transition-colors bg-background">
                 {/* Cover Image */}
-                <div className="aspect-[2/3] bg-muted border-b border-border relative">
+                {/* Cover Image */}
+                <div className={`bg-muted border-b border-border relative ${!book.coverImage ? 'aspect-[2/3]' : ''}`}>
                     {book.coverImage ? (
                         <img
                             src={book.coverImage}
                             alt={book.title}
-                            className="w-full h-full object-cover"
+                            className="w-full h-auto block"
                         />
                     ) : (
                         <div className="w-full h-full flex items-center justify-center">
@@ -854,7 +889,7 @@ function BookCardList({
                         <img
                             src={book.coverImage}
                             alt={book.title}
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-contain"
                         />
                     ) : (
                         <div className="w-full h-full flex items-center justify-center">
@@ -1034,43 +1069,7 @@ function ProcessingJobsView({
     jobs: ProcessingJob[];
     onRefresh: () => void;
 }) {
-    const getStatusBadge = (status: string) => {
-        switch (status) {
-            case 'completed':
-                return (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-green-500/10 text-green-500">
-                        <FiCheckCircle className="w-3 h-3" />
-                        Completed
-                    </span>
-                );
-            case 'failed':
-                return (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-destructive/10 text-destructive">
-                        <FiAlertCircle className="w-3 h-3" />
-                        Failed
-                    </span>
-                );
-            case 'processing':
-                return (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-500/10 text-blue-500">
-                        <FiLoader className="w-3 h-3 animate-spin" />
-                        Processing
-                    </span>
-                );
-            default:
-                return (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground">
-                        <FiCpu className="w-3 h-3" />
-                        Pending
-                    </span>
-                );
-        }
-    };
-
-    const formatDate = (timestamp: { seconds: number; nanos: number }) => {
-        if (!timestamp?.seconds) return '-';
-        return new Date(timestamp.seconds * 1000).toLocaleString();
-    };
+    // getStatusBadge removed as status column is gone
 
     const formatTokens = (tokens?: number) => {
         if (!tokens || tokens === 0) return '-';
@@ -1100,48 +1099,70 @@ function ProcessingJobsView({
                 </button>
             </div>
 
-            <div className="border border-border rounded-lg overflow-hidden">
+            <div className="overflow-hidden">
                 <table className="w-full">
-                    <thead className="bg-muted/30">
-                        <tr>
-                            <th className="text-left text-xs font-medium text-muted-foreground px-4 py-3">Book</th>
-                            <th className="text-left text-xs font-medium text-muted-foreground px-4 py-3">Status</th>
-                            <th className="text-left text-xs font-medium text-muted-foreground px-4 py-3">Tokens</th>
-                            <th className="text-left text-xs font-medium text-muted-foreground px-4 py-3">Created</th>
-                            <th className="text-left text-xs font-medium text-muted-foreground px-4 py-3">Error</th>
+                    <thead>
+                        <tr className="border-b border-border/50">
+                            <th className="text-left text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/60 px-4 py-3 w-[45%]">Book</th>
+                            <th className="text-left text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/60 px-4 py-3 w-[40%]">Status</th>
+                            <th className="text-right text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/60 px-4 py-3 w-[15%]">Tokens</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-border">
+                    <tbody className="divide-y divide-border/30">
                         {jobs.map((job) => (
-                            <tr key={job.id} className="hover:bg-muted/10 transition-colors">
-                                <td className="px-4 py-3">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-8 h-10 rounded bg-muted flex-shrink-0 flex items-center justify-center">
-                                            <FiBook className="w-4 h-4 text-muted-foreground" />
+                            <tr key={job.id} className="group hover:bg-muted/5 transition-colors">
+                                <td className="px-4 py-4 align-top">
+                                    <div className="flex items-start gap-4">
+                                        <div className="w-8 h-10 rounded bg-muted/30 flex-shrink-0 flex items-center justify-center group-hover:bg-muted/50 transition-colors">
+                                            <FiBook className="w-4 h-4 text-muted-foreground/70" />
                                         </div>
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-medium truncate max-w-[200px]">{job.title}</p>
-                                            <p className="text-xs text-muted-foreground truncate">{job.author}</p>
+                                        <div className="min-w-0 pt-0.5">
+                                            <p className="text-sm font-medium truncate max-w-[300px] text-foreground/90">{job.title}</p>
+                                            <p className="text-xs text-muted-foreground/70 truncate">{job.author || 'Unknown Author'}</p>
                                         </div>
                                     </div>
                                 </td>
-                                <td className="px-4 py-3">
-                                    {getStatusBadge(job.status)}
-                                </td>
-                                <td className="px-4 py-3">
-                                    <span className="text-sm font-mono">{formatTokens(job.tokens_used)}</span>
-                                </td>
-                                <td className="px-4 py-3">
-                                    <span className="text-xs text-muted-foreground">{formatDate(job.created_at)}</span>
-                                </td>
-                                <td className="px-4 py-3">
-                                    {job.error_message ? (
-                                        <span className="text-xs text-destructive truncate max-w-[200px] block" title={job.error_message}>
-                                            {job.error_message.substring(0, 50)}...
-                                        </span>
+                                <td className="px-4 py-4 align-middle">
+                                    {job.status === 'processing' && job.progress_percent !== undefined ? (
+                                        <div className="space-y-1.5 max-w-sm">
+                                            <div className="flex items-center justify-between text-[10px] tracking-tight">
+                                                <span className="text-muted-foreground capitalize">
+                                                    {(job.current_stage || '').replace(/_/g, ' ') || 'Processing...'}
+                                                </span>
+                                                <span className="font-medium">{job.progress_percent}%</span>
+                                            </div>
+                                            <div className="h-1 w-full bg-muted/30 rounded-full overflow-hidden">
+                                                <div
+                                                    className="h-full rounded-full bg-black transition-all duration-500 ease-out"
+                                                    style={{ width: `${job.progress_percent}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    ) : job.status === 'completed' ? (
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                                            <span className="text-xs text-muted-foreground">Completed</span>
+                                        </div>
+                                    ) : job.status === 'failed' ? (
+                                        <div className="flex flex-col gap-1">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                                                <span className="text-xs text-muted-foreground">Failed</span>
+                                            </div>
+                                            {job.error_message && (
+                                                <span className="text-[10px] text-red-500/70 truncate max-w-[200px]" title={job.error_message}>
+                                                    {job.error_message}
+                                                </span>
+                                            )}
+                                        </div>
                                     ) : (
-                                        <span className="text-xs text-muted-foreground">-</span>
+                                        <span className="text-xs text-muted-foreground/50">Pending...</span>
                                     )}
+                                </td>
+                                <td className="px-4 py-4 text-right align-middle">
+                                    <span className="text-xs font-mono text-muted-foreground/60 group-hover:text-muted-foreground transition-colors">
+                                        {(job.tokens_used || 0) > 0 ? formatTokens(job.tokens_used || 0) : '-'}
+                                    </span>
                                 </td>
                             </tr>
                         ))}

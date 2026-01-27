@@ -176,6 +176,25 @@ func (h *DataLayerHandler) GetBook(ctx context.Context, req *pb.GetBookRequest) 
 	return bookToProto(book), nil
 }
 
+func (h *DataLayerHandler) GetBookTOC(ctx context.Context, req *pb.GetBookTOCRequest) (*pb.GetBookTOCResponse, error) {
+	id, err := uuid.Parse(req.Id)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
+	}
+
+	book, err := h.bookRepo.Get(ctx, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "book not found")
+		}
+		return nil, status.Errorf(codes.Internal, "failed to get book: %v", err)
+	}
+
+	return &pb.GetBookTOCResponse{
+		TocJson: book.TocJSON,
+	}, nil
+}
+
 func (h *DataLayerHandler) ListBooks(ctx context.Context, req *pb.ListBooksRequest) (*pb.ListBooksResponse, error) {
 	userID := req.UserId
 	if userID == "" {
@@ -214,11 +233,13 @@ func (h *DataLayerHandler) CreateBook(ctx context.Context, req *pb.CreateBookReq
 	}
 
 	book := &model.Book{
-		UserID:   userID,
-		Title:    req.Title,
-		Author:   req.Author,
-		FileURL:  req.FileUrl,
-		FileType: req.FileType,
+		UserID:        userID,
+		Title:         req.Title,
+		Author:        req.Author,
+		FileURL:       req.FileUrl,
+		FileType:      req.FileType,
+		CoverImageURL: req.CoverImageUrl,
+		TocJSON:       req.TocJson,
 	}
 
 	if err := h.bookRepo.Create(ctx, book); err != nil {
@@ -727,12 +748,13 @@ func (h *DataLayerHandler) CreateProcessingJob(ctx context.Context, req *pb.Crea
 	}
 
 	job := &model.ProcessingJob{
-		UserID:   req.UserId,
-		FileURL:  req.FileUrl,
-		FileType: req.FileType,
-		Title:    req.Title,
-		Author:   req.Author,
-		Status:   "pending",
+		UserID:        req.UserId,
+		FileURL:       req.FileUrl,
+		FileType:      req.FileType,
+		Title:         req.Title,
+		Author:        req.Author,
+		Status:        "pending",
+		CoverImageURL: req.CoverImageUrl,
 	}
 
 	if _, err := h.jobRepo.CreateJob(job); err != nil {
@@ -776,6 +798,19 @@ func (h *DataLayerHandler) UpdateProcessingJobStatus(ctx context.Context, req *p
 	job, err := h.jobRepo.UpdateJobStatus(req.Id, req.Status, req.BookId, errorMessage, req.TokensUsed, costBreakdownJSON)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to update job: %v", err)
+	}
+
+	return jobToProto(job), nil
+}
+
+func (h *DataLayerHandler) UpdateProcessingJobProgress(ctx context.Context, req *pb.UpdateProcessingJobProgressRequest) (*pb.ProcessingJob, error) {
+	if req.Id == "" {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid job ID: empty")
+	}
+
+	job, err := h.jobRepo.UpdateJobProgress(req.Id, req.Stage, req.ProgressPercent, req.Message)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to update job progress: %v", err)
 	}
 
 	return jobToProto(job), nil
@@ -827,6 +862,7 @@ func bookToProto(b *model.Book) *pb.Book {
 		CoverImageUrl: b.CoverImageURL,
 		FileUrl:       b.FileURL,
 		FileType:      b.FileType,
+		TocJson:       b.TocJSON,
 		Version:       int32(b.Version),
 		CreatedAt:     timestamppb.New(b.CreatedAt),
 		UpdatedAt:     timestamppb.New(b.UpdatedAt),
@@ -918,16 +954,20 @@ func userSettingsToProto(s *model.UserSettings) *pb.UserSettings {
 
 func jobToProto(j *model.ProcessingJob) *pb.ProcessingJob {
 	pbJob := &pb.ProcessingJob{
-		Id:           j.ID,
-		UserId:       j.UserID,
-		FileUrl:      j.FileURL,
-		FileType:     j.FileType,
-		Title:        j.Title,
-		Author:       j.Author,
-		Status:       j.Status,
-		ErrorMessage: j.ErrorMessage,
-		CreatedAt:    timestamppb.New(j.CreatedAt),
-		UpdatedAt:    timestamppb.New(j.UpdatedAt),
+		Id:              j.ID,
+		UserId:          j.UserID,
+		FileUrl:         j.FileURL,
+		FileType:        j.FileType,
+		Title:           j.Title,
+		Author:          j.Author,
+		Status:          j.Status,
+		ErrorMessage:    j.ErrorMessage,
+		CurrentStage:    j.CurrentStage,
+		ProgressPercent: j.ProgressPercent,
+		ProgressMessage: j.ProgressMessage,
+		CoverImageUrl:   j.CoverImageURL,
+		CreatedAt:       timestamppb.New(j.CreatedAt),
+		UpdatedAt:       timestamppb.New(j.UpdatedAt),
 	}
 	if j.BookID != nil {
 		pbJob.BookId = *j.BookID

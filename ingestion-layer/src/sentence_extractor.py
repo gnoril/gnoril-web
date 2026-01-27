@@ -310,22 +310,32 @@ def extract_sentences(file_path: str) -> List[SentenceMetadata]:
 
 
 def save_enriched_data(sentences: List[SentenceMetadata], output_path: str, 
-                        chapters: List = None):
+                        chapters: List = None, toc: List = None, metadata: dict = None):
     """Save enriched sentence data to JSON file
     
     Args:
         sentences: List of SentenceMetadata objects
         output_path: Path to save the JSON file
         chapters: Optional list of ChapterSummary objects
+        toc: Optional list of TOCEntry objects
+        metadata: Optional book metadata (title, author, etc.)
     """
     data = {
         "version": "2.0",
         "sentences": [s.to_dict() for s in sentences]
     }
     
+    # Add metadata
+    if metadata:
+        data["metadata"] = metadata
+    
     # Add chapters if provided
     if chapters:
         data["chapters"] = [c.to_dict() if hasattr(c, 'to_dict') else c for c in chapters]
+        
+    # Add TOC if provided
+    if toc:
+        data["toc"] = [asdict(t) if hasattr(t, '__dataclass_fields__') else t for t in toc]
     
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
     
@@ -335,4 +345,6 @@ def save_enriched_data(sentences: List[SentenceMetadata], output_path: str,
     logger.info(f"Saved {len(sentences)} sentences to {output_path}")
     if chapters:
         logger.info(f"Included {len(chapters)} chapter summaries")
+    if toc:
+        logger.info(f"Included {len(toc)} TOC entries")
     return output_path

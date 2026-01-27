@@ -18,6 +18,7 @@ service DataLayerService {
   rpc GetBook(GetBookRequest) returns (Book);
   rpc ListBooks(ListBooksRequest) returns (ListBooksResponse);
   rpc CreateBook(CreateBookRequest) returns (Book);
+  rpc GetBookTOC(GetBookTOCRequest) returns (GetBookTOCResponse);
   rpc DeleteBook(DeleteBookRequest) returns (google.protobuf.Empty);
   
   // Reading Progress
@@ -27,8 +28,10 @@ service DataLayerService {
   // Annotations
   rpc CreateAnnotation(CreateAnnotationRequest) returns (Annotation);
   rpc ListAnnotations(ListAnnotationsRequest) returns (ListAnnotationsResponse);
+  rpc DeleteAnnotation(DeleteAnnotationRequest) returns (google.protobuf.Empty);
 
   // Notes (Standalone)
+  rpc GetNote(GetNoteRequest) returns (Note);
   rpc CreateNote(CreateNoteRequest) returns (Note);
   rpc ListNotes(ListNotesRequest) returns (ListNotesResponse);
   rpc UpdateNote(UpdateNoteRequest) returns (Note);
@@ -37,6 +40,7 @@ service DataLayerService {
   // Chat
   rpc CreateChatSession(CreateChatSessionRequest) returns (ChatSession);
   rpc ListChatSessions(ListChatSessionsRequest) returns (ListChatSessionsResponse);
+  rpc UpdateChatSession(UpdateChatSessionRequest) returns (ChatSession);
   rpc CreateChatMessage(CreateChatMessageRequest) returns (ChatMessage);
   rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse);
 
@@ -52,6 +56,8 @@ service DataLayerService {
   rpc CreateProcessingJob(CreateProcessingJobRequest) returns (ProcessingJob);
   rpc GetProcessingJob(GetProcessingJobRequest) returns (ProcessingJob);
   rpc UpdateProcessingJobStatus(UpdateProcessingJobStatusRequest) returns (ProcessingJob);
+  rpc UpdateProcessingJobProgress(UpdateProcessingJobProgressRequest) returns (ProcessingJob);
+  rpc ListProcessingJobs(ListProcessingJobsRequest) returns (ListProcessingJobsResponse);
 }
 
 // --- Users ---
@@ -107,10 +113,19 @@ message Book {
   google.protobuf.Timestamp created_at = 10;
   google.protobuf.Timestamp last_opened_at = 11;
   google.protobuf.Timestamp updated_at = 12;
+  string toc_json = 13;
 }
 
 message GetBookRequest {
   string id = 1;
+}
+
+message GetBookTOCRequest {
+  string id = 1;
+}
+
+message GetBookTOCResponse {
+  string toc_json = 1;
 }
 
 message ListBooksRequest {
@@ -134,6 +149,8 @@ message CreateBookRequest {
   string author = 3;
   string file_url = 4;
   string file_type = 5;
+  string cover_image_url = 6;
+  string toc_json = 7;
 }
 
 message DeleteBookRequest {
@@ -153,6 +170,7 @@ message ReadingProgress {
   int32 version = 7;
   google.protobuf.Timestamp created_at = 8;
   google.protobuf.Timestamp updated_at = 9;
+  string rsvp_progress_json = 10;
 }
 
 message UpdateReadingProgressRequest {
@@ -161,6 +179,7 @@ message UpdateReadingProgressRequest {
   string current_cfi = 3;
   int32 progress_percent = 4;
   float scale = 5;
+  optional string rsvp_progress_json = 6;
 }
 
 message GetReadingProgressRequest {
@@ -213,6 +232,10 @@ message ListAnnotationsResponse {
   string next_page_token = 2;
 }
 
+message DeleteAnnotationRequest {
+  string id = 1;
+}
+
 // --- Notes ---
 
 message Note {
@@ -231,6 +254,10 @@ message CreateNoteRequest {
   string user_id = 2;
   string title = 3;
   string content = 4;
+}
+
+message GetNoteRequest {
+  string id = 1;
 }
 
 message ListNotesRequest {
@@ -285,6 +312,11 @@ message ListChatSessionsRequest {
 message ListChatSessionsResponse {
   repeated ChatSession sessions = 1;
   string next_page_token = 2;
+}
+
+message UpdateChatSessionRequest {
+  string id = 1;
+  string title = 2;
 }
 
 message ChatMessage {
@@ -378,6 +410,11 @@ message ProcessingJob {
   google.protobuf.Timestamp updated_at = 11;
   int64 tokens_used = 12;
   string cost_breakdown_json = 13; // JSON with activity-level cost breakdown
+  // Progress tracking
+  string current_stage = 14;      // e.g., 'downloading', 'extracting', 'chunking'
+  int32 progress_percent = 15;    // 0-100
+  string progress_message = 16;   // Human-readable status message
+  string cover_image_url = 17;    // Cover image URL from initial upload
 }
 
 message CreateProcessingJobRequest {
@@ -386,6 +423,7 @@ message CreateProcessingJobRequest {
   string file_type = 3;
   string title = 4;
   string author = 5;
+  string cover_image_url = 6;
 }
 
 message GetProcessingJobRequest {
@@ -401,6 +439,59 @@ message UpdateProcessingJobStatusRequest {
   optional string cost_breakdown_json = 6;
 }
 
+message UpdateProcessingJobProgressRequest {
+  string id = 1;
+  string stage = 2;           // Stage name: 'downloading', 'extracting', etc.
+  int32 progress_percent = 3; // 0-100
+  string message = 4;         // Human-readable message
+}
+
+message ListProcessingJobsRequest {
+  string user_id = 1;
+}
+
+message ListProcessingJobsResponse {
+  repeated ProcessingJob jobs = 1;
+}
+
+// --- Orchestration Layer (RAG & Chat) ---
+
+service AIService {
+  // RAG Chat Stream
+  rpc StreamChat(StreamChatRequest) returns (stream StreamChatResponse);
+  
+  // Utility: Generate Embeddings
+  rpc EmbedQuery(EmbedQueryRequest) returns (EmbedQueryResponse);
+}
+
+message StreamChatRequest {
+  string session_id = 1;
+  string user_query = 2;
+  string book_id = 3; // Context scope
+  repeated ChatMessage history = 4;
+  string user_id = 5;
+}
+
+message StreamChatResponse {
+  string content_delta = 1; // Streamed token
+  repeated NodeResult references = 2; // Sent only in first/last chunk
+}
+
+message EmbedQueryRequest {
+  string text = 1;
+}
+
+message EmbedQueryResponse {
+  repeated float embedding = 1;
+}
+
+// Node result from graph search
+message NodeResult {
+  string id = 1;
+  float score = 2;
+  string metadata_json = 3;
+}
+
 // --- Graph Indexing Service (index-layer: write-only) ---
 
 service GraphIndexingService {
@@ -413,6 +504,12 @@ service GraphIndexingService {
 service GraphSearchService {
   // Search the indexed graph using vector similarity + graph traversal
   rpc SearchGraph(SearchGraphRequest) returns (SearchGraphResponse);
+  
+  // Retrieve Book TOC (from LMDB)
+  rpc GetBookTOC(GetBookTOCRequest) returns (GetBookTOCResponse);
+
+  // Retrieve Chapter Summaries (from LMDB)
+  rpc GetChapterSummaries(GetChapterSummariesRequest) returns (GetChapterSummariesResponse);
 }
 
 // Request to index a graph from file
@@ -420,8 +517,8 @@ message IndexGraphRequest {
   string book_id = 1;
   string user_id = 2;
   string title = 3;
-  string graph_path = 4;           // Path to _graph.json file
-  string embeddings_path = 5;      // Path to _sentence_embeddings.npy file
+  string graph_path = 4;           // Path to _chunks.json (now includes TOC + Summaries)
+  string embeddings_path = 5;      // Path to _chunk_embeddings.npy file
   int32 total_nodes = 6;
   int32 total_edges = 7;
   int32 vector_dimension = 8;      // e.g., 768
@@ -452,13 +549,6 @@ message SearchGraphResponse {
   repeated EdgeResult edges = 2;    // Connections between nodes
 }
 
-// A single node result
-message NodeResult {
-  string id = 1;                    // Node ID (e.g., "sent_42")
-  float score = 2;                  // Similarity score
-  string metadata_json = 3;         // Full metadata from LMDB
-}
-
 // A single edge result
 message EdgeResult {
   string source = 1;                // Source node ID
@@ -466,32 +556,22 @@ message EdgeResult {
   string relation = 3;              // Relation type (e.g., "Sequence", "contains")
 }
 
-// --- Orchestration Layer (RAG & Chat) ---
+// --- New Messages for Retrieval Layer ---
 
-service AIService {
-  // RAG Chat Stream
-  rpc StreamChat(ChatRequest) returns (stream ChatResponse);
-  
-  // Utility: Generate Embeddings
-  rpc EmbedQuery(EmbedQueryRequest) returns (EmbedQueryResponse);
+message GetChapterSummariesRequest {
+  string book_id = 1;
 }
 
-message ChatRequest {
-  string session_id = 1;
-  string user_query = 2;
-  string book_id = 3; // Context scope
-  repeated ChatMessage history = 4;
+message GetChapterSummariesResponse {
+  repeated ChapterSummary summaries = 1;
 }
 
-message ChatResponse {
-  string content_delta = 1; // Streamed token
-  repeated NodeResult references = 2; // Sent only in first/last chunk
-}
-
-message EmbedQueryRequest {
-  string text = 1;
-}
-
-message EmbedQueryResponse {
-  repeated float embedding = 1;
+message ChapterSummary {
+  string chapter_name = 1;
+  int32 sentence_start = 2;
+  int32 sentence_end = 3;
+  string summary_text = 4;
+  repeated string key_characters = 5;
+  repeated string key_events = 6;
+  int32 id = 7; // Chapter index (0-based or 1-based, consistent with TOC)
 }

@@ -88,6 +88,8 @@ services:
       ZITADEL_KEY_PATH: "/app/zitadel-key.json"
       INGESTION_LAYER_URL: "http://ingestion-layer:8080"
       ORCHESTRATION_LAYER_ADDR: "orchestration-layer:50053"
+      ORCHESTRATION_LAYER_INSECURE: "true"
+      FRONTEND_URL: "http://localhost:8091"
     volumes:
       - ./api-gateway/internal/auth/353466493129719816.json:/app/zitadel-key.json
       - ./uploads:/app/uploads
@@ -96,27 +98,6 @@ services:
       - zitadel
       - orchestration-layer
       - ingestion-layer
-    restart: always
-
-  # pgAdmin
-  pgadmin:
-    image: dpage/pgadmin4
-    environment:
-      PGADMIN_DEFAULT_EMAIL: admin@admin.com
-      PGADMIN_DEFAULT_PASSWORD: password
-    ports:
-      - "5050:80"
-    depends_on:
-      - postgres
-
-  # gRPC UI (Testing Tool)
-  grpc-ui:
-    image: fullstorydev/grpcui:latest
-    command: -plaintext data-layer:50051
-    ports:
-      - "8080:8080"
-    depends_on:
-      - data-layer
     restart: always
 
   # Ingestion Layer (Python Hybrid Service)
@@ -193,9 +174,12 @@ services:
       PORT: "50053"
       INDEX_LAYER_ADDR: index-layer:50052
       RETRIEVAL_LAYER_ADDR: retrieval-layer:50053
+      RETRIEVAL_LAYER_INSECURE: "true"
       DATA_LAYER_ADDR: data-layer:50051
-      GEMINI_API_KEY: "${GEMINI_API_KEY}"
+      DATA_LAYER_INSECURE: "true"
+      # GEMINI_API_KEY loaded from .env file via env_file directive
       FASTEMBED_CACHE_PATH: "/app/fastembed_cache"
+      PYTHONUNBUFFERED: "1"
     volumes:
       - ai_model_cache:/app/fastembed_cache
     depends_on:

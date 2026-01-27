@@ -20,37 +20,39 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	DataLayerService_GetUser_FullMethodName                   = "/gnoril.datalayer.v1.DataLayerService/GetUser"
-	DataLayerService_CreateUser_FullMethodName                = "/gnoril.datalayer.v1.DataLayerService/CreateUser"
-	DataLayerService_UpdateUser_FullMethodName                = "/gnoril.datalayer.v1.DataLayerService/UpdateUser"
-	DataLayerService_AddUserTokens_FullMethodName             = "/gnoril.datalayer.v1.DataLayerService/AddUserTokens"
-	DataLayerService_GetBook_FullMethodName                   = "/gnoril.datalayer.v1.DataLayerService/GetBook"
-	DataLayerService_ListBooks_FullMethodName                 = "/gnoril.datalayer.v1.DataLayerService/ListBooks"
-	DataLayerService_CreateBook_FullMethodName                = "/gnoril.datalayer.v1.DataLayerService/CreateBook"
-	DataLayerService_DeleteBook_FullMethodName                = "/gnoril.datalayer.v1.DataLayerService/DeleteBook"
-	DataLayerService_UpdateReadingProgress_FullMethodName     = "/gnoril.datalayer.v1.DataLayerService/UpdateReadingProgress"
-	DataLayerService_GetReadingProgress_FullMethodName        = "/gnoril.datalayer.v1.DataLayerService/GetReadingProgress"
-	DataLayerService_CreateAnnotation_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/CreateAnnotation"
-	DataLayerService_ListAnnotations_FullMethodName           = "/gnoril.datalayer.v1.DataLayerService/ListAnnotations"
-	DataLayerService_DeleteAnnotation_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/DeleteAnnotation"
-	DataLayerService_CreateNote_FullMethodName                = "/gnoril.datalayer.v1.DataLayerService/CreateNote"
-	DataLayerService_GetNote_FullMethodName                   = "/gnoril.datalayer.v1.DataLayerService/GetNote"
-	DataLayerService_ListNotes_FullMethodName                 = "/gnoril.datalayer.v1.DataLayerService/ListNotes"
-	DataLayerService_UpdateNote_FullMethodName                = "/gnoril.datalayer.v1.DataLayerService/UpdateNote"
-	DataLayerService_DeleteNote_FullMethodName                = "/gnoril.datalayer.v1.DataLayerService/DeleteNote"
-	DataLayerService_CreateChatSession_FullMethodName         = "/gnoril.datalayer.v1.DataLayerService/CreateChatSession"
-	DataLayerService_ListChatSessions_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/ListChatSessions"
-	DataLayerService_UpdateChatSession_FullMethodName         = "/gnoril.datalayer.v1.DataLayerService/UpdateChatSession"
-	DataLayerService_CreateChatMessage_FullMethodName         = "/gnoril.datalayer.v1.DataLayerService/CreateChatMessage"
-	DataLayerService_ListChatMessages_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/ListChatMessages"
-	DataLayerService_UpdateTagUsage_FullMethodName            = "/gnoril.datalayer.v1.DataLayerService/UpdateTagUsage"
-	DataLayerService_ListTopTags_FullMethodName               = "/gnoril.datalayer.v1.DataLayerService/ListTopTags"
-	DataLayerService_GetUserSettings_FullMethodName           = "/gnoril.datalayer.v1.DataLayerService/GetUserSettings"
-	DataLayerService_UpdateUserSettings_FullMethodName        = "/gnoril.datalayer.v1.DataLayerService/UpdateUserSettings"
-	DataLayerService_CreateProcessingJob_FullMethodName       = "/gnoril.datalayer.v1.DataLayerService/CreateProcessingJob"
-	DataLayerService_GetProcessingJob_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/GetProcessingJob"
-	DataLayerService_UpdateProcessingJobStatus_FullMethodName = "/gnoril.datalayer.v1.DataLayerService/UpdateProcessingJobStatus"
-	DataLayerService_ListProcessingJobs_FullMethodName        = "/gnoril.datalayer.v1.DataLayerService/ListProcessingJobs"
+	DataLayerService_GetUser_FullMethodName                     = "/gnoril.datalayer.v1.DataLayerService/GetUser"
+	DataLayerService_CreateUser_FullMethodName                  = "/gnoril.datalayer.v1.DataLayerService/CreateUser"
+	DataLayerService_UpdateUser_FullMethodName                  = "/gnoril.datalayer.v1.DataLayerService/UpdateUser"
+	DataLayerService_AddUserTokens_FullMethodName               = "/gnoril.datalayer.v1.DataLayerService/AddUserTokens"
+	DataLayerService_GetBook_FullMethodName                     = "/gnoril.datalayer.v1.DataLayerService/GetBook"
+	DataLayerService_ListBooks_FullMethodName                   = "/gnoril.datalayer.v1.DataLayerService/ListBooks"
+	DataLayerService_CreateBook_FullMethodName                  = "/gnoril.datalayer.v1.DataLayerService/CreateBook"
+	DataLayerService_GetBookTOC_FullMethodName                  = "/gnoril.datalayer.v1.DataLayerService/GetBookTOC"
+	DataLayerService_DeleteBook_FullMethodName                  = "/gnoril.datalayer.v1.DataLayerService/DeleteBook"
+	DataLayerService_UpdateReadingProgress_FullMethodName       = "/gnoril.datalayer.v1.DataLayerService/UpdateReadingProgress"
+	DataLayerService_GetReadingProgress_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/GetReadingProgress"
+	DataLayerService_CreateAnnotation_FullMethodName            = "/gnoril.datalayer.v1.DataLayerService/CreateAnnotation"
+	DataLayerService_ListAnnotations_FullMethodName             = "/gnoril.datalayer.v1.DataLayerService/ListAnnotations"
+	DataLayerService_DeleteAnnotation_FullMethodName            = "/gnoril.datalayer.v1.DataLayerService/DeleteAnnotation"
+	DataLayerService_GetNote_FullMethodName                     = "/gnoril.datalayer.v1.DataLayerService/GetNote"
+	DataLayerService_CreateNote_FullMethodName                  = "/gnoril.datalayer.v1.DataLayerService/CreateNote"
+	DataLayerService_ListNotes_FullMethodName                   = "/gnoril.datalayer.v1.DataLayerService/ListNotes"
+	DataLayerService_UpdateNote_FullMethodName                  = "/gnoril.datalayer.v1.DataLayerService/UpdateNote"
+	DataLayerService_DeleteNote_FullMethodName                  = "/gnoril.datalayer.v1.DataLayerService/DeleteNote"
+	DataLayerService_CreateChatSession_FullMethodName           = "/gnoril.datalayer.v1.DataLayerService/CreateChatSession"
+	DataLayerService_ListChatSessions_FullMethodName            = "/gnoril.datalayer.v1.DataLayerService/ListChatSessions"
+	DataLayerService_UpdateChatSession_FullMethodName           = "/gnoril.datalayer.v1.DataLayerService/UpdateChatSession"
+	DataLayerService_CreateChatMessage_FullMethodName           = "/gnoril.datalayer.v1.DataLayerService/CreateChatMessage"
+	DataLayerService_ListChatMessages_FullMethodName            = "/gnoril.datalayer.v1.DataLayerService/ListChatMessages"
+	DataLayerService_UpdateTagUsage_FullMethodName              = "/gnoril.datalayer.v1.DataLayerService/UpdateTagUsage"
+	DataLayerService_ListTopTags_FullMethodName                 = "/gnoril.datalayer.v1.DataLayerService/ListTopTags"
+	DataLayerService_GetUserSettings_FullMethodName             = "/gnoril.datalayer.v1.DataLayerService/GetUserSettings"
+	DataLayerService_UpdateUserSettings_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/UpdateUserSettings"
+	DataLayerService_CreateProcessingJob_FullMethodName         = "/gnoril.datalayer.v1.DataLayerService/CreateProcessingJob"
+	DataLayerService_GetProcessingJob_FullMethodName            = "/gnoril.datalayer.v1.DataLayerService/GetProcessingJob"
+	DataLayerService_UpdateProcessingJobStatus_FullMethodName   = "/gnoril.datalayer.v1.DataLayerService/UpdateProcessingJobStatus"
+	DataLayerService_UpdateProcessingJobProgress_FullMethodName = "/gnoril.datalayer.v1.DataLayerService/UpdateProcessingJobProgress"
+	DataLayerService_ListProcessingJobs_FullMethodName          = "/gnoril.datalayer.v1.DataLayerService/ListProcessingJobs"
 )
 
 // DataLayerServiceClient is the client API for DataLayerService service.
@@ -66,6 +68,7 @@ type DataLayerServiceClient interface {
 	GetBook(ctx context.Context, in *GetBookRequest, opts ...grpc.CallOption) (*Book, error)
 	ListBooks(ctx context.Context, in *ListBooksRequest, opts ...grpc.CallOption) (*ListBooksResponse, error)
 	CreateBook(ctx context.Context, in *CreateBookRequest, opts ...grpc.CallOption) (*Book, error)
+	GetBookTOC(ctx context.Context, in *GetBookTOCRequest, opts ...grpc.CallOption) (*GetBookTOCResponse, error)
 	DeleteBook(ctx context.Context, in *DeleteBookRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// Reading Progress
 	UpdateReadingProgress(ctx context.Context, in *UpdateReadingProgressRequest, opts ...grpc.CallOption) (*ReadingProgress, error)
@@ -75,8 +78,8 @@ type DataLayerServiceClient interface {
 	ListAnnotations(ctx context.Context, in *ListAnnotationsRequest, opts ...grpc.CallOption) (*ListAnnotationsResponse, error)
 	DeleteAnnotation(ctx context.Context, in *DeleteAnnotationRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// Notes (Standalone)
-	CreateNote(ctx context.Context, in *CreateNoteRequest, opts ...grpc.CallOption) (*Note, error)
 	GetNote(ctx context.Context, in *GetNoteRequest, opts ...grpc.CallOption) (*Note, error)
+	CreateNote(ctx context.Context, in *CreateNoteRequest, opts ...grpc.CallOption) (*Note, error)
 	ListNotes(ctx context.Context, in *ListNotesRequest, opts ...grpc.CallOption) (*ListNotesResponse, error)
 	UpdateNote(ctx context.Context, in *UpdateNoteRequest, opts ...grpc.CallOption) (*Note, error)
 	DeleteNote(ctx context.Context, in *DeleteNoteRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
@@ -96,6 +99,7 @@ type DataLayerServiceClient interface {
 	CreateProcessingJob(ctx context.Context, in *CreateProcessingJobRequest, opts ...grpc.CallOption) (*ProcessingJob, error)
 	GetProcessingJob(ctx context.Context, in *GetProcessingJobRequest, opts ...grpc.CallOption) (*ProcessingJob, error)
 	UpdateProcessingJobStatus(ctx context.Context, in *UpdateProcessingJobStatusRequest, opts ...grpc.CallOption) (*ProcessingJob, error)
+	UpdateProcessingJobProgress(ctx context.Context, in *UpdateProcessingJobProgressRequest, opts ...grpc.CallOption) (*ProcessingJob, error)
 	ListProcessingJobs(ctx context.Context, in *ListProcessingJobsRequest, opts ...grpc.CallOption) (*ListProcessingJobsResponse, error)
 }
 
@@ -177,6 +181,16 @@ func (c *dataLayerServiceClient) CreateBook(ctx context.Context, in *CreateBookR
 	return out, nil
 }
 
+func (c *dataLayerServiceClient) GetBookTOC(ctx context.Context, in *GetBookTOCRequest, opts ...grpc.CallOption) (*GetBookTOCResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBookTOCResponse)
+	err := c.cc.Invoke(ctx, DataLayerService_GetBookTOC_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *dataLayerServiceClient) DeleteBook(ctx context.Context, in *DeleteBookRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
@@ -237,20 +251,20 @@ func (c *dataLayerServiceClient) DeleteAnnotation(ctx context.Context, in *Delet
 	return out, nil
 }
 
-func (c *dataLayerServiceClient) CreateNote(ctx context.Context, in *CreateNoteRequest, opts ...grpc.CallOption) (*Note, error) {
+func (c *dataLayerServiceClient) GetNote(ctx context.Context, in *GetNoteRequest, opts ...grpc.CallOption) (*Note, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Note)
-	err := c.cc.Invoke(ctx, DataLayerService_CreateNote_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, DataLayerService_GetNote_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *dataLayerServiceClient) GetNote(ctx context.Context, in *GetNoteRequest, opts ...grpc.CallOption) (*Note, error) {
+func (c *dataLayerServiceClient) CreateNote(ctx context.Context, in *CreateNoteRequest, opts ...grpc.CallOption) (*Note, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Note)
-	err := c.cc.Invoke(ctx, DataLayerService_GetNote_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, DataLayerService_CreateNote_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -407,6 +421,16 @@ func (c *dataLayerServiceClient) UpdateProcessingJobStatus(ctx context.Context, 
 	return out, nil
 }
 
+func (c *dataLayerServiceClient) UpdateProcessingJobProgress(ctx context.Context, in *UpdateProcessingJobProgressRequest, opts ...grpc.CallOption) (*ProcessingJob, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ProcessingJob)
+	err := c.cc.Invoke(ctx, DataLayerService_UpdateProcessingJobProgress_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *dataLayerServiceClient) ListProcessingJobs(ctx context.Context, in *ListProcessingJobsRequest, opts ...grpc.CallOption) (*ListProcessingJobsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListProcessingJobsResponse)
@@ -430,6 +454,7 @@ type DataLayerServiceServer interface {
 	GetBook(context.Context, *GetBookRequest) (*Book, error)
 	ListBooks(context.Context, *ListBooksRequest) (*ListBooksResponse, error)
 	CreateBook(context.Context, *CreateBookRequest) (*Book, error)
+	GetBookTOC(context.Context, *GetBookTOCRequest) (*GetBookTOCResponse, error)
 	DeleteBook(context.Context, *DeleteBookRequest) (*emptypb.Empty, error)
 	// Reading Progress
 	UpdateReadingProgress(context.Context, *UpdateReadingProgressRequest) (*ReadingProgress, error)
@@ -439,8 +464,8 @@ type DataLayerServiceServer interface {
 	ListAnnotations(context.Context, *ListAnnotationsRequest) (*ListAnnotationsResponse, error)
 	DeleteAnnotation(context.Context, *DeleteAnnotationRequest) (*emptypb.Empty, error)
 	// Notes (Standalone)
-	CreateNote(context.Context, *CreateNoteRequest) (*Note, error)
 	GetNote(context.Context, *GetNoteRequest) (*Note, error)
+	CreateNote(context.Context, *CreateNoteRequest) (*Note, error)
 	ListNotes(context.Context, *ListNotesRequest) (*ListNotesResponse, error)
 	UpdateNote(context.Context, *UpdateNoteRequest) (*Note, error)
 	DeleteNote(context.Context, *DeleteNoteRequest) (*emptypb.Empty, error)
@@ -460,6 +485,7 @@ type DataLayerServiceServer interface {
 	CreateProcessingJob(context.Context, *CreateProcessingJobRequest) (*ProcessingJob, error)
 	GetProcessingJob(context.Context, *GetProcessingJobRequest) (*ProcessingJob, error)
 	UpdateProcessingJobStatus(context.Context, *UpdateProcessingJobStatusRequest) (*ProcessingJob, error)
+	UpdateProcessingJobProgress(context.Context, *UpdateProcessingJobProgressRequest) (*ProcessingJob, error)
 	ListProcessingJobs(context.Context, *ListProcessingJobsRequest) (*ListProcessingJobsResponse, error)
 	mustEmbedUnimplementedDataLayerServiceServer()
 }
@@ -492,6 +518,9 @@ func (UnimplementedDataLayerServiceServer) ListBooks(context.Context, *ListBooks
 func (UnimplementedDataLayerServiceServer) CreateBook(context.Context, *CreateBookRequest) (*Book, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateBook not implemented")
 }
+func (UnimplementedDataLayerServiceServer) GetBookTOC(context.Context, *GetBookTOCRequest) (*GetBookTOCResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBookTOC not implemented")
+}
 func (UnimplementedDataLayerServiceServer) DeleteBook(context.Context, *DeleteBookRequest) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteBook not implemented")
 }
@@ -510,11 +539,11 @@ func (UnimplementedDataLayerServiceServer) ListAnnotations(context.Context, *Lis
 func (UnimplementedDataLayerServiceServer) DeleteAnnotation(context.Context, *DeleteAnnotationRequest) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteAnnotation not implemented")
 }
-func (UnimplementedDataLayerServiceServer) CreateNote(context.Context, *CreateNoteRequest) (*Note, error) {
-	return nil, status.Error(codes.Unimplemented, "method CreateNote not implemented")
-}
 func (UnimplementedDataLayerServiceServer) GetNote(context.Context, *GetNoteRequest) (*Note, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetNote not implemented")
+}
+func (UnimplementedDataLayerServiceServer) CreateNote(context.Context, *CreateNoteRequest) (*Note, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateNote not implemented")
 }
 func (UnimplementedDataLayerServiceServer) ListNotes(context.Context, *ListNotesRequest) (*ListNotesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListNotes not implemented")
@@ -560,6 +589,9 @@ func (UnimplementedDataLayerServiceServer) GetProcessingJob(context.Context, *Ge
 }
 func (UnimplementedDataLayerServiceServer) UpdateProcessingJobStatus(context.Context, *UpdateProcessingJobStatusRequest) (*ProcessingJob, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateProcessingJobStatus not implemented")
+}
+func (UnimplementedDataLayerServiceServer) UpdateProcessingJobProgress(context.Context, *UpdateProcessingJobProgressRequest) (*ProcessingJob, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateProcessingJobProgress not implemented")
 }
 func (UnimplementedDataLayerServiceServer) ListProcessingJobs(context.Context, *ListProcessingJobsRequest) (*ListProcessingJobsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListProcessingJobs not implemented")
@@ -711,6 +743,24 @@ func _DataLayerService_CreateBook_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DataLayerService_GetBookTOC_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBookTOCRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataLayerServiceServer).GetBookTOC(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DataLayerService_GetBookTOC_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataLayerServiceServer).GetBookTOC(ctx, req.(*GetBookTOCRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _DataLayerService_DeleteBook_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteBookRequest)
 	if err := dec(in); err != nil {
@@ -819,24 +869,6 @@ func _DataLayerService_DeleteAnnotation_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
-func _DataLayerService_CreateNote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CreateNoteRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(DataLayerServiceServer).CreateNote(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: DataLayerService_CreateNote_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DataLayerServiceServer).CreateNote(ctx, req.(*CreateNoteRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 func _DataLayerService_GetNote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetNoteRequest)
 	if err := dec(in); err != nil {
@@ -851,6 +883,24 @@ func _DataLayerService_GetNote_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(DataLayerServiceServer).GetNote(ctx, req.(*GetNoteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DataLayerService_CreateNote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateNoteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataLayerServiceServer).CreateNote(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DataLayerService_CreateNote_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataLayerServiceServer).CreateNote(ctx, req.(*CreateNoteRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1125,6 +1175,24 @@ func _DataLayerService_UpdateProcessingJobStatus_Handler(srv interface{}, ctx co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DataLayerService_UpdateProcessingJobProgress_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateProcessingJobProgressRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DataLayerServiceServer).UpdateProcessingJobProgress(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DataLayerService_UpdateProcessingJobProgress_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DataLayerServiceServer).UpdateProcessingJobProgress(ctx, req.(*UpdateProcessingJobProgressRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _DataLayerService_ListProcessingJobs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListProcessingJobsRequest)
 	if err := dec(in); err != nil {
@@ -1179,6 +1247,10 @@ var DataLayerService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _DataLayerService_CreateBook_Handler,
 		},
 		{
+			MethodName: "GetBookTOC",
+			Handler:    _DataLayerService_GetBookTOC_Handler,
+		},
+		{
 			MethodName: "DeleteBook",
 			Handler:    _DataLayerService_DeleteBook_Handler,
 		},
@@ -1203,12 +1275,12 @@ var DataLayerService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _DataLayerService_DeleteAnnotation_Handler,
 		},
 		{
-			MethodName: "CreateNote",
-			Handler:    _DataLayerService_CreateNote_Handler,
-		},
-		{
 			MethodName: "GetNote",
 			Handler:    _DataLayerService_GetNote_Handler,
+		},
+		{
+			MethodName: "CreateNote",
+			Handler:    _DataLayerService_CreateNote_Handler,
 		},
 		{
 			MethodName: "ListNotes",
@@ -1269,6 +1341,10 @@ var DataLayerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateProcessingJobStatus",
 			Handler:    _DataLayerService_UpdateProcessingJobStatus_Handler,
+		},
+		{
+			MethodName: "UpdateProcessingJobProgress",
+			Handler:    _DataLayerService_UpdateProcessingJobProgress_Handler,
 		},
 		{
 			MethodName: "ListProcessingJobs",
@@ -1424,5 +1500,213 @@ var AIService_ServiceDesc = grpc.ServiceDesc{
 			ServerStreams: true,
 		},
 	},
+	Metadata: "api/proto/gnoril.proto",
+}
+
+const (
+	GraphIndexingService_IndexGraph_FullMethodName = "/gnoril.datalayer.v1.GraphIndexingService/IndexGraph"
+)
+
+// GraphIndexingServiceClient is the client API for GraphIndexingService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+type GraphIndexingServiceClient interface {
+	// Notify C++ to load and index a graph from file path
+	IndexGraph(ctx context.Context, in *IndexGraphRequest, opts ...grpc.CallOption) (*IndexGraphResponse, error)
+}
+
+type graphIndexingServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewGraphIndexingServiceClient(cc grpc.ClientConnInterface) GraphIndexingServiceClient {
+	return &graphIndexingServiceClient{cc}
+}
+
+func (c *graphIndexingServiceClient) IndexGraph(ctx context.Context, in *IndexGraphRequest, opts ...grpc.CallOption) (*IndexGraphResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(IndexGraphResponse)
+	err := c.cc.Invoke(ctx, GraphIndexingService_IndexGraph_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GraphIndexingServiceServer is the server API for GraphIndexingService service.
+// All implementations must embed UnimplementedGraphIndexingServiceServer
+// for forward compatibility.
+type GraphIndexingServiceServer interface {
+	// Notify C++ to load and index a graph from file path
+	IndexGraph(context.Context, *IndexGraphRequest) (*IndexGraphResponse, error)
+	mustEmbedUnimplementedGraphIndexingServiceServer()
+}
+
+// UnimplementedGraphIndexingServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedGraphIndexingServiceServer struct{}
+
+func (UnimplementedGraphIndexingServiceServer) IndexGraph(context.Context, *IndexGraphRequest) (*IndexGraphResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method IndexGraph not implemented")
+}
+func (UnimplementedGraphIndexingServiceServer) mustEmbedUnimplementedGraphIndexingServiceServer() {}
+func (UnimplementedGraphIndexingServiceServer) testEmbeddedByValue()                              {}
+
+// UnsafeGraphIndexingServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to GraphIndexingServiceServer will
+// result in compilation errors.
+type UnsafeGraphIndexingServiceServer interface {
+	mustEmbedUnimplementedGraphIndexingServiceServer()
+}
+
+func RegisterGraphIndexingServiceServer(s grpc.ServiceRegistrar, srv GraphIndexingServiceServer) {
+	// If the following call panics, it indicates UnimplementedGraphIndexingServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&GraphIndexingService_ServiceDesc, srv)
+}
+
+func _GraphIndexingService_IndexGraph_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IndexGraphRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GraphIndexingServiceServer).IndexGraph(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GraphIndexingService_IndexGraph_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GraphIndexingServiceServer).IndexGraph(ctx, req.(*IndexGraphRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// GraphIndexingService_ServiceDesc is the grpc.ServiceDesc for GraphIndexingService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var GraphIndexingService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "gnoril.datalayer.v1.GraphIndexingService",
+	HandlerType: (*GraphIndexingServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "IndexGraph",
+			Handler:    _GraphIndexingService_IndexGraph_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "api/proto/gnoril.proto",
+}
+
+const (
+	GraphSearchService_SearchGraph_FullMethodName = "/gnoril.datalayer.v1.GraphSearchService/SearchGraph"
+)
+
+// GraphSearchServiceClient is the client API for GraphSearchService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+type GraphSearchServiceClient interface {
+	// Search the indexed graph using vector similarity + graph traversal
+	SearchGraph(ctx context.Context, in *SearchGraphRequest, opts ...grpc.CallOption) (*SearchGraphResponse, error)
+}
+
+type graphSearchServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewGraphSearchServiceClient(cc grpc.ClientConnInterface) GraphSearchServiceClient {
+	return &graphSearchServiceClient{cc}
+}
+
+func (c *graphSearchServiceClient) SearchGraph(ctx context.Context, in *SearchGraphRequest, opts ...grpc.CallOption) (*SearchGraphResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SearchGraphResponse)
+	err := c.cc.Invoke(ctx, GraphSearchService_SearchGraph_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// GraphSearchServiceServer is the server API for GraphSearchService service.
+// All implementations must embed UnimplementedGraphSearchServiceServer
+// for forward compatibility.
+type GraphSearchServiceServer interface {
+	// Search the indexed graph using vector similarity + graph traversal
+	SearchGraph(context.Context, *SearchGraphRequest) (*SearchGraphResponse, error)
+	mustEmbedUnimplementedGraphSearchServiceServer()
+}
+
+// UnimplementedGraphSearchServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedGraphSearchServiceServer struct{}
+
+func (UnimplementedGraphSearchServiceServer) SearchGraph(context.Context, *SearchGraphRequest) (*SearchGraphResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchGraph not implemented")
+}
+func (UnimplementedGraphSearchServiceServer) mustEmbedUnimplementedGraphSearchServiceServer() {}
+func (UnimplementedGraphSearchServiceServer) testEmbeddedByValue()                            {}
+
+// UnsafeGraphSearchServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to GraphSearchServiceServer will
+// result in compilation errors.
+type UnsafeGraphSearchServiceServer interface {
+	mustEmbedUnimplementedGraphSearchServiceServer()
+}
+
+func RegisterGraphSearchServiceServer(s grpc.ServiceRegistrar, srv GraphSearchServiceServer) {
+	// If the following call panics, it indicates UnimplementedGraphSearchServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&GraphSearchService_ServiceDesc, srv)
+}
+
+func _GraphSearchService_SearchGraph_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchGraphRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(GraphSearchServiceServer).SearchGraph(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: GraphSearchService_SearchGraph_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(GraphSearchServiceServer).SearchGraph(ctx, req.(*SearchGraphRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// GraphSearchService_ServiceDesc is the grpc.ServiceDesc for GraphSearchService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var GraphSearchService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "gnoril.datalayer.v1.GraphSearchService",
+	HandlerType: (*GraphSearchServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "SearchGraph",
+			Handler:    _GraphSearchService_SearchGraph_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
 	Metadata: "api/proto/gnoril.proto",
 }

@@ -17,7 +17,7 @@ export function AuthCallback() {
         const expiresIn = searchParams.get('expires_in');
 
         if (accessToken) {
-            setStatus("Token found. Saving...");
+            setStatus("Logging in...");
 
             try {
                 // Save tokens
@@ -28,17 +28,10 @@ export function AuthCallback() {
                     idToken
                 );
 
-                setStatus("Token saved. Verifying session (checkAuth)...");
-
-                // Wait for checkAuth to complete or fail
-                // Since checkAuth is async and updating store, we can verify by checking store state?
-                // Or just wait a bit.
-
-                // Let's delay redirection to allow reading the status
+                // Short delay to ensure state updates propagate
                 setTimeout(() => {
-                    setStatus("Redirecting to dashboard...");
                     navigate('/dashboard', { replace: true });
-                }, 2000);
+                }, 500);
 
             } catch (e: any) {
                 console.error("Error saving token", e);
@@ -69,7 +62,6 @@ export function AuthCallback() {
             <LoadingScreen message={status} />
             <div className="max-w-md text-xs text-gray-500 text-center px-4">
                 <p>Please wait while we secure your session...</p>
-                <p className="mt-2 opacity-50">Token: {searchParams.get('access_token')?.substring(0, 10)}...</p>
             </div>
         </div>
     );

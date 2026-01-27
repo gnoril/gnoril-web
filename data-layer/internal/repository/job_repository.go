@@ -61,8 +61,24 @@ func (r *PostgresJobRepository) UpdateJobStatus(id string, status string, bookID
 
 func (r *PostgresJobRepository) ListByUser(userID string) ([]*model.ProcessingJob, error) {
 	var jobs []*model.ProcessingJob
-	if err := r.db.Where("user_id = ?", userID).Order("created_at DESC").Find(&jobs).Error; err != nil {
+	if err := r.db.Where("user_id = ?", userID).Order("created_at DESC").Limit(25).Find(&jobs).Error; err != nil {
 		return nil, err
 	}
 	return jobs, nil
+}
+
+func (r *PostgresJobRepository) UpdateJobProgress(id string, stage string, percent int32, message string) (*model.ProcessingJob, error) {
+	var job model.ProcessingJob
+	if err := r.db.First(&job, "id = ?", id).Error; err != nil {
+		return nil, err
+	}
+
+	job.CurrentStage = stage
+	job.ProgressPercent = percent
+	job.ProgressMessage = message
+
+	if err := r.db.Save(&job).Error; err != nil {
+		return nil, err
+	}
+	return &job, nil
 }

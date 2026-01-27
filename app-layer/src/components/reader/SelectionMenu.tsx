@@ -11,6 +11,7 @@ interface SelectionMenuProps {
     onAddNote: (note: string, color: string) => void;
     onAddToChat: () => void;
     onClose: () => void;
+    isPdf?: boolean;
 }
 
 // Softer, monochromatic but distinctive highlight colors
@@ -26,7 +27,7 @@ const COLORS = [
 type HighlightStyle = 'background' | 'text' | 'underline' | 'strike';
 
 export const SelectionMenu: React.FC<SelectionMenuProps> = (props) => {
-    const { x, y, onHighlight, onAddNote, onClose } = props;
+    const { x, y, onHighlight, onAddNote, onClose, isPdf } = props;
     const [isEditing, setIsEditing] = React.useState(false);
     const [noteText, setNoteText] = React.useState('');
     const [currentStyle, setCurrentStyle] = React.useState<HighlightStyle>('background');
@@ -36,12 +37,12 @@ export const SelectionMenu: React.FC<SelectionMenuProps> = (props) => {
         setIsEditing(false);
     };
 
-    const styleButtons: { style: HighlightStyle; icon: React.ReactNode; title: string }[] = [
+    const styleButtons: { style: HighlightStyle; icon: React.ReactNode; title: string }[] = ([
         { style: 'background', icon: <FiEdit2 size={12} />, title: 'Highlight' },
         { style: 'text', icon: <FiType size={12} />, title: 'Text Color' },
         { style: 'underline', icon: <FiUnderline size={12} />, title: 'Underline' },
         { style: 'strike', icon: <FiMinus size={12} />, title: 'Strikethrough' },
-    ];
+    ] as { style: HighlightStyle; icon: React.ReactNode; title: string }[]).filter(btn => !isPdf || btn.style === 'background');
 
     return (
         <Card

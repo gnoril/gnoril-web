@@ -35,12 +35,15 @@ def create_authenticated_channel(target_url):
     """
     # Check if we're in local development mode
     insecure_env = os.environ.get("DATA_LAYER_INSECURE", "")
-    is_remote = (
-        target_url != "" and
-        target_url != "localhost:50051" and
-        not target_url.startswith("data-layer:") and
-        insecure_env != "true"
+    is_local_service = (
+        target_url == "" or
+        target_url == "localhost:50051" or
+        target_url.startswith("data-layer:") or
+        target_url.startswith("index-layer:") or
+        target_url.startswith("retrieval-layer:") or
+        target_url.startswith("orchestration-layer:")
     )
+    is_remote = not is_local_service and insecure_env != "true"
     
     if not is_remote:
         logger.info(f"Using insecure channel for local development: {target_url}")

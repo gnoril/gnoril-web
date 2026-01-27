@@ -25,6 +25,9 @@ class TOCEntry:
     title: str
     level: int  # 1 = chapter, 2 = section, etc.
     sentence_index: int  # Index of first sentence in this section
+    index: int = 0  # Sequential index
+    cfi: Optional[str] = None  # EPUB CFI
+    page_number: Optional[int] = None  # PDF Page number
 
 
 @dataclass
@@ -594,7 +597,26 @@ def generate_structure(sentences: List[SentenceMetadata],
         headers = llm_gen.detect_chapters(sentences)
     
     # Build TOC
-    toc = [TOCEntry(title=h[2], level=h[1], sentence_index=h[0]) for h in headers]
+    # toc = [TOCEntry(title=h[2], level=h[1], sentence_index=h[0]) for h in headers]
+    toc = []
+    for idx, h in enumerate(headers):
+        sent_idx = h[0]
+        level = h[1]
+        title = h[2]
+        
+        # Get location info from the starting sentence
+        sent = sentences[sent_idx] if sent_idx < len(sentences) else None
+        cfi = getattr(sent, 'cfi', None) if sent else None
+        page_num = getattr(sent, 'page_number', None) if sent else None
+        
+        toc.append(TOCEntry(
+            title=title,
+            level=level,
+            sentence_index=sent_idx,
+            index=idx,
+            cfi=cfi,
+            page_number=page_num
+        ))
     
     # Enrich sentences with chapter info
     # For EPUBs, sentences are already enriched directly by xhtml_path in detect_headers
@@ -635,6 +657,9 @@ def generate_chapter_summaries(sentences: List[SentenceMetadata],
     
     if not sentences or not toc:
         return []
+        
+    # Create title -> index map
+    toc_map = {t.title: t.index for t in toc}
     
     # Group sentences by chapter
     chapters = {}
@@ -660,6 +685,9 @@ def generate_chapter_summaries(sentences: List[SentenceMetadata],
     client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
     
     for chapter_name, data in chapters.items():
+        # Get index
+        chapter_id = toc_map.get(chapter_name, 0)
+        
         # Skip very short chapters (likely front/back matter)
         if len(data['texts']) < 5:
             logger.debug(f"Skipping short chapter: {chapter_name}")
@@ -711,10 +739,11 @@ Respond in this exact JSON format:
                 sentence_end=data['sentence_end'],
                 summary=result.get('summary', ''),
                 key_characters=result.get('key_characters', []),
-                key_events=result.get('key_events', [])
+                key_events=result.get('key_events', []),
+                id=chapter_id
             ))
             
-            logger.info(f"Generated summary for: {chapter_name}")
+            logger.info(f"Generated summary for: {chapter_name} (ID: {chapter_id})")
             
         except Exception as e:
             logger.error(f"Failed to generate summary for {chapter_name}: {e}")
@@ -725,7 +754,8 @@ Respond in this exact JSON format:
                 sentence_end=data['sentence_end'],
                 summary=f"Chapter {chapter_name}",
                 key_characters=[],
-                key_events=[]
+                key_events=[],
+                id=chapter_id
             ))
     
     # Sort by sentence_start to maintain chapter order
@@ -733,5 +763,3 @@ Respond in this exact JSON format:
     
     logger.info(f"Generated {len(summaries)} chapter summaries")
     return summaries
-
-

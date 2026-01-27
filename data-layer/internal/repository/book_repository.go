@@ -97,6 +97,7 @@ func (r *PostgresBookRepository) Update(ctx context.Context, book *model.Book) e
 			"file_url":        book.FileURL,
 			"file_type":       book.FileType,
 			"last_opened_at":  book.LastOpenedAt,
+			"toc_json":        book.TocJSON,
 			"version":         book.Version + 1,
 		})
 

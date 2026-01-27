@@ -90,9 +90,14 @@ func main() {
 
 	// Initialize Handlers
 	userHandler := handler.NewUserHandler(dlClient)
-	bookHandler := handler.NewBookHandler(dlClient, jobScheduler, storageProvider)
+	// Initialize WebSocket Hub and Handler before NoteHandler
+	wsHub := ws.NewHub()
+	// NoteHandler gets Hub injected
+	noteHandler := handler.NewNoteHandler(dlClient, wsHub)
+	// Job Progress Tracker for real-time progress updates
+	progressTracker := handler.NewJobProgressTracker(wsHub, dlClient)
+	bookHandler := handler.NewBookHandler(dlClient, jobScheduler, storageProvider, progressTracker)
 	annotationHandler := handler.NewAnnotationHandler(dlClient)
-	noteHandler := handler.NewNoteHandler(dlClient)
 	chatHandler := handler.NewChatHandler(dlClient, orchestrationClient)
 	settingsHandler := handler.NewSettingsHandler(dlClient)
 
@@ -100,8 +105,7 @@ func main() {
 
 	fileHandler := handler.NewFileHandler(storageProvider)
 
-	// Initialize WebSocket Hub and Handler
-	wsHub := ws.NewHub()
+	// Unified WS Handler
 	unifiedWSHandler := handler.NewUnifiedWSHandler(wsHub, dlClient)
 
 	// Setup Router

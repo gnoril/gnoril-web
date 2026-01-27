@@ -114,6 +114,29 @@ grpc::Status GraphIndexingServiceImpl::IndexGraph(
     }
     spdlog::info("Stored {} chunk metadata entries in LMDB", chunks_stored);
 
+    // 3b. Store TOC and Summaries
+    // 3b. Store TOC and Summaries
+    if (chunks_data.contains("toc")) {
+        metadata.put("book:toc", chunks_data["toc"].dump());
+        spdlog::info("Stored TOC in LMDB");
+    }
+    
+    // Handle rename: summaries -> chapter_details
+    if (chunks_data.contains("chapter_details")) {
+        metadata.put("book:summaries", chunks_data["chapter_details"].dump());
+        spdlog::info("Stored Chapter Summaries (chapter_details) in LMDB");
+    } else if (chunks_data.contains("summaries")) {
+        metadata.put("book:summaries", chunks_data["summaries"].dump());
+        spdlog::info("Stored Chapter Summaries (legacy) in LMDB");
+    }
+    
+    // Store book metadata
+    if (chunks_data.contains("book_meta")) {
+        metadata.put("book:meta", chunks_data["book_meta"].dump());
+        spdlog::info("Stored Book Meta in LMDB");
+    }
+
+
     // 4. Build vector index from chunk embeddings
     std::vector<size_t> chunk_indices;
     for (size_t i = 0; i < npy.num_vectors; ++i) {

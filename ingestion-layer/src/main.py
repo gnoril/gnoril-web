@@ -21,12 +21,15 @@ def process():
         return jsonify({"error": "job_id is required"}), 400
     
     logger.info(f"Received trigger for job ID: {job_id}")
-    try:
-        process_job(job_id)
-        return jsonify({"status": "processing_started", "job_id": job_id}), 200
-    except Exception as e:
-        logger.error(f"Error processing job {job_id}: {e}")
-        return jsonify({"error": str(e)}), 500
+    
+    # Run processing in background thread to avoid blocking the request
+    import threading
+    thread = threading.Thread(target=process_job, args=(job_id,))
+    thread.daemon = True # Allow app to exit even if thread is running
+    thread.start()
+    
+    return jsonify({"status": "processing_queued", "job_id": job_id}), 200
+
 
 @app.route('/health', methods=['GET'])
 def health():

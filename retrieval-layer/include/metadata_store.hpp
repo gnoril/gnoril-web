@@ -19,6 +19,7 @@ public:
     // Create per-book LMDB database at base_path/book_id/
     explicit MetadataStore(const std::string& base_path, 
                           const std::string& book_id,
+                          bool read_only = false,
                           size_t map_size = 1ULL * 1024 * 1024 * 1024);  // 1GB per book
     ~MetadataStore();
 

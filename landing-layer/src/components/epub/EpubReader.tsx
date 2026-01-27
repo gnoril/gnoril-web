@@ -1115,6 +1115,7 @@ export default function EpubReader({
                     onSessionChange={_onChatSessionChange}
                     onNoteChange={_onNoteChange}
                     onViewModeChange={_onViewModeChange}
+                    disableInput={true}
                 />
             }
             toc={

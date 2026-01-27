@@ -132,6 +132,10 @@ export interface ProcessingJob {
     book_id?: string;
     error_message?: string;
     tokens_used?: number;
+    // Progress tracking fields
+    current_stage?: string;      // e.g., 'downloading', 'extracting', 'chunking'
+    progress_percent?: number;   // 0-100
+    progress_message?: string;   // Human-readable message
     created_at: { seconds: number; nanos: number };
     updated_at: { seconds: number; nanos: number };
 }

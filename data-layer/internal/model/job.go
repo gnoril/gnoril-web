@@ -17,10 +17,15 @@ type ProcessingJob struct {
 	Status            string  `gorm:"not null;default:'pending'"` // pending, processing, completed, failed
 	BookID            *string `gorm:"type:uuid"`
 	ErrorMessage      string
-	TokensUsed        int64     `gorm:"default:0"`
-	CostBreakdownJSON string    `gorm:"type:text"` // JSON with activity-level cost breakdown
-	CreatedAt         time.Time `gorm:"autoCreateTime"`
-	UpdatedAt         time.Time `gorm:"autoUpdateTime"`
+	TokensUsed        int64  `gorm:"default:0"`
+	CostBreakdownJSON string `gorm:"type:text"` // JSON with activity-level cost breakdown
+	// Progress tracking
+	CurrentStage    string    `gorm:"default:''"` // e.g., 'downloading', 'extracting', 'chunking'
+	ProgressPercent int32     `gorm:"default:0"`  // 0-100
+	ProgressMessage string    `gorm:"default:''"` // Human-readable message
+	CoverImageURL   string    `gorm:""`           // Cover image URL from initial upload
+	CreatedAt       time.Time `gorm:"autoCreateTime"`
+	UpdatedAt       time.Time `gorm:"autoUpdateTime"`
 }
 
 func (j *ProcessingJob) BeforeCreate(tx *gorm.DB) (err error) {
