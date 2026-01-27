@@ -1,6 +1,73 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { WaveDivider } from "./WaveDivider";
+import { sendWaitlistEmail } from "@/lib/email";
+
+function WaitlistForm() {
+    const [email, setEmail] = useState("");
+    const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+
+    const handleSubmit = async () => {
+        if (!email || !email.includes("@")) return;
+
+        setStatus("loading");
+        try {
+            await sendWaitlistEmail(email);
+            setStatus("success");
+            setEmail("");
+        } catch (error) {
+            console.error(error);
+            setStatus("error");
+            setTimeout(() => setStatus("idle"), 3000);
+        }
+    };
+
+    return (
+        <div className="relative group">
+            <div className="absolute -inset-1 bg-gradient-to-r from-zinc-800 to-zinc-700 rounded-xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200" />
+            <div className="relative flex items-center bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden p-1 select-none">
+                <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={status === "success" ? "You're on the list!" : "enter email..."}
+                    disabled={status === "loading" || status === "success"}
+                    onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+                    className="w-full bg-transparent text-white font-mono text-sm py-3 px-1 focus:outline-none placeholder:text-zinc-700 disabled:opacity-50"
+                />
+                <button
+                    onClick={handleSubmit}
+                    disabled={status === "loading" || status === "success"}
+                    className={`
+                        bg-white text-black px-6 py-2.5 rounded-lg font-bold text-sm 
+                        hover:bg-zinc-200 transition-all flex items-center gap-2 group/btn shrink-0
+                        ${status === "success" ? "bg-green-500 hover:bg-green-400 text-black" : ""}
+                        ${status === "error" ? "bg-red-500 hover:bg-red-400 text-white" : ""}
+                    `}
+                >
+                    {status === "loading" ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : status === "success" ? (
+                        <>
+                            Joined <Check className="w-4 h-4" />
+                        </>
+                    ) : status === "error" ? (
+                        <span>Retry</span>
+                    ) : (
+                        <>
+                            Join
+                            <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+                        </>
+                    )}
+                </button>
+            </div>
+            {status === "error" && (
+                <p className="absolute -bottom-6 left-0 text-xs text-red-500 font-mono">Failed to join. Please try again.</p>
+            )}
+        </div>
+    );
+}
 
 export function CTASection() {
     return (
@@ -31,22 +98,7 @@ export function CTASection() {
 
                         {/* Terminal Style Input */}
                         <div className="max-w-md mx-auto">
-                            <div className="relative group">
-                                <div className="absolute -inset-1 bg-gradient-to-r from-zinc-800 to-zinc-700 rounded-xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200" />
-                                <div className="relative flex items-center bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden p-1 select-none">
-
-                                    <input
-                                        type="email"
-                                        placeholder="enter email..."
-                                        className="w-full bg-transparent text-white font-mono text-sm py-3 px-1 focus:outline-none placeholder:text-zinc-700"
-                                    />
-                                    <button className="bg-white text-black px-6 py-2.5 rounded-lg font-bold text-sm hover:bg-zinc-200 transition-colors flex items-center gap-2 group/btn shrink-0">
-                                        Join
-                                        <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
-                                    </button>
-                                </div>
-                            </div>
-
+                            <WaitlistForm />
                         </div>
                     </motion.div>
                 </div>
