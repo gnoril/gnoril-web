@@ -50,7 +50,7 @@ export default function PdfReader({
     onOpenChat,
     onOpenNotes,
     onOpenToc,
-
+    onOpenHighlights,
     onCloseSidebar,
     onChatSessionChange,
     onNoteChange,
@@ -82,7 +82,14 @@ export default function PdfReader({
 
     // Unified Sync Context
     const { send, connected } = useUnifiedSyncContext();
-    const { updateAnnotation, getRsvpProgress, updateRsvpProgress, updateReadingProgress } = useBookStore();
+    const { addAnnotation, updateAnnotation, getRsvpProgress, updateRsvpProgress, updateReadingProgress, initializeBook } = useBookStore();
+
+    // Initialize book in store on mount/bookId change
+    useEffect(() => {
+        if (bookId) {
+            initializeBook(bookId);
+        }
+    }, [bookId, initializeBook]);
 
     // Subscribe to reactive reading progress
     const storedProgress = useBookStore(state => bookId ? state.books[bookId]?.readingProgress : undefined);
@@ -177,10 +184,14 @@ export default function PdfReader({
             chapter: `Page ${currentPage}`
         };
 
-        if (connected && bookId) {
-            send({ type: 'create', entity: 'annotation', bookId, data: { ...annot, rectsJson: JSON.stringify(annot.rects) } });
-        } else {
-            console.warn("WS disconnected");
+        if (bookId) {
+            // Always add to store first for optimistic update
+            addAnnotation(bookId, annot);
+
+            // Then sync to server via WebSocket if connected
+            if (connected) {
+                send({ type: 'create', entity: 'annotation', bookId, data: { ...annot, rectsJson: JSON.stringify(annot.rects) } });
+            }
         }
         setSelectionMenu(null);
     };
@@ -198,10 +209,14 @@ export default function PdfReader({
             chapter: `Page ${currentPage}`
         };
 
-        if (connected && bookId) {
-            send({ type: 'create', entity: 'annotation', bookId, data: { ...annot, rectsJson: JSON.stringify(annot.rects) } });
-        } else {
-            console.warn("WS disconnected");
+        if (bookId) {
+            // Always add to store first for optimistic update
+            addAnnotation(bookId, annot);
+
+            // Then sync to server via WebSocket if connected
+            if (connected) {
+                send({ type: 'create', entity: 'annotation', bookId, data: { ...annot, rectsJson: JSON.stringify(annot.rects) } });
+            }
         }
         setSelectionMenu(null);
     };
@@ -283,6 +298,7 @@ export default function PdfReader({
     const handleViewModeChange = (mode: string) => {
         if (mode === 'chat' && onOpenChat) onOpenChat();
         if (mode === 'notes' && onOpenNotes) onOpenNotes();
+        if (mode === 'highlights' && onOpenHighlights) onOpenHighlights();
     };
 
     // Text Selection Handler
@@ -299,17 +315,22 @@ export default function PdfReader({
 
             if (rects.length === 0) return;
 
-            // Get container rect for relative positioning
+            // Find the PDF page element (react-pdf renders a .react-pdf__Page element)
             const container = containerRef.current;
             if (!container) return;
-            const containerRect = container.getBoundingClientRect();
 
-            // Convert to percentage positions relative to container
+            // Get the actual PDF page element for accurate positioning
+            const pageElement = container.querySelector('.react-pdf__Page');
+            if (!pageElement) return;
+
+            const pageRect = pageElement.getBoundingClientRect();
+
+            // Convert to percentage positions relative to the PDF page
             const relativeRects = rects.map(rect => ({
-                x: ((rect.left - containerRect.left) / containerRect.width) * 100,
-                y: ((rect.top - containerRect.top) / containerRect.height) * 100,
-                w: (rect.width / containerRect.width) * 100,
-                h: (rect.height / containerRect.height) * 100
+                x: ((rect.left - pageRect.left) / pageRect.width) * 100,
+                y: ((rect.top - pageRect.top) / pageRect.height) * 100,
+                w: (rect.width / pageRect.width) * 100,
+                h: (rect.height / pageRect.height) * 100
             }));
 
             // Position menu at mouse location
@@ -687,6 +708,7 @@ export default function PdfReader({
                                         setSelectionMenu(null);
                                         window.getSelection()?.removeAllRanges();
                                     }}
+                                    isPdf={true}
                                 />
                             )}
 

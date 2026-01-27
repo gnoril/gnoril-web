@@ -55,3 +55,23 @@ func (s *LocalStorage) UploadFile(ctx context.Context, file io.Reader, filename 
 	url := fmt.Sprintf("%s/%s/%s", strings.TrimRight(s.BaseURL, "/"), userID, uniqueName)
 	return url, nil
 }
+
+func (s *LocalStorage) DownloadFile(ctx context.Context, path string) (io.ReadCloser, string, error) {
+	// Path is relative to BaseUploadPath, e.g. "user_id/filename.epub"
+	fullPath := filepath.Join(s.BaseUploadPath, path)
+
+	f, err := os.Open(fullPath)
+	if err != nil {
+		return nil, "", fmt.Errorf("failed to open file: %w", err)
+	}
+
+	// Determine content type (simple implementation)
+	contentType := "application/octet-stream"
+	if strings.HasSuffix(strings.ToLower(path), ".epub") {
+		contentType = "application/epub+zip"
+	} else if strings.HasSuffix(strings.ToLower(path), ".pdf") {
+		contentType = "application/pdf"
+	}
+
+	return f, contentType, nil
+}

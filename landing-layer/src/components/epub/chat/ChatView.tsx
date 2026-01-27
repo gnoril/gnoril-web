@@ -32,7 +32,9 @@ interface ChatViewProps {
     streamingMessageId?: string | null;
     onStreamComplete?: () => void;
     isProcessing?: boolean;
+    disableInput?: boolean;
 }
+
 
 const flattenTOC = (items: TOCItem[]): TOCItem[] => {
     let result: TOCItem[] = [];
@@ -67,7 +69,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
     isMinimal = false,
     streamingMessageId,
     onStreamComplete,
-    isProcessing = false
+    isProcessing = false,
+    disableInput = false
 }) => {
     // Input State
     const [inputValue, setInputValue] = useState('');
@@ -329,6 +332,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         }}
                         onTagClick={handleTagClick}
                         getTooltip={getTagTooltip}
+                        disabled={disableInput}
                     />
                 )}
             </div>

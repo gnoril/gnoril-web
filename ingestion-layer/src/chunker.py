@@ -29,6 +29,7 @@ class Chunk:
     chunk_id: int
     text: str
     sentence_indices: List[int]
+    sentences: List[Dict]  # Full metadata for each sentence
     coordinates: ChunkCoordinates
     chapter_name: Optional[str] = None
     
@@ -95,6 +96,7 @@ class LateChunker:
                 chunk_id=chunk_id,
                 text=" ".join(chunk_texts),
                 sentence_indices=chunk_indices,
+                sentences=[sentences[x] for x in chunk_indices],
                 coordinates=coords,
                 chapter_name=first.get('chapter_name')
             ))
@@ -144,6 +146,7 @@ class LateChunker:
         )
 
 
+
 def chunk_document(enriched_json_path: str,
                    model_name: str = "jinaai/jina-embeddings-v2-small-en",
                    target_chars: int = 800) -> int:
@@ -151,7 +154,7 @@ def chunk_document(enriched_json_path: str,
     Create chunks from enriched document and generate embeddings.
     
     Outputs:
-    - {base}_chunks.json: Chunk metadata (text, coords, etc.)
+    - {base}_chunks.json: Chunk metadata (text, coords, etc.) + TOC + Summaries
     - {base}_chunk_embeddings.npy: Embedding matrix [num_chunks, dim]
     
     Returns: Number of chunks created
@@ -160,6 +163,8 @@ def chunk_document(enriched_json_path: str,
     with open(enriched_json_path, 'r', encoding='utf-8') as f:
         data = json.load(f)
     sentences = data.get('sentences', [])
+    toc = data.get('toc', [])
+    summaries = data.get('chapters', []) # 'chapters' key holds summaries in save_enriched_data
     
     if not sentences:
         logger.warning("No sentences found in enriched data")
@@ -184,18 +189,29 @@ def chunk_document(enriched_json_path: str,
     chunks_path = base_path + '_chunks.json'
     embeddings_path = base_path + '_chunk_embeddings.npy'
     
-    # Save chunks metadata
-    chunks_data = {
+    # Construct book_meta
+    metadata = data.get('metadata', {})
+    book_meta = {
+        'title': metadata.get('title', ''),
+        'author': metadata.get('author', ''),
         'num_chunks': len(chunks),
-        'embedding_dim': int(embeddings.shape[1]) if len(embeddings.shape) > 1 else 0,
-        'chunks': [c.to_dict() for c in chunks]
+        'embedding_dim': int(embeddings.shape[1]) if len(embeddings.shape) > 1 else 0
+    }
+    
+    # Save chunks metadata along with TOC and Summzarise
+    chunks_data = {
+        'book_meta': book_meta,
+        'toc': toc,
+        'chunks': [c.to_dict() for c in chunks],
+        'chapter_details': summaries
     }
     with open(chunks_path, 'w', encoding='utf-8') as f:
         json.dump(chunks_data, f, indent=2)
-    logger.info(f"Saved chunk metadata to {chunks_path}")
+    logger.info(f"Saved chunk metadata (with TOC/Summaries) to {chunks_path}")
     
     # Save embeddings
     np.save(embeddings_path, embeddings)
     logger.info(f"Saved embeddings to {embeddings_path}")
     
     return len(chunks)
+

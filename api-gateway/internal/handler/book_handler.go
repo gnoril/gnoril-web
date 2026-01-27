@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,16 +20,18 @@ import (
 )
 
 type BookHandler struct {
-	dataLayer *client.DataLayerClient
-	scheduler job.Scheduler
-	storage   storage.Provider
+	dataLayer       *client.DataLayerClient
+	scheduler       job.Scheduler
+	storage         storage.Provider
+	progressTracker *JobProgressTracker
 }
 
-func NewBookHandler(dataLayer *client.DataLayerClient, scheduler job.Scheduler, storageProvider storage.Provider) *BookHandler {
+func NewBookHandler(dataLayer *client.DataLayerClient, scheduler job.Scheduler, storageProvider storage.Provider, progressTracker *JobProgressTracker) *BookHandler {
 	return &BookHandler{
-		dataLayer: dataLayer,
-		scheduler: scheduler,
-		storage:   storageProvider,
+		dataLayer:       dataLayer,
+		scheduler:       scheduler,
+		storage:         storageProvider,
+		progressTracker: progressTracker,
 	}
 }
 
@@ -41,31 +44,46 @@ func (h *BookHandler) CreateBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Read body for debug logging
+	bodyBytes, _ := io.ReadAll(r.Body)
+	r.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
+	fmt.Printf("CreateBook Request Body: %s\n", string(bodyBytes))
+
 	var req pb.CreateProcessingJobRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		fmt.Printf("Error decoding request body: %v\n", err)
 		http.Error(w, `{"error": "invalid request body"}`, http.StatusBadRequest)
 		return
 	}
 	req.UserId = userID
+	fmt.Printf("Decoded Request: %+v\n", req)
 
 	dlClient := pb.NewDataLayerServiceClient(h.dataLayer.GetConnection())
 	job, err := dlClient.CreateProcessingJob(ctx, &req)
 	if err != nil {
+		fmt.Printf("Error creating processing job in data-layer: %v\n", err)
 		http.Error(w, `{"error": "failed to create processing job: `+err.Error()+`"}`, http.StatusInternalServerError)
 		return
 	}
+	fmt.Printf("Processing Job created: %s\n", job.Id)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(job)
 
-	// Trigger background processing
+	// Trigger background processing and start tracking progress
 	go func() {
+		fmt.Printf("Triggering job %s at scheduler...\n", job.Id)
 		if err := h.scheduler.TriggerJob(job.Id); err != nil {
 			fmt.Printf("Failed to trigger processing for job %s: %v\n", job.Id, err)
 		} else {
 			fmt.Printf("Successfully triggered processing for job %s\n", job.Id)
 		}
 	}()
+
+	// Start tracking job progress for WebSocket broadcasts
+	if h.progressTracker != nil {
+		h.progressTracker.TrackJob(job.Id, userID)
+	}
 }
 
 // ListBooks retrieves books for the user
@@ -262,6 +280,7 @@ func (h *BookHandler) DownloadBook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Extract object path from URL
+	// Extract object path from URL
 	var objectPath string
 	if strings.HasPrefix(fileURL, "https://storage.googleapis.com/") {
 		// Parse URL to get path
@@ -285,19 +304,16 @@ func (h *BookHandler) DownloadBook(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		objectPath = parts[1]
+	} else if strings.HasPrefix(fileURL, "/uploads/") {
+		// Local storage: /uploads/user_id/filename
+		objectPath = strings.TrimPrefix(fileURL, "/uploads/")
 	} else {
-		http.Error(w, `{"error": "unsupported file URL format"}`, http.StatusBadRequest)
+		http.Error(w, `{"error": "unsupported file URL format: `+fileURL+`"}`, http.StatusBadRequest)
 		return
 	}
 
-	// Download from GCS
-	gcsStorage, ok := h.storage.(*storage.GCSStorage)
-	if !ok {
-		http.Error(w, `{"error": "GCS storage not configured"}`, http.StatusInternalServerError)
-		return
-	}
-
-	reader, contentType, err := gcsStorage.DownloadFile(ctx, objectPath)
+	// Download from Storage Provider (works for both GCS and Local)
+	reader, contentType, err := h.storage.DownloadFile(ctx, objectPath)
 	if err != nil {
 		http.Error(w, fmt.Sprintf(`{"error": "failed to download file: %s"}`, err.Error()), http.StatusInternalServerError)
 		return

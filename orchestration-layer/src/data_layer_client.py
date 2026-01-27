@@ -53,5 +53,29 @@ class DataLayerClient:
             logger.error(f"UpdateChatSession failed: {e}")
             return None
 
+    async def get_book(self, book_id: str):
+        """Fetch book details by ID."""
+        try:
+            request = gnoril_pb2.GetBookRequest(id=book_id)
+            book = await self.stub.GetBook(request)
+            return book
+        except grpc.RpcError as e:
+            logger.error(f"GetBook failed: {e}")
+            return None
+
+    async def get_reading_progress(self, book_id: str, user_id: str):
+        """Fetch reading progress for a user on a book."""
+        try:
+            request = gnoril_pb2.GetReadingProgressRequest(
+                book_id=book_id,
+                user_id=user_id
+            )
+            progress = await self.stub.GetReadingProgress(request)
+            return progress
+        except grpc.RpcError as e:
+            if e.code() != grpc.StatusCode.NOT_FOUND:
+                logger.error(f"GetReadingProgress failed: {e}")
+            return None
+
     async def close(self):
         await self.channel.close()

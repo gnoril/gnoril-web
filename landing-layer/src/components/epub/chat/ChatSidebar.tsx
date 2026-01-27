@@ -45,6 +45,7 @@ interface ChatSidebarProps {
     onSessionChange?: (sessionId: string) => void;
     onNoteChange?: (noteId: string) => void;
     onViewModeChange?: (mode: 'chat' | 'highlights' | 'notes') => void;
+    disableInput?: boolean;
 }
 
 export const ChatSidebar: React.FC<ChatSidebarProps> = ({
@@ -63,7 +64,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     viewMode: urlViewMode,
     onSessionChange,
     onNoteChange,
-    onViewModeChange
+    onViewModeChange,
+    disableInput = false
 }) => {
 
     // --- Store Hooks ---
@@ -406,6 +408,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         streamingMessageId={streamingMessageId}
                         onStreamComplete={() => setStreamingMessageId(null)}
                         isProcessing={isProcessing}
+                        disableInput={disableInput}
                     />
                 )}
             </div>

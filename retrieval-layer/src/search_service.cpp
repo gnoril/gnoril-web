@@ -143,7 +143,7 @@ grpc::Status GraphSearchServiceImpl::SearchGraph(
     if (bm25_it != bm25_indices_.end() && !bm25_it->second.empty()) {
         // For BM25, use text from top vector result as query proxy (reranking)
         // This approximates "find similar chunks by text" without explicit query text
-        vector_layer::MetadataStore metadata(lmdb_base_path_, book_id);
+        vector_layer::MetadataStore metadata(lmdb_base_path_, book_id, true);
         
         std::string bm25_query;
         if (!vector_results.empty()) {
@@ -177,7 +177,7 @@ grpc::Status GraphSearchServiceImpl::SearchGraph(
     }
 
     // 3. Get chunk metadata from LMDB
-    vector_layer::MetadataStore metadata(lmdb_base_path_, book_id);
+    vector_layer::MetadataStore metadata(lmdb_base_path_, book_id, true);
 
     for (const auto& [chunk_idx, score] : final_results) {
         std::string key = "chunk_" + std::to_string(chunk_idx);
@@ -193,6 +193,103 @@ grpc::Status GraphSearchServiceImpl::SearchGraph(
 
     spdlog::info("SearchGraph: {} chunks returned", response->nodes_size());
     return grpc::Status::OK;
+}
+
+grpc::Status GraphSearchServiceImpl::GetBookTOC(
+    grpc::ServerContext* context,
+    const gnoril::datalayer::v1::GetBookTOCRequest* request,
+    gnoril::datalayer::v1::GetBookTOCResponse* response) {
+    
+    const std::string& book_id = request->id();
+    const std::string user_id = "system"; // Simplified, ideally passed in context or request
+
+    spdlog::info("GetBookTOC: book_id={}", book_id);
+
+    // Ensure we can access the book's data (uses a default user_id if needed for GCS download, 
+    // but here we assume index is available or we need to pass user_id in request.
+    // However, metadata store path only needs book_id once local.)
+    // For now, we assume the book is indexed locally or we'd need user_id to download it.
+    // Since this is a read, we try to open it.
+    
+    // NOTE: ensureBookLoaded needs user_id to download from GCS. 
+    // The current signature of GetBookTOCRequest in data-layer proto only has ID.
+    // If the book isn't local, this might fail unless we already have it. 
+    // In many flows, Search/Index happens first so it's likely there.
+    // We try to open strictly.
+    
+    try {
+        vector_layer::MetadataStore metadata(lmdb_base_path_, book_id, true);
+        std::string toc_json = metadata.get("book:toc");
+        
+        if (toc_json.empty()) {
+             // Fallback: Return empty or check if we should look elsewhere
+             // If missing, it returns empty string which is valid proto (empty TOC)
+        }
+        
+        response->set_toc_json(toc_json);
+        return grpc::Status::OK;
+        
+    } catch (const std::exception& e) {
+        spdlog::error("Failed to retrieve TOC: {}", e.what());
+        return grpc::Status(grpc::StatusCode::INTERNAL, "Failed to retrieve TOC");
+    }
+}
+
+grpc::Status GraphSearchServiceImpl::GetChapterSummaries(
+    grpc::ServerContext* context,
+    const gnoril::datalayer::v1::GetChapterSummariesRequest* request,
+    gnoril::datalayer::v1::GetChapterSummariesResponse* response) {
+    
+    const std::string& book_id = request->book_id();
+    spdlog::info("GetChapterSummaries: book_id={}", book_id);
+
+    try {
+        vector_layer::MetadataStore metadata(lmdb_base_path_, book_id, true);
+        std::string summaries_json = metadata.get("book:summaries");
+        
+        if (!summaries_json.empty()) {
+            auto j = nlohmann::json::parse(summaries_json);
+            
+            for (const auto& item : j) {
+                auto* summary = response->add_summaries();
+                
+                // Handle "name" vs "chapter_name" (ingestion output "name")
+                if (item.contains("name")) {
+                    summary->set_chapter_name(item["name"]);
+                } else {
+                    summary->set_chapter_name(item.value("chapter_name", ""));
+                }
+                
+                if (item.contains("sentence_start")) summary->set_sentence_start(item["sentence_start"]);
+                if (item.contains("sentence_end")) summary->set_sentence_end(item["sentence_end"]);
+                
+                summary->set_summary_text(item.value("summary", ""));
+                
+                // New field: id
+                if (item.contains("id")) {
+                    summary->set_id(item["id"]);
+                }
+                
+                if (item.contains("key_characters")) {
+                    for (const auto& kp : item["key_characters"]) {
+                        summary->add_key_characters(kp.get<std::string>());
+                    }
+                }
+                
+                if (item.contains("key_events")) {
+                    for (const auto& ke : item["key_events"]) {
+                        summary->add_key_events(ke.get<std::string>());
+                    }
+                }
+            }
+        }
+        
+        return grpc::Status::OK;
+        
+    } catch (const std::exception& e) {
+        spdlog::error("Failed to retrieve summaries: {}", e.what());
+        return grpc::Status(grpc::StatusCode::INTERNAL, "Failed to retrieve summaries");
+    }
 }
 
 } // namespace search

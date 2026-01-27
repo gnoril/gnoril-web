@@ -5,11 +5,13 @@
 
 namespace vector_layer {
 
-MetadataStore::MetadataStore(const std::string& base_path, const std::string& book_id, size_t map_size)
+MetadataStore::MetadataStore(const std::string& base_path, const std::string& book_id, bool read_only, size_t map_size)
     : book_id_(book_id), db_path_(base_path + "/" + book_id) {
     
-    // Create book-specific directory
-    std::filesystem::create_directories(db_path_);
+    // Create book-specific directory (only if writing)
+    if (!read_only) {
+        std::filesystem::create_directories(db_path_);
+    }
     
     int rc = mdb_env_create(&env_);
     if (rc != 0) {
@@ -24,6 +26,10 @@ MetadataStore::MetadataStore(const std::string& base_path, const std::string& bo
 
     // MDB_WRITEMAP + MDB_NOSYNC for fast bulk writes (data is re-buildable)
     unsigned int flags = MDB_WRITEMAP | MDB_NOSYNC;
+    if (read_only) {
+        flags = MDB_RDONLY | MDB_NOSYNC;
+    }
+    
     rc = mdb_env_open(env_, db_path_.c_str(), flags, 0664);
     if (rc != 0) {
         mdb_env_close(env_);
@@ -32,13 +38,14 @@ MetadataStore::MetadataStore(const std::string& base_path, const std::string& bo
 
     // Open default database
     MDB_txn* txn;
-    rc = mdb_txn_begin(env_, nullptr, 0, &txn);
+    rc = mdb_txn_begin(env_, nullptr, read_only ? MDB_RDONLY : 0, &txn);
     if (rc != 0) {
         mdb_env_close(env_);
         throw std::runtime_error("Failed to begin txn: " + std::string(mdb_strerror(rc)));
     }
 
-    rc = mdb_dbi_open(txn, nullptr, MDB_CREATE, &dbi_);
+    unsigned int dbi_flags = read_only ? 0 : MDB_CREATE;
+    rc = mdb_dbi_open(txn, nullptr, dbi_flags, &dbi_);
     if (rc != 0) {
         mdb_txn_abort(txn);
         mdb_env_close(env_);

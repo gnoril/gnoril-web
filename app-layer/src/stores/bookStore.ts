@@ -465,9 +465,13 @@ export const useBookStore = create<BookStore>((set, get) => ({
     },
 
     handleAnnotationSync: (bookId, action, annotation) => {
+        console.log('[handleAnnotationSync] Called:', { bookId, action, annotation });
         set((state) => {
             const bookData = state.books[bookId];
-            if (!bookData) return state;
+            if (!bookData) {
+                console.log('[handleAnnotationSync] No bookData for:', bookId);
+                return state;
+            }
 
             let updatedAnnotations = [...bookData.annotations];
 
@@ -511,8 +515,26 @@ export const useBookStore = create<BookStore>((set, get) => ({
 
     // ============ Annotations ============
     addAnnotation: async (bookId, annotation) => {
+        // Optimistic update: Add locally first
+        set((state) => {
+            const bookData = state.books[bookId] || createDefaultBookData();
+            // Check for potential duplicate by range
+            if (bookData.annotations.find(a => a.cfiRange === annotation.cfiRange)) {
+                return state;
+            }
+            return {
+                books: {
+                    ...state.books,
+                    [bookId]: {
+                        ...bookData,
+                        annotations: [...bookData.annotations, annotation]
+                    }
+                }
+            };
+        });
+
         try {
-            await createAnnotation(bookId, {
+            const newAnnotation = await createAnnotation(bookId, {
                 cfiRange: annotation.cfiRange,
                 type: annotation.type,
                 text: annotation.text || '',
@@ -520,23 +542,69 @@ export const useBookStore = create<BookStore>((set, get) => ({
                 note: annotation.note,
                 rectsJson: annotation.rects ? JSON.stringify(annotation.rects) : "[]"
             });
-            // Reload to get ID? Or just add locally?
-            // Store uses cfiRange as key sometimes? No, array.
-            // Let's add locally.
+
+            // Update with server ID
             set((state) => {
-                const bookData = state.books[bookId] || createDefaultBookData();
+                const bookData = state.books[bookId];
+                if (!bookData) return state;
+
+                // We might have already received the annotation via WS sync
+                const existing = bookData.annotations.find(a => a.id === newAnnotation.id);
+                if (existing) {
+                    // Just update our local one to match server if needed (e.g. if we had extra local fields)
+                    // But actually, we just want to ensure our optimistic one (which has no ID) gets the ID.
+                    // If WS sync came first, it added a NEW entry with ID.
+                    // So we should find the one with matching cfiRange and NO ID, and update it.
+                    // OR, if WS added one with ID, we should remove our optimistic one if it's a duplicate?
+                    // handleAnnotationSync merges if it finds matching cfiRange with !id.
+
+                    // Let's just update the one with matching cfiRange
+                    return {
+                        books: {
+                            ...state.books,
+                            [bookId]: {
+                                ...bookData,
+                                annotations: bookData.annotations.map(a =>
+                                    (a.cfiRange === annotation.cfiRange && !a.id)
+                                        ? { ...a, id: newAnnotation.id }
+                                        : a
+                                )
+                            }
+                        }
+                    };
+                }
+
+                // Normal case: update our optimistic entry with real ID
                 return {
                     books: {
                         ...state.books,
                         [bookId]: {
                             ...bookData,
-                            annotations: [...bookData.annotations, annotation]
+                            annotations: bookData.annotations.map(a =>
+                                a.cfiRange === annotation.cfiRange
+                                    ? { ...a, ...mapBackendAnnotation(newAnnotation) }
+                                    : a
+                            )
                         }
                     }
                 };
             });
         } catch (e) {
             console.error("Failed to add annotation", e);
+            // Revert optimistic update
+            set((state) => {
+                const bookData = state.books[bookId];
+                if (!bookData) return state;
+                return {
+                    books: {
+                        ...state.books,
+                        [bookId]: {
+                            ...bookData,
+                            annotations: bookData.annotations.filter(a => a.cfiRange !== annotation.cfiRange)
+                        }
+                    }
+                };
+            });
         }
     },
 
@@ -702,9 +770,26 @@ export const useBookStore = create<BookStore>((set, get) => ({
                     if (sessionIndex === -1) return state;
 
                     const updatedSessions = [...bookData.chatSessions];
+
+                    // Merge strategy: Keep all backend messages (authoritative).
+                    // Also keep local messages that are NOT in the backend set (optimistic/pending).
+                    const backendIds = new Set(messages.map((m: any) => m.id));
+                    const currentMessages = updatedSessions[sessionIndex].messages || [];
+                    const localOnlyMessages = currentMessages.filter(m => !backendIds.has(m.id));
+
+                    // Combine: Backend Metadata + Local Pending. 
+                    // Note: If a message was confirmed by backend, it's in 'messages'.
+                    // If we want to preserve local state (like isStreaming), we might need deeper merge,
+                    // but usually backend doesn't return streaming state.
+                    // For now, simple append of local-only to backend result.
+                    // Sort by createdAt to ensure correct order.
+                    const mergedMessages = [...messages, ...localOnlyMessages].sort((a, b) =>
+                        (a.createdAt || 0) - (b.createdAt || 0)
+                    );
+
                     updatedSessions[sessionIndex] = {
                         ...updatedSessions[sessionIndex],
-                        messages: messages
+                        messages: mergedMessages
                     };
 
                     return {
@@ -818,13 +903,49 @@ export const useBookStore = create<BookStore>((set, get) => ({
     // ============ Global Sync ============
     handleUnifiedSync: (message: any) => {
         const { bookId, entity, action, data, entityId, type } = message;
-        if (!bookId) return;
+        console.log('[handleUnifiedSync] Received:', { type, entity, action, bookId, entityId, hasData: !!data });
+
+        // Handle job_progress without requiring bookId
+        if (entity === 'job_progress') {
+            console.log('[handleUnifiedSync] Job progress update:', data);
+            // Emit custom event for job progress listeners (e.g., Library.tsx)
+            if (typeof window !== 'undefined' && data) {
+                window.dispatchEvent(new CustomEvent('job_progress', { detail: data }));
+            }
+            return;
+        }
+
+        if (!bookId) {
+            console.log('[handleUnifiedSync] No bookId, ignoring');
+            return;
+        }
 
         const store = get();
         // Ensure structure exists
         if (!store.books[bookId]) {
+            console.log('[handleUnifiedSync] Initializing book:', bookId);
             store.initializeBook(bookId);
         }
+
+        // Helper to reliably parse backend note update (only includes present fields)
+        const mapBackendNoteUpdate = (n: any): Partial<Note> => {
+            const update: Partial<Note> = {};
+            if (n.title !== undefined) update.title = n.title;
+            if (n.content !== undefined) update.content = n.content;
+
+            // Handle dates
+            const getTimestamp = (val: any): number => {
+                if (!val) return Date.now();
+                if (typeof val === 'number') return val;
+                const d = new Date(val);
+                return !isNaN(d.getTime()) ? d.getTime() : Date.now();
+            };
+
+            if (n.created_at || n.createdAt) update.createdAt = getTimestamp(n.created_at || n.createdAt);
+            if (n.updated_at || n.updatedAt) update.updatedAt = getTimestamp(n.updated_at || n.updatedAt);
+
+            return update;
+        };
 
         switch (entity) {
             case 'progress':
@@ -855,10 +976,14 @@ export const useBookStore = create<BookStore>((set, get) => ({
                     const note = mapBackendNote(data);
                     store.addNote(bookId, note, true);
                 } else if (type === 'update' || action === 'update') {
-                    const note = mapBackendNote(data);
-                    store.updateNote(bookId, entityId || note.id, note, true);
+                    const updates = mapBackendNoteUpdate(data);
+                    const updateId = entityId || data.id;
+                    if (updateId) {
+                        store.updateNote(bookId, updateId, updates, true);
+                    }
                 } else if (type === 'delete' || action === 'delete') {
                     store.deleteNote(bookId, entityId, true);
+
                 } else if (type === 'ack') {
                     // Handle ack if needed, usually optimistic update is enough unless we need real ID
                     // Currently addNote adds with temp ID?
@@ -873,7 +998,8 @@ export const useBookStore = create<BookStore>((set, get) => ({
 
             case 'annotation':
                 // Delegate to specialized handler which supports create/update/delete and optimistic merging
-                store.handleAnnotationSync(bookId, type || action, data);
+                // Note: 'action' contains the operation (create/update/delete), 'type' contains message type (sync/ack)
+                store.handleAnnotationSync(bookId, action, data);
                 break;
         }
     },

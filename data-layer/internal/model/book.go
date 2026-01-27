@@ -21,6 +21,7 @@ type Book struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	LastOpenedAt  *time.Time
+	TocJSON       string `json:"toc_json"`
 
 	// Relations
 	User User `gorm:"foreignKey:UserID"`

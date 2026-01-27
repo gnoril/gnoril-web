@@ -210,9 +210,9 @@ func (h *ChatHandler) StreamChat(w http.ResponseWriter, r *http.Request) {
 			refs := make([]map[string]interface{}, len(resp.References))
 			for i, ref := range resp.References {
 				refs[i] = map[string]interface{}{
-					"id":       ref.Id,
-					"score":    ref.Score,
-					"metadata": ref.MetadataJson,
+					"id":            ref.Id,
+					"score":         ref.Score,
+					"metadata_json": ref.MetadataJson,
 				}
 			}
 			data, _ := json.Marshal(map[string]interface{}{"references": refs})

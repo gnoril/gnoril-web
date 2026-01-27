@@ -18,6 +18,7 @@ service DataLayerService {
   rpc GetBook(GetBookRequest) returns (Book);
   rpc ListBooks(ListBooksRequest) returns (ListBooksResponse);
   rpc CreateBook(CreateBookRequest) returns (Book);
+  rpc GetBookTOC(GetBookTOCRequest) returns (GetBookTOCResponse);
   rpc DeleteBook(DeleteBookRequest) returns (google.protobuf.Empty);
   
   // Reading Progress
@@ -30,8 +31,8 @@ service DataLayerService {
   rpc DeleteAnnotation(DeleteAnnotationRequest) returns (google.protobuf.Empty);
 
   // Notes (Standalone)
-  rpc CreateNote(CreateNoteRequest) returns (Note);
   rpc GetNote(GetNoteRequest) returns (Note);
+  rpc CreateNote(CreateNoteRequest) returns (Note);
   rpc ListNotes(ListNotesRequest) returns (ListNotesResponse);
   rpc UpdateNote(UpdateNoteRequest) returns (Note);
   rpc DeleteNote(DeleteNoteRequest) returns (google.protobuf.Empty);
@@ -55,6 +56,7 @@ service DataLayerService {
   rpc CreateProcessingJob(CreateProcessingJobRequest) returns (ProcessingJob);
   rpc GetProcessingJob(GetProcessingJobRequest) returns (ProcessingJob);
   rpc UpdateProcessingJobStatus(UpdateProcessingJobStatusRequest) returns (ProcessingJob);
+  rpc UpdateProcessingJobProgress(UpdateProcessingJobProgressRequest) returns (ProcessingJob);
   rpc ListProcessingJobs(ListProcessingJobsRequest) returns (ListProcessingJobsResponse);
 }
 
@@ -111,10 +113,19 @@ message Book {
   google.protobuf.Timestamp created_at = 10;
   google.protobuf.Timestamp last_opened_at = 11;
   google.protobuf.Timestamp updated_at = 12;
+  string toc_json = 13;
 }
 
 message GetBookRequest {
   string id = 1;
+}
+
+message GetBookTOCRequest {
+  string id = 1;
+}
+
+message GetBookTOCResponse {
+  string toc_json = 1;
 }
 
 message ListBooksRequest {
@@ -138,6 +149,8 @@ message CreateBookRequest {
   string author = 3;
   string file_url = 4;
   string file_type = 5;
+  string cover_image_url = 6;
+  string toc_json = 7;
 }
 
 message DeleteBookRequest {
@@ -397,6 +410,11 @@ message ProcessingJob {
   google.protobuf.Timestamp updated_at = 11;
   int64 tokens_used = 12;
   string cost_breakdown_json = 13; // JSON with activity-level cost breakdown
+  // Progress tracking
+  string current_stage = 14;      // e.g., 'downloading', 'extracting', 'chunking'
+  int32 progress_percent = 15;    // 0-100
+  string progress_message = 16;   // Human-readable status message
+  string cover_image_url = 17;    // Cover image URL from initial upload
 }
 
 message CreateProcessingJobRequest {
@@ -405,6 +423,7 @@ message CreateProcessingJobRequest {
   string file_type = 3;
   string title = 4;
   string author = 5;
+  string cover_image_url = 6;
 }
 
 message GetProcessingJobRequest {
@@ -418,6 +437,13 @@ message UpdateProcessingJobStatusRequest {
   optional string error_message = 4;
   optional int64 tokens_used = 5;
   optional string cost_breakdown_json = 6;
+}
+
+message UpdateProcessingJobProgressRequest {
+  string id = 1;
+  string stage = 2;           // Stage name: 'downloading', 'extracting', etc.
+  int32 progress_percent = 3; // 0-100
+  string message = 4;         // Human-readable message
 }
 
 message ListProcessingJobsRequest {
@@ -464,4 +490,88 @@ message NodeResult {
   string id = 1;
   float score = 2;
   string metadata_json = 3;
+}
+
+// --- Graph Indexing Service (index-layer: write-only) ---
+
+service GraphIndexingService {
+  // Notify C++ to load and index a graph from file path
+  rpc IndexGraph(IndexGraphRequest) returns (IndexGraphResponse);
+}
+
+// --- Graph Search Service (retrieval-layer: read-only) ---
+
+service GraphSearchService {
+  // Search the indexed graph using vector similarity + graph traversal
+  rpc SearchGraph(SearchGraphRequest) returns (SearchGraphResponse);
+  
+  // Retrieve Book TOC (from LMDB)
+  rpc GetBookTOC(GetBookTOCRequest) returns (GetBookTOCResponse);
+
+  // Retrieve Chapter Summaries (from LMDB)
+  rpc GetChapterSummaries(GetChapterSummariesRequest) returns (GetChapterSummariesResponse);
+}
+
+// Request to index a graph from file
+message IndexGraphRequest {
+  string book_id = 1;
+  string user_id = 2;
+  string title = 3;
+  string graph_path = 4;           // Path to _chunks.json (now includes TOC + Summaries)
+  string embeddings_path = 5;      // Path to _chunk_embeddings.npy file
+  int32 total_nodes = 6;
+  int32 total_edges = 7;
+  int32 vector_dimension = 8;      // e.g., 768
+}
+
+// Response after indexing
+message IndexGraphResponse {
+  bool success = 1;
+  int32 nodes_indexed = 2;
+  int32 edges_indexed = 3;
+  string error_message = 4;
+}
+
+// --- Graph Search ---
+
+// Request to search the graph
+message SearchGraphRequest {
+  string book_id = 1;
+  repeated float query_vector = 2;  // Embedding of user's question
+  int32 top_k = 3;                  // Number of initial vector matches (e.g., 5)
+  int32 graph_hops = 4;             // Depth of graph traversal (e.g., 1)
+  string user_id = 5;               // User ID for user-specific GCS paths
+}
+
+// Response with matched nodes and their connections
+message SearchGraphResponse {
+  repeated NodeResult nodes = 1;    // Matched nodes
+  repeated EdgeResult edges = 2;    // Connections between nodes
+}
+
+// A single edge result
+message EdgeResult {
+  string source = 1;                // Source node ID
+  string target = 2;                // Target node ID
+  string relation = 3;              // Relation type (e.g., "Sequence", "contains")
+}
+
+// --- New Messages for Retrieval Layer ---
+
+message GetChapterSummariesRequest {
+  string book_id = 1;
+}
+
+message GetChapterSummariesResponse {
+  repeated ChapterSummary summaries = 1;
+}
+
+message ChapterSummary {
+  string chapter_name = 1;
+  int32 sentence_start = 2;
+  int32 sentence_end = 3;
+  string summary_text = 4;
+  repeated string key_characters = 5;
+  repeated string key_events = 6;
+  int32 id = 7; // Chapter index (0-based or 1-based, consistent with TOC)
 }

@@ -72,6 +72,16 @@ def process_job(job_id):
     channel = create_authenticated_channel(data_layer_addr)
     client = gnoril_pb2_grpc.DataLayerServiceStub(channel)
     
+    def update_progress(stage: str, percent: int, message: str):
+        """Helper to update job progress"""
+        try:
+            client.UpdateProcessingJobProgress(gnoril_pb2.UpdateProcessingJobProgressRequest(
+                id=job_id, stage=stage, progress_percent=percent, message=message
+            ))
+            logger.info(f"Progress: [{stage}] {percent}% - {message}")
+        except Exception as e:
+            logger.warning(f"Failed to update progress: {e}")
+    
     try:
         logger.info(f"Fetching job details for job {job_id}...")
         job = client.GetProcessingJob(gnoril_pb2.GetProcessingJobRequest(id=job_id))
@@ -81,11 +91,13 @@ def process_job(job_id):
         client.UpdateProcessingJobStatus(gnoril_pb2.UpdateProcessingJobStatusRequest(
             id=job_id, status="processing"
         ))
+        update_progress("downloading", 5, "Downloading file...")
 
         # Download file
         try:
             file_path = download_file_if_needed(job.file_url)
             logger.info(f"File ready for processing: {file_path}")
+            update_progress("extracting", 10, "Extracting text...")
         except Exception as e:
             error_msg = f"Failed to download file: {str(e)}"
             logger.error(error_msg)
@@ -107,6 +119,7 @@ def process_job(job_id):
             extracted_text = "Unsupported file type"
 
         # Count tokens and check quota
+        update_progress("counting_tokens", 15, "Counting tokens and checking quota...")
         token_count = 0
         if extracted_text and extracted_text != "Unsupported file type":
             logger.info(f"Extracted text length: {len(extracted_text)} chars")
@@ -136,19 +149,23 @@ def process_job(job_id):
         # --- Enrichment & Chunking ---
         cost_tracker = CostTracker()
         num_chunks = 0
+        skeleton = None
         
         try:
             # 1. Extract sentences with coordinates
+            update_progress("enriching", 25, "Extracting sentences with coordinates...")
             logger.info("Extracting sentences with coordinates...")
             sentences = extract_sentences(file_path)
             logger.info(f"Extracted {len(sentences)} sentences")
             
             # 2. Generate structure/TOC
+            update_progress("structuring", 40, "Generating document structure...")
             logger.info("Generating document structure...")
             skeleton = generate_structure(sentences, file_path, use_llm_fallback=True)
             logger.info(f"Generated TOC with {len(skeleton.toc)} entries")
             
             # 3. Generate chapter summaries
+            update_progress("summarizing", 55, "Generating chapter summaries...")
             logger.info("Generating chapter summaries...")
             chapter_summaries = generate_chapter_summaries(
                 sentences, skeleton.toc, cost_tracker=cost_tracker
@@ -157,10 +174,17 @@ def process_job(job_id):
             
             # 4. Save enriched data
             enriched_path = file_path.rsplit('.', 1)[0] + '_enriched.json'
-            save_enriched_data(sentences, enriched_path, chapters=chapter_summaries)
+            save_enriched_data(
+                sentences, 
+                enriched_path, 
+                chapters=chapter_summaries, 
+                toc=skeleton.toc,
+                metadata={"title": job.title, "author": job.author}
+            )
             logger.info(f"Enriched data saved: {enriched_path}")
             
             # 5. Create chunks and embeddings
+            update_progress("chunking", 70, "Creating chunks and embeddings...")
             logger.info("Creating chunks and embeddings...")
             num_chunks = chunk_document(
                 enriched_json_path=enriched_path,
@@ -174,18 +198,39 @@ def process_job(job_id):
         
         # Create Book Record
         logger.info("Creating Book record in Data Layer...")
+        
+        # Use cover image URL from the job (passed through from initial upload)
+        cover_image_url = job.cover_image_url if job.cover_image_url else ""
+        if cover_image_url:
+            logger.info(f"Using cover URL from job: {cover_image_url}")
+        
+        # Serialize TOC
+        import json
+        from dataclasses import asdict
+        toc_json = "[]"
+        if skeleton and skeleton.toc:
+            try:
+                toc_dicts = [asdict(entry) for entry in skeleton.toc]
+                toc_json = json.dumps(toc_dicts)
+                logger.info(f"Serialized TOC with {len(toc_dicts)} entries")
+            except Exception as e:
+                logger.warning(f"Failed to serialize TOC: {e}")
+
         book = client.CreateBook(gnoril_pb2.CreateBookRequest(
             user_id=job.user_id,
             title=job.title,
             author=job.author,
             file_url=job.file_url,
-            file_type=job.file_type
+            file_type=job.file_type,
+            cover_image_url=cover_image_url,
+            toc_json=toc_json
         ))
         logger.info(f"Book created successfully: {book.id}")
         
         # --- Upload to GCS ---
         gcs_bucket = os.environ.get("GCS_BUCKET_NAME")
         if gcs_bucket and num_chunks > 0:
+            update_progress("uploading", 85, "Uploading artifacts to GCS...")
             from src.gcs_uploader import upload_to_gcs
             
             base_path = file_path.rsplit('.', 1)[0]
@@ -203,15 +248,35 @@ def process_job(job_id):
                          f"uploads/{job.user_id}/{book.id}/{book.id}_enriched.json")
             
             logger.info("GCS upload complete")
+        else:
+             logger.info("GCS disabled, skipping upload (relying on local volume mount)")
         
         # --- Notify Index Layer ---
         index_layer_addr = os.environ.get("INDEX_LAYER_ADDR")
         if index_layer_addr and num_chunks > 0:
+            update_progress("indexing", 95, "Notifying index layer...")
             from src.vector_client import notify_vector_layer
             try:
                 base_path = file_path.rsplit('.', 1)[0]
-                chunks_path = f"gs://{gcs_bucket}/uploads/{job.user_id}/{book.id}/{book.id}`_chunks`.json"
-                embeddings_path = f"gs://{gcs_bucket}/uploads/{job.user_id}/{book.id}/{book.id}_chunk_embeddings.npy"
+                
+                # Determine paths based on environment
+                if gcs_bucket:
+                    chunks_path = f"gs://{gcs_bucket}/uploads/{job.user_id}/{book.id}/{book.id}_chunks.json"
+                    embeddings_path = f"gs://{gcs_bucket}/uploads/{job.user_id}/{book.id}/{book.id}_chunk_embeddings.npy"
+                else:
+                    # Local paths for index-layer (which mounts /app/uploads)
+                    # The file_path is like /app/uploads/<user_id>/<filename>
+                    # We need to construct the relative path that index-layer sees.
+                    # Index layer mounts ./uploads to /app/uploads
+                    # So the path should be absolute: /app/uploads/<user_id>/...
+                    
+                    # Construct paths consistent with how they are saved locally
+                    # Note: We rely on the fact that processor saves files to the same volume mounted by index-layer
+                    # base_path is absolute: /app/uploads/<user_id>/<timestamp>_<filename_no_ext>
+                    chunks_path = base_path + '_chunks.json'
+                    embeddings_path = base_path + '_chunk_embeddings.npy' 
+                    
+                logger.info(f"Notifying index layer with paths: chunks={chunks_path}, embeddings={embeddings_path}")
                 
                 notify_vector_layer(
                     book_id=book.id,
@@ -226,6 +291,7 @@ def process_job(job_id):
                 logger.warning(f"Index Layer notification failed (non-fatal): {e}")
         
         # Complete job
+        update_progress("completed", 100, "Processing complete!")
         update_req = gnoril_pb2.UpdateProcessingJobStatusRequest(
             id=job_id,
             status="completed",

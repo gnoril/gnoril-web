@@ -463,6 +463,7 @@ func (h *UnifiedWSHandler) broadcastAndAck(wsClient *ws.Client, bookID, entity, 
 		Action:   action,
 		EntityID: realID,
 		Data:     data,
+		BookID:   bookID,
 	}
 	syncBytes, _ := json.Marshal(syncMsg)
 	if err := json.Unmarshal(syncBytes, &syncMsg); err != nil {
