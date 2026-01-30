@@ -2,22 +2,32 @@ package main
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-	"github.com/go-chi/cors"
+	"github.com/zitadel/zitadel-go/v3/pkg/zitadel"
 
-	"gnoril/api-gateway/internal/auth"
-	"gnoril/api-gateway/internal/client"
+	"gnoril/api-gateway/auth"
+	"gnoril/api-gateway/chat"
+	"gnoril/api-gateway/file"
+	"gnoril/api-gateway/settings"
+
 	"gnoril/api-gateway/internal/handler"
-	"gnoril/api-gateway/internal/job"
+	"gnoril/api-gateway/internal/middleware"
 	"gnoril/api-gateway/internal/storage"
-	"gnoril/api-gateway/internal/ws"
+	"gnoril/api-gateway/orchestration"
+	"gnoril/api-gateway/settings"
+	"gnoril/api-gateway/ws"
+
+	"gnoril/api-gateway/internal/auth/session_auth"
+	"gnoril/api-gateway/internal/handler"
+	"gnoril/api-gateway/internal/middleware"
+	"gnoril/api-gateway/internal/storage"
+	"gnoril/api-gateway/orchestration"
+	"gnoril/api-gateway/settings"
+	"gnoril/api-gateway/ws"
 )
 
 func main() {
@@ -102,6 +112,7 @@ func main() {
 	settingsHandler := handler.NewSettingsHandler(dlClient)
 
 	authHandler := handler.NewAuthHandler()
+	sessionAuthHandler := handler.NewDirectAuthHandler()
 
 	fileHandler := handler.NewFileHandler(storageProvider)
 
@@ -115,11 +126,53 @@ func main() {
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 
-	// CORS Setup
-	frontendURL := os.Getenv("FRONTEND_URL")
-	if frontendURL == "" {
-		frontendURL = "http://localhost:5173"
+	corsConfig := cors.Options{
+		AllowedOrigins:   allowedOrigins,
+		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token", "Set-Cookie"},
+		ExposedHeaders:   []string{"Link"},
+		AllowCredentials: true,
+		MaxAge:           300,
 	}
+
+	r.Use(cors.Handler(corsConfig))
+
+	slog.Info("Initializing auth system selection")
+	// Feature flag to choose authentication method
+	// USE_DIRECT_AUTH=true: Use Zitadel Session API (new direct auth)
+	// USE_DIRECT_AUTH=false or not set: Use OAuth redirect flow (legacy)
+	// Default: useDirectAuth = true (new system enabled by default)
+	useDirectAuth := os.Getenv("USE_DIRECT_AUTH") == "true"
+
+	slog.Info("USE_DIRECT_AUTH environment variable: %v", useDirectAuth)
+
+	// Feature flag to choose authentication method
+	// USE_DIRECT_AUTH=true: Use Zitadel Session API (new direct auth)
+	// USE_DIRECT_AUTH=false or not set: Use OAuth redirect flow (legacy)
+	// Default: useDirectAuth = true (new system enabled by default)
+	useDirectAuth := os.Getenv("USE_DIRECT_AUTH") == "true"
+
+	slog.Info("USE_DIRECT_AUTH environment variable: %v", useDirectAuth)
+
+	// For both auth methods, we need to register both route sets
+	// Direct auth routes
+	sessionAuthMW := session_auth.NewSessionMiddleware()
+	sessionMW := session_auth.NewSessionMiddleware()
+	r.Use(sessionAuthMW.ValidateSession)
+
+	// OAuth auth routes
+	oauthMW := auth.NewMiddleware()
+
+	// Apply appropriate auth middleware based on feature flag
+	if useDirectAuth {
+		authMiddlewareToUse = &sessionMW.Middleware
+		slog.Info("Using Direct Auth ( Zitadel Session API)")
+	} else {
+		authMiddlewareToUse = oauthMW
+		slog.Info("Using OAuth redirect flow (legacy)")
+	}
+
+	r.Use(cors.Handler(corsConfig))
 
 	authServerURL := os.Getenv("ZITADEL_EXTERNAL_ISSUER")
 	if authServerURL == "" {
@@ -128,23 +181,19 @@ func main() {
 
 	allowedOrigins := []string{frontendURL, authServerURL, "http://localhost:5173", "http://localhost:8085"}
 
-	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   allowedOrigins,
-		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token"},
-		ExposedHeaders:   []string{"Link"},
-		AllowCredentials: true,
-		MaxAge:           300,
-	}))
-
 	// Public Routes
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("OK"))
 	})
 
+	// Auth Routes - uses auth method based on feature flag
 	r.Route("/auth", func(r chi.Router) {
-		authHandler.RegisterRoutes(r)
+		if useDirectAuth {
+			sessionAuthHandler.RegisterRoutes(r)
+		} else {
+			authHandler.RegisterRoutes(r)
+		}
 	})
 
 	// Authenticated Routes
