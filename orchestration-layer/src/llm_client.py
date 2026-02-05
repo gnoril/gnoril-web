@@ -88,3 +88,42 @@ class LLMClient:
         except Exception as e:
              logger.error(f"Error in Gemini chat with tools: {e}")
              raise
+
+    async def stream_chat(self, messages):
+        """
+        Stream chat response from Gemini.
+        Yields text deltas as they arrive.
+        """
+        try:
+            gemini_history = []
+            system_instruction = None
+            last_user_message = ""
+            
+            for msg in messages:
+                role = msg['role']
+                content = msg['content']
+                
+                if role == 'system':
+                    system_instruction = content
+                elif role == 'user':
+                    if msg == messages[-1]:
+                        last_user_message = content
+                    else:
+                        gemini_history.append({'role': 'user', 'parts': [content]})
+                elif role == 'assistant':
+                    gemini_history.append({'role': 'model', 'parts': [content]})
+            
+            model = self.model
+            if system_instruction:
+                model = genai.GenerativeModel(Config.CHAT_MODEL, system_instruction=system_instruction)
+            
+            chat = model.start_chat(history=gemini_history)
+            response = await chat.send_message_async(last_user_message, stream=True)
+            
+            async for chunk in response:
+                if chunk.text:
+                    yield chunk.text
+                    
+        except Exception as e:
+            logger.error(f"Error streaming Gemini chat: {e}")
+            raise

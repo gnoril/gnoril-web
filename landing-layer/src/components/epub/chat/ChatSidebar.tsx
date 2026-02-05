@@ -243,6 +243,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 refs
             };
 
+            // Build the full query with selected text prepended
+            let fullQuery = text;
+            if (segments.length > 0) {
+                const selectedTextBlock = segments.map(s => s.text).join('\n');
+                fullQuery = `[Selected Text from Book]\n${selectedTextBlock}\n[End Selected Text]\n\nQuestion: ${text}`;
+            }
+
             const response = await fetch(apiUrl, {
                 method: 'POST',
                 headers: {
@@ -250,7 +257,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                     'X-RAG-Token': import.meta.env.VITE_RAG_API_TOKEN || (window as any).ENV?.VITE_RAG_API_TOKEN || ''
                 },
                 body: JSON.stringify({
-                    query: text,
+                    query: fullQuery,
                     context: JSON.stringify(contextPayload)
                 })
             });

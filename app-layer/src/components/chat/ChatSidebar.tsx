@@ -230,13 +230,80 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             };
             addLocalMessage(effectiveBookId, activeId!, initialAssistantMsg);
 
+            // Build the full query with all context included
+            let fullQuery = text;
+            const contextBlocks: string[] = [];
+
+            // Add selected text segments
+            if (segments.length > 0) {
+                const selectedTextBlock = segments.map(s => s.text).join('\n');
+                contextBlocks.push(`[Selected Text from Book]\n${selectedTextBlock}\n[End Selected Text]`);
+            }
+
+            // Expand tag references to full content
+            // refs format: { "@ShortText...": "cfiRange", "#ChapterName": "href", "%NoteName": "noteId", "&BookName": "bookId" }
+            if (refs && Object.keys(refs).length > 0) {
+                const expandedRefs: string[] = [];
+
+                for (const [tagText, refValue] of Object.entries(refs)) {
+                    const tagType = tagText.charAt(0);
+
+                    if (tagType === '@') {
+                        // Highlight - find by cfiRange
+                        const highlight = annotations.find(a => a.cfiRange === refValue);
+                        if (highlight && highlight.text) {
+                            expandedRefs.push(`[Referenced Highlight]\n"${highlight.text}"\n[End Highlight]`);
+                        }
+                    } else if (tagType === '#') {
+                        // Chapter - find by href in TOC
+                        const findChapter = (items: TOCItem[]): TOCItem | undefined => {
+                            for (const item of items) {
+                                if (item.href === refValue) return item;
+                                if (item.subitems) {
+                                    const found = findChapter(item.subitems);
+                                    if (found) return found;
+                                }
+                            }
+                            return undefined;
+                        };
+                        const chapter = findChapter(toc);
+                        if (chapter) {
+                            expandedRefs.push(`[Referenced Chapter: ${chapter.label}]`);
+                        }
+                    } else if (tagType === '%') {
+                        // Note - find by id
+                        const note = notes.find(n => n.id === refValue);
+                        if (note) {
+                            expandedRefs.push(`[Referenced Note: ${note.title}]\n${note.content}\n[End Note]`);
+                        }
+                    } else if (tagType === '&') {
+                        // Book - find in availableBooks
+                        const book = availableBooks.find(b => b.id === refValue);
+                        if (book) {
+                            expandedRefs.push(`[Referenced Book: ${book.title}${book.author ? ` by ${book.author}` : ''}]`);
+                        }
+                    }
+                }
+
+                if (expandedRefs.length > 0) {
+                    contextBlocks.push(expandedRefs.join('\n\n'));
+                }
+            }
+
+            // Combine context with query
+            if (contextBlocks.length > 0) {
+                fullQuery = `${contextBlocks.join('\n\n')}\n\nQuestion: ${text}`;
+            }
+
+            console.log('[Chat] Sending message to stream:', { activeId, effectiveBookId, queryLength: fullQuery.length, hasRefs: Object.keys(refs || {}).length > 0 });
+
             // Fetch with streaming (use fetchWithAuth to include credentials)
             const response = await fetchWithAuth('/chat/stream', {
                 method: 'POST',
                 body: JSON.stringify({
                     session_id: activeId,
                     book_id: effectiveBookId,
-                    query: text
+                    query: fullQuery
                 })
             });
 

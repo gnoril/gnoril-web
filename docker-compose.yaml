@@ -1,16 +1,8 @@
 services:
-  # Walkthrough Service
-  walkthrough:
-    build: ./walkthrough
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./walkthrough:/docs
-    restart: always
-
-  # PostgreSQL Database (Data Layer & Zitadel)
+  # Main PostgreSQL Database (Shared by Data Layer)
   postgres:
     image: postgres:15-alpine
+    container_name: postgres
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
@@ -19,35 +11,138 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init-zitadel-db.sh:/docker-entrypoint-initdb.d/init-zitadel-db.sh
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U postgres" ]
       interval: 5s
       timeout: 5s
       retries: 5
-
-  # Zitadel Identity Management
-  zitadel:
-    image: ghcr.io/zitadel/zitadel:latest
-    command: start-from-init --config /zitadel-config.yaml --masterkeyFromEnv --tlsMode disabled
-    volumes:
-      - ./zitadel-config.yaml:/zitadel-config.yaml
-    environment:
-      ZITADEL_MASTERKEY: "a-very-secret-master-key-32chars"
-      ZITADEL_EXTERNALSECURE: false
-      ZITADEL_EXTERNALDOMAIN: zitadel
-      ZITADEL_EXTERNALPORT: 8080
-      ZITADEL_CLIENT_ID: "353458918921338887"
-      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: false
-      ZITADEL_FIRSTINSTANCE_ORG_NAME: Gnoril
-      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: admin
-      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: "Admin123!"
-    ports:
-      - "8084:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
     restart: always
+
+  # PostgreSQL Database for Kratos
+  kratos-postgres:
+    image: postgres:15-alpine
+    container_name: kratos-postgres
+    environment:
+      POSTGRES_USER: kratos
+      POSTGRES_PASSWORD: kratos
+      POSTGRES_DB: kratos
+    ports:
+      - "5433:5432"
+    volumes:
+      - kratos_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U kratos" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: always
+
+  # Ory Kratos Identity Management
+  kratos:
+    build:
+      context: ./kratos
+      dockerfile: Dockerfile
+    image: oryd/kratos:v1.2.0
+    command: serve -c /etc/config/kratos/kratos.yaml --dev --watch-courier
+    container_name: kratos
+    ports:
+      - "4433:4433" # Public API
+      - "4434:4434" # Admin API
+    volumes:
+      - ./kratos/config:/etc/config/kratos
+    environment:
+      DSN: postgres://kratos:kratos@kratos-postgres:5432/kratos?sslmode=disable
+      # Point UI URLs to the App Layer (Port 8091)
+      KRATOS_URLS_SELF_ISSUER: http://localhost:4433/
+      KRATOS_URLS_ADMIN: http://localhost:4434/
+      KRATOS_URLS_LOGIN_UI: http://localhost:8091/login
+      KRATOS_URLS_REGISTRATION_UI: http://localhost:8091/registration
+      KRATOS_URLS_ERROR_UI: http://localhost:8091/error
+      KRATOS_URLS_SETTINGS_UI: http://localhost:8091/settings
+      KRATOS_URLS_VERIFICATION_UI: http://localhost:8091/verification
+      KRATOS_URLS_RECOVERY_UI: http://localhost:8091/recovery
+
+      # Additional Kratos Config
+      KRATOS_DEFAULT_BROWSER_RETURN_URL: http://localhost:8091/
+      KRATOS_URLS_ADMIN_BASE_URL: http://kratos:4434/
+      KRATOS_COURIER_SMTP_CONNECTION_URI: smtp://mailpit:1025
+      KRATOS_COURIER_FROM_ADDRESS: no-reply@gnoril.com
+      KRATOS_COURIER_FROM_NAME: "Gnoril Identity"
+      KRATOS_COURIER_USERNAME: ""
+      KRATOS_COURIER_PASSWORD: ""
+      KRATOS_SECRETS_COOKIE: "super-secret-secret-that-is-32-bytes-long"
+      KRATOS_CORS_ALLOWED_ORIGINS: http://localhost:8091,http://localhost:8085,http://localhost:50053,http://localhost:4433
+      KRATOS_SELFSERVICE_METHODS_LINK_ENABLED: "true"
+      KRATOS_SELFSERVICE_FLOWS_VERIFICATION_ENABLED: "true"
+
+      # OIDC Provider Credentials
+      KRATOS_OIDC_GOOGLE_CLIENT_ID: "543540158764-cdk7jpifre6hkctet92o35731kk902g9.apps.googleusercontent.com"
+      KRATOS_OIDC_GOOGLE_CLIENT_SECRET: "REDACTED"
+      
+      KRATOS_OIDC_GITHUB_CLIENT_ID: "Ov23liYyibdTDfHt23Bj"
+      KRATOS_OIDC_GITHUB_CLIENT_SECRET: "REDACTED"
+      
+      KRATOS_OIDC_MICROSOFT_CLIENT_ID: "03ab2c40-de4c-468b-87c8-4bd8f570a9f0"
+      KRATOS_OIDC_MICROSOFT_CLIENT_SECRET: "REDACTED"
+      KRATOS_OIDC_MICROSOFT_TENANT_ID: "common"
+    depends_on:
+      - kratos-postgres
+    restart: always
+
+  # Ory Kratos Admin Instance (Internal API Only)
+  kratos-admin:
+    image: oryd/kratos:v1.2.0
+    command: serve -c /etc/config/kratos/kratos.yaml --dev
+    container_name: kratos-admin
+    ports:
+      - "7443:4433" # Public API (Internal port 4433)
+      - "7444:4434" # Admin API (Internal port 4434)
+    volumes:
+      - ./kratos/config:/etc/config/kratos:ro
+    environment:
+      # Point to same database
+      DSN: postgres://kratos:kratos@kratos-postgres:5432/kratos?sslmode=disable
+      # Use shared cookie secret for session compatibility
+      KRATOS_SECRETS_COOKIE: "super-secret-secret-that-is-32-bytes-long"
+      # URLs for admin instance
+      KRATOS_URLS_SELF_ISSUER: http://localhost:7443/
+      KRATOS_URLS_ADMIN: http://localhost:7444/
+      KRATOS_DEFAULT_BROWSER_RETURN_URL: http://localhost:7443/
+      KRATOS_URLS_ADMIN_BASE_URL: http://kratos-admin:4434/
+      KRATOS_URLS_LOGIN_UI: http://localhost:8091/login
+      KRATOS_URLS_REGISTRATION_UI: http://localhost:8091/registration
+      KRATOS_URLS_ERROR_UI: http://localhost:8091/error
+      KRATOS_URLS_SETTINGS_UI: http://localhost:8091/settings
+      KRATOS_URLS_VERIFICATION_UI: http://localhost:8091/verification
+      KRATOS_URLS_RECOVERY_UI: http://localhost:8091/recovery
+      KRATOS_COURIER_SMTP_CONNECTION_URI: smtp://mailpit:1025
+      KRATOS_COURIER_FROM_ADDRESS: no-reply@gnoril.com
+      KRATOS_COURIER_FROM_NAME: "Gnoril Identity"
+      # Disable self-service flows for admin instance (users should use main kratos on port 4433)
+      KRATOS_SELFSERVICE_FLOWS_REGISTRATION_ENABLED: "false"
+      KRATOS_SELFSERVICE_FLOWS_LOGIN_ENABLED: "false"
+      KRATOS_SELFSERVICE_FLOWS_SETTINGS_ENABLED: "false"
+      KRATOS_SELFSERVICE_FLOWS_RECOVERY_ENABLED: "false"
+      KRATOS_SELFSERVICE_FLOWS_VERIFICATION_ENABLED: "false"
+      # Keep OIDC enabled for callback handling
+      KRATOS_SELFSERVICE_METHODS_OIDC_ENABLED: "true"
+      KRATOS_SELFSERVICE_METHODS_PASSWORD_ENABLED: "false"
+      KRATOS_SELFSERVICE_METHODS_LINK_ENABLED: "false"
+      # OIDC Provider Credentials (needed for callback validation)
+      KRATOS_OIDC_GOOGLE_CLIENT_ID: "543540158764-cdk7jpifre6hkctet92o35731kk902g9.apps.googleusercontent.com"
+      KRATOS_OIDC_GOOGLE_CLIENT_SECRET: "REDACTED"
+      KRATOS_OIDC_GITHUB_CLIENT_ID: "Ov23liYyibdTDfHt23Bj"
+      KRATOS_OIDC_GITHUB_CLIENT_SECRET: "REDACTED"
+      KRATOS_OIDC_MICROSOFT_CLIENT_ID: "03ab2c40-de4c-468b-87c8-4bd8f570a9f0"
+      KRATOS_OIDC_MICROSOFT_CLIENT_SECRET: "REDACTED"
+      KRATOS_OIDC_MICROSOFT_TENANT_ID: "common"
+      # CORS for internal services
+      KRATOS_CORS_ALLOWED_ORIGINS: http://localhost:8085,http://localhost:50053
+    depends_on:
+      - kratos-postgres
+    restart: always
+
+  
 
   # Data Layer (Go gRPC Service)
   data-layer:
@@ -65,71 +160,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    restart: always
-
-  # API Gateway (Go REST Service with Auth)
-  api-gateway:
-    build:
-      context: .
-      dockerfile: ./api-gateway/Dockerfile
-    ports:
-      - "8085:8085"
-    environment:
-      PORT: 8085
-      DATA_LAYER_ADDR: data-layer:50051
-      DATA_LAYER_INSECURE: "true"
-      ZITADEL_DOMAIN: zitadel
-      ZITADEL_INSECURE: "true"
-      ZITADEL_PORT: "8080"
-      ZITADEL_ISSUER: http://zitadel:8080
-      ZITADEL_EXTERNAL_ISSUER: http://zitadel:8084
-      ZITADEL_CLIENT_ID: "353458918921338887"
-      ZITADEL_PROJECT_ID: "353458623441010695"
-      ZITADEL_KEY_PATH: "/app/zitadel-key.json"
-      INGESTION_LAYER_URL: "http://ingestion-layer:8080"
-      ORCHESTRATION_LAYER_ADDR: "orchestration-layer:50053"
-      ORCHESTRATION_LAYER_INSECURE: "true"
-      FRONTEND_URL: "http://localhost:8091"
-    volumes:
-      - ./api-gateway/internal/auth/353466493129719816.json:/app/zitadel-key.json
-      - ./uploads:/app/uploads
-    depends_on:
-      - data-layer
-      - zitadel
-      - orchestration-layer
-      - ingestion-layer
-    restart: always
-
-  # Ingestion Layer (Python Hybrid Service)
-  ingestion-layer:
-    build:
-      context: ./ingestion-layer
-      dockerfile: Dockerfile
-    ports:
-      - "8086:8080"
-    env_file:
-      - ./ingestion-layer/.env
-    environment:
-      DATA_LAYER_ADDR: data-layer:50051
-      INDEX_LAYER_ADDR: index-layer:50052
-      PORT: 8080
-      PYTHONUNBUFFERED: "1"
-    volumes:
-      - ./uploads:/app/uploads
-    depends_on:
-      - data-layer
-      - index-layer
-    restart: always
-
-  # Mailpit (Local SMTP for development)
-  mailpit:
-    image: axllent/mailpit:latest
-    ports:
-      - "8025:8025" # Web UI
-      - "1025:1025" # SMTP
-    environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: 1
-      MP_SMTP_AUTH_ALLOW_INSECURE: 1
     restart: always
 
   # Index Layer (C++ Graph Indexing)
@@ -157,8 +187,29 @@ services:
       PORT: "50053"
       DATA_DIR: /app/data
     volumes:
-      - cpp_index_data:/app/data:ro # Read-only access to shared indexes
+      - cpp_index_data:/app/data:ro
     depends_on:
+      - index-layer
+    restart: always
+
+  # Ingestion Layer (Python Hybrid Service)
+  ingestion-layer:
+    build:
+      context: ./ingestion-layer
+      dockerfile: Dockerfile
+    ports:
+      - "8086:8080"
+    env_file:
+      - ./ingestion-layer/.env
+    environment:
+      DATA_LAYER_ADDR: data-layer:50051
+      INDEX_LAYER_ADDR: index-layer:50052
+      PORT: 8080
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      - data-layer
       - index-layer
     restart: always
 
@@ -187,6 +238,35 @@ services:
       - data-layer
     restart: always
 
+  # API Gateway (Go REST Service with Auth)
+  api-gateway:
+    build:
+      context: .
+      dockerfile: ./api-gateway/Dockerfile
+    ports:
+      - "8085:8085"
+    environment:
+      PORT: 8085
+      DATA_LAYER_ADDR: data-layer:50051
+      DATA_LAYER_INSECURE: "true"
+      # Kratos Configuration
+      KRATOS_ADMIN_URL: http://kratos-admin:4434
+      KRATOS_PUBLIC_URL: http://kratos:4433
+      KRATOS_INSECURE: "true"
+      # Layer Connections
+      INGESTION_LAYER_URL: "http://ingestion-layer:8080"
+      ORCHESTRATION_LAYER_ADDR: "orchestration-layer:50053"
+      ORCHESTRATION_LAYER_INSECURE: "true"
+      FRONTEND_URL: "http://localhost:8091"
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      - data-layer
+      - kratos
+      - orchestration-layer
+      - ingestion-layer
+    restart: always
+
   # App Layer (Frontend/Core App)
   app-layer:
     build: ./app-layer
@@ -196,6 +276,7 @@ services:
       - ./uploads:/app/uploads:ro
     environment:
       - VITE_API_BASE_URL=/api
+      - API_GATEWAY_HOST=api-gateway
     depends_on:
       - api-gateway
     restart: always
@@ -213,7 +294,32 @@ services:
       - api-gateway
     restart: always
 
+  # Walkthrough Service
+  walkthrough:
+    build: ./walkthrough
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./walkthrough:/docs
+    restart: always
+
+  # Mailpit (Local SMTP for development)
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025" # Web UI
+      - "1025:1025" # SMTP
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+      # Disable TLS for local development
+      MP_SMTP_REQUIRE_STARTTLS: "false"
+    volumes:
+      - ./mailpit-certs:/certs:ro
+    restart: always
+
 volumes:
   postgres_data:
+  kratos_postgres_data:
   cpp_index_data:
   ai_model_cache:

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useAuthStore } from '@/stores/authStore';
+import { useAuthStore } from '@/stores/kratosAuthStore';
 import { LogOut, User } from 'lucide-react';
 import './UserMenu.css';
 

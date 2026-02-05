@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { API_BASE_URL } from '@/stores/authStore';
+import { API_BASE_URL } from '@/stores/kratosAuthStore';
 
 export interface WSMessage {
     type: 'create' | 'update' | 'delete' | 'ack' | 'sync' | 'error';
@@ -38,8 +38,7 @@ export function useUnifiedSync({ onSync, onAck, enabled = true }: UseUnifiedSync
     }, [onSync, onAck]);
 
     const connect = useCallback(() => {
-        const token = localStorage.getItem('access_token');
-        if (!enabled || !token) return;
+        if (!enabled) return;
 
         // Close existing connection securely
         if (wsRef.current) {
@@ -49,7 +48,8 @@ export function useUnifiedSync({ onSync, onAck, enabled = true }: UseUnifiedSync
         }
 
         // Global connection, no book_id param
-        const wsUrl = `${WS_BASE_URL}/ws/sync?token=${encodeURIComponent(token)}`;
+        // With cookie-based auth, browser sends HttpOnly cookies automatically
+        const wsUrl = `${WS_BASE_URL}/ws/sync`;
 
         // Create WebSocket
         const ws = new WebSocket(wsUrl);
