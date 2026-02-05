@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { fetchBooks, uploadFile, createBook, deleteBook, fetchProcessingJobs, type ProcessingJob } from '@/services/api';
 import { useBookStore, type Note, type Annotation } from '@/stores/bookStore';
-import { useAuthStore } from '@/stores/authStore';
+import { useAuthStore } from '@/stores/kratosAuthStore';
 import {
     FiBook,
     FiTrash2,

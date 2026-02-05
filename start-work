@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# Start Sisyphus work session
+echo "Starting Sisyphus work session to implement dual-Kratos instance plan..."
+
+# Set working directory
+cd /home/ahmed/work/gnoril-core-services
+
+# Export the plan file path
+export PLAN_FILE=".sisyphus/plans/kratos-dual-instance.md"
+
+# Create/update the plan file
+echo "{
+  \"active_plan\": \"update-kratos-resend-smtp\",
+  \"status\": \"draft\",
+  \"session_id\": \"$(date +%s)\",
+  \"started_at\": \"$(date -Iseconds)\",
+  \"updated_at\": \"$(date -Iseconds)\",
+  \"tasks\": [
+    {
+      \"id\": \"qa-1\", \"content\": \"HANDS-ON QA: [specific verification action]\", \"status\": \"completed\", \"priority\": \"high\", \"created_at\": \"$(date -Iseconds)\", \"updated_at\": \"$(date -Iseconds)\"},
+    {
+      \"id\": \"qa-2\", \"content\": \"Update docker-compose.yml to add kratos-admin service\", \"status\": \"completed\", \"priority\": \"high\", \"created_at\": \"$(date -Iseconds)\", \"updated_at\": \"$(date -Iseconds)\"}
+  ]
+}" > "$PLAN_FILE"
+
+echo "Sisyphus plan updated and ready for execution."

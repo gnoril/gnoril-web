@@ -1,33 +1,32 @@
 import { Routes, Route } from 'react-router-dom';
-import { Library, BookReader } from './pages';
+import { Library, BookReader, LoginPage, SignupPage, VerificationPage, ForgotPasswordPage } from './pages';
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ProtectedRoute, AuthCallback } from '@/components/auth';
+import { ProtectedRoute, AuthCallback, AuthErrorBoundary } from '@/components/auth';
 import './App.css';
 
 import { useEffect } from 'react';
-import { useAuthStore } from '@/stores/authStore';
+import { useAuthStore } from '@/stores/kratosAuthStore';
 import { UnifiedSyncProvider } from '@/contexts/UnifiedSyncContext';
 
+// BroadcastChannel for cross-tab logout synchronization
+const authChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('gnoril_auth') : null;
+
 function App() {
-  const checkAuth = useAuthStore(state => state.checkAuth);
-  const loginUrl = useAuthStore(state => state.loginUrl);
+  const { checkAuth } = useAuthStore();
 
   useEffect(() => {
-    // 1. Check for logout intent (from "Logout" flow)
-    const logoutIntent = sessionStorage.getItem('gnoril_logout_intent');
-
-    if (logoutIntent === 'force_login') {
-      // Clear the intent
-      sessionStorage.removeItem('gnoril_logout_intent');
-
-      // Navigate to the API login endpoint with forced prompt
-      // Use full URL to api-gateway, not relative path
-      window.location.href = `${loginUrl}?prompt=login`;
-      return;
-    }
-
-    // 2. Initialize auth state on app load
+    // Initialize auth state on app load
     checkAuth();
+
+    // Listen for cross-tab logout events
+    authChannel?.addEventListener('message', (event) => {
+      if (event.data?.type === 'logout') {
+        console.log('[App] Received logout event from another tab');
+        // Clear local auth state and redirect to login
+        useAuthStore.setState({ user: null, isLoading: false, isInitialized: true });
+        window.location.replace('/login');
+      }
+    });
 
     // Clear dark mode initially (handled by pages)
     document.documentElement.classList.remove('dark');
@@ -39,8 +38,25 @@ function App() {
   return (
     <TooltipProvider>
       <div className="app-container">
-        <UnifiedSyncProvider>
-          <Routes>
+        <AuthErrorBoundary>
+          <UnifiedSyncProvider>
+            <Routes>
+            {/* Login Route - Redirects to dashboard if already authenticated */}
+            <Route path="/login" element={
+                <ProtectedRoute redirectIfAuthenticated redirectTo="/">
+                    <LoginPage />
+                </ProtectedRoute>
+            } />
+
+            {/* Signup Route - Direct Auth */}
+            <Route path="/signup" element={<SignupPage />} />
+
+            {/* Verification Route - Public but requires code */}
+            <Route path="/verification" element={<VerificationPage />} />
+
+            {/* Forgot Password Route - Direct Auth */}
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+
             {/* Auth Callback Route */}
             <Route path="/auth/token" element={<AuthCallback />} />
 
@@ -109,8 +125,9 @@ function App() {
                 </ProtectedRoute>
               }
             />
-          </Routes>
-        </UnifiedSyncProvider>
+            </Routes>
+          </UnifiedSyncProvider>
+        </AuthErrorBoundary>
       </div>
     </TooltipProvider>
   );

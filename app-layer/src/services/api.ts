@@ -1,4 +1,4 @@
-import { fetchWithAuth } from '@/stores/authStore';
+import { fetchWithAuth } from '@/stores/kratosAuthStore';
 
 // Re-export fetchWithAuth for convenience
 export { fetchWithAuth };

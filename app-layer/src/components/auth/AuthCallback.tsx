@@ -1,56 +1,75 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuthStore } from '@/stores/authStore';
+import { useEffect, useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '@/stores/kratosAuthStore';
 import { LoadingScreen } from './LoadingScreen';
 
 export function AuthCallback() {
-    const [searchParams] = useSearchParams();
     const navigate = useNavigate();
-    const setToken = useAuthStore(state => state.setToken);
+    const checkAuth = useAuthStore(state => state.checkAuth);
     const [status, setStatus] = useState<string>("Initializing...");
     const [error, setError] = useState<string | null>(null);
+    const retryCountRef = useRef<number>(0);
+    const MAX_RETRIES = 5;
 
     useEffect(() => {
-        const accessToken = searchParams.get('access_token');
-        const refreshToken = searchParams.get('refresh_token');
-        const idToken = searchParams.get('id_token') || undefined;
-        const expiresIn = searchParams.get('expires_in');
+        let mounted = true;
+        let timeoutId: NodeJS.Timeout;
 
-        if (accessToken) {
-            setStatus("Logging in...");
+        const checkAndRedirect = async () => {
+            setStatus("Checking authentication...");
 
             try {
-                // Save tokens
-                setToken(
-                    accessToken,
-                    refreshToken || undefined,
-                    expiresIn ? parseInt(expiresIn, 10) : undefined,
-                    idToken
-                );
+                await checkAuth();
 
-                // Short delay to ensure state updates propagate
-                setTimeout(() => {
+                // Wait for state to update
+                await new Promise(resolve => setTimeout(resolve, 100));
+
+                if (!mounted) return;
+
+                const isAuthed = useAuthStore.getState().user !== null;
+                console.log(`[AuthCallback] User authenticated:`, isAuthed);
+
+                if (isAuthed) {
+                    console.log('[AuthCallback] SUCCESS! User is logged in');
                     navigate('/dashboard', { replace: true });
-                }, 500);
-
-            } catch (e: any) {
-                console.error("Error saving token", e);
-                setError(e.message || "Failed to save token");
+                } else {
+                    retryCountRef.current += 1;
+                    if (retryCountRef.current >= MAX_RETRIES) {
+                        console.log('[AuthCallback] Max retries reached, redirecting to login');
+                        setError('Authentication failed. Redirecting to login...');
+                        setTimeout(() => {
+                            if (mounted) {
+                                navigate('/login', { replace: true });
+                            }
+                        }, 1500);
+                    } else {
+                        console.log(`[AuthCallback] Retry ${retryCountRef.current}/${MAX_RETRIES}`);
+                        timeoutId = setTimeout(checkAndRedirect, 1000);
+                    }
+                }
+            } catch (error) {
+                if (mounted) {
+                    console.error('[AuthCallback] Authentication failed:', error);
+                    setError('Authentication failed. Please try again.');
+                }
             }
-        } else {
-            setError("No access token found in URL");
-        }
-    }, [searchParams, setToken, navigate]);
+        };
+
+        checkAndRedirect();
+
+        return () => {
+            mounted = false;
+            clearTimeout(timeoutId);
+        };
+    }, [checkAuth, navigate]);
 
     if (error) {
         return (
             <div className="flex flex-col items-center justify-center h-screen space-y-4 p-8 bg-red-50 text-red-900">
                 <h1 className="text-2xl font-bold">Authentication Error</h1>
                 <p>{error}</p>
-                <div className="bg-white p-4 rounded border text-xs overflow-auto max-w-lg">
-                    <p>URL Params: {searchParams.toString()}</p>
-                </div>
-                <button onClick={() => navigate('/auth/login')} className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700">
+                
+                <button onClick={() => navigate('/login')} className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700">
                     Back to Login
                 </button>
             </div>

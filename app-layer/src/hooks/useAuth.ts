@@ -1,4 +1,4 @@
-import { useAuthStore } from '@/stores/authStore';
+import { useAuthStore } from '@/stores/kratosAuthStore';
 
 /**
  * Hook for accessing authentication state and actions
@@ -10,7 +10,7 @@ export function useAuth() {
     const error = useAuthStore(state => state.error);
     const checkAuth = useAuthStore(state => state.checkAuth);
     const logout = useAuthStore(state => state.logout);
-    const refreshToken = useAuthStore(state => state.refreshToken);
+    
     const clearError = useAuthStore(state => state.clearError);
     const loginUrl = useAuthStore(state => state.loginUrl);
 
@@ -25,7 +25,6 @@ export function useAuth() {
         // Actions
         checkAuth,
         logout,
-        refreshToken,
         clearError,
 
         // URLs

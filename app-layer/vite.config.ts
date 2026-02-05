@@ -19,16 +19,16 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/auth': { target: 'http://localhost:8085', changeOrigin: true },
-      '/users': { target: 'http://localhost:8085', changeOrigin: true },
-      '/books': { target: 'http://localhost:8085', changeOrigin: true },
-      '/settings': { target: 'http://localhost:8085', changeOrigin: true },
-      '/oauth': { target: 'http://localhost:8085', changeOrigin: true },
-      '/upload': { target: 'http://localhost:8085', changeOrigin: true },
-      '/uploads': { target: 'http://localhost:8085', changeOrigin: true },
-      '/notes': { target: 'http://localhost:8085', changeOrigin: true },
-      '/annotations': { target: 'http://localhost:8085', changeOrigin: true },
-      '/chat': { target: 'http://localhost:8085', changeOrigin: true },
+      '/auth': { target: 'http://127.0.0.1:8085', changeOrigin: true },
+      '/users': { target: 'http://127.0.0.1:8085', changeOrigin: true },
+      '/books': { target: 'http://127.0.0.1:8085', changeOrigin: true },
+      '/settings': { target: 'http://127.0.0.1:8085', changeOrigin: true },
+      '/oauth': { target: 'http://127.0.0.1:8085', changeOrigin: true },
+      '/upload': { target: 'http://127.0.0.1:8085', changeOrigin: true },
+      '/uploads': { target: 'http://127.0.0.1:8085', changeOrigin: true },
+      '/notes': { target: 'http://127.0.0.1:8085', changeOrigin: true },
+      '/annotations': { target: 'http://127.0.0.1:8085', changeOrigin: true },
+      '/chat': { target: 'http://127.0.0.1:8085', changeOrigin: true },
     }
   }
 })
