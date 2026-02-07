@@ -1,0 +1,75 @@
+name: Build and Deploy Index Layer
+
+on:
+  push:
+    branches:
+      - main
+      - staging
+    paths:
+      - 'index-layer/**'
+      - '.github/workflows/deploy-index-layer.yaml'
+  pull_request:
+    branches:
+      - main
+      - staging
+    paths:
+      - 'index-layer/**'
+      - '.github/workflows/deploy-index-layer.yaml'
+  workflow_dispatch:
+
+env:
+  PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  REGION: asia-south2
+  REPO_NAME: gnoril
+  SERVICE_NAME: index-layer
+  # Service Account email
+  SERVICE_ACCOUNT_EMAIL: github-actions-deployer@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com
+  # Workload Identity Provider
+  WORKLOAD_IDENTITY_PROVIDER: projects/543540158764/locations/global/workloadIdentityPools/github/providers/gnoril-core-services
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: 'read'
+      id-token: 'write' # Required for Workload Identity Federation
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set Environment Variables
+        run: |
+          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            echo "IMAGE_TAG=latest" >> $GITHUB_ENV
+            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-prod" >> $GITHUB_ENV
+          else
+            echo "IMAGE_TAG=staging" >> $GITHUB_ENV
+            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-staging" >> $GITHUB_ENV
+          fi
+
+      # AUTHENTICATION: Uses Workload Identity Federation
+      - name: Google Auth
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.SERVICE_ACCOUNT_EMAIL }}
+
+      - name: Configure Docker
+        run: gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev
+
+      - name: Build Docker Image
+        run: |
+          docker build \
+            -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
+            -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ env.IMAGE_TAG }} \
+            ./index-layer
+
+      - name: Push Docker Image
+        run: |
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ env.IMAGE_TAG }}
+
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ env.IMAGE_TAG }}
+

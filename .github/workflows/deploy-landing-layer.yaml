@@ -10,6 +10,13 @@ on:
     paths:
       - 'landing-layer/**'
       - '.github/workflows/deploy-landing-layer.yaml'
+  pull_request:
+    branches:
+      - main
+      - staging
+    paths:
+      - 'landing-layer/**'
+      - '.github/workflows/deploy-landing-layer.yaml'
   workflow_dispatch:
 
 env:
@@ -33,6 +40,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Set Environment Variables
+        run: |
+          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            echo "IMAGE_TAG=latest" >> $GITHUB_ENV
+            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-prod" >> $GITHUB_ENV
+          else
+            echo "IMAGE_TAG=staging" >> $GITHUB_ENV
+            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-staging" >> $GITHUB_ENV
+          fi
+
       # AUTHENTICATION: Updated to use Workload Identity Federation
       - name: Google Auth
         id: auth
@@ -48,12 +65,12 @@ jobs:
         run: |
           docker build \
             -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
-            -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest \
+            -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ env.IMAGE_TAG }} \
             ./landing-layer
 
 
       - name: Push Docker Image
         run: |
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
-          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ env.IMAGE_TAG }}
 

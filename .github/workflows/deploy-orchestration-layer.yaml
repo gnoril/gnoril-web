@@ -4,6 +4,14 @@ name: Build and Deploy Orchestration Layer
 on:
   push:
     branches:
+      - main
+      - staging
+    paths:
+      - 'orchestration-layer/**'
+      - '.github/workflows/deploy-orchestration-layer.yaml'
+  pull_request:
+    branches:
+      - main
       - staging
     paths:
       - 'orchestration-layer/**'
@@ -14,7 +22,7 @@ env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: asia-south2
   REPO_NAME: gnoril
-  SERVICE_NAME: orchestration-layer-staging
+  SERVICE_NAME: orchestration-layer
   SERVICE_ACCOUNT_EMAIL: github-actions-deployer@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com
   WORKLOAD_IDENTITY_PROVIDER: projects/543540158764/locations/global/workloadIdentityPools/github/providers/gnoril-core-services
 
@@ -28,6 +36,16 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Set Environment Variables
+        run: |
+          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            echo "IMAGE_TAG=latest" >> $GITHUB_ENV
+            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-prod" >> $GITHUB_ENV
+          else
+            echo "IMAGE_TAG=staging" >> $GITHUB_ENV
+            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-staging" >> $GITHUB_ENV
+          fi
 
       - name: Google Auth
         id: auth
@@ -43,28 +61,12 @@ jobs:
         run: |
           docker build \
             -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:${{ github.sha }} \
-            -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:staging \
+            -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:${{ env.IMAGE_TAG }} \
             ./orchestration-layer
 
       - name: Push Docker Image
         run: |
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:${{ github.sha }}
-          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:staging
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:${{ env.IMAGE_TAG }}
 
-      - name: Deploy to Cloud Run
-        run: |
-          gcloud run deploy ${{ env.SERVICE_NAME }} \
-            --image=${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:staging \
-            --region=${{ env.REGION }} \
-            --service-account=${{ env.SERVICE_ACCOUNT_EMAIL }} \
-            --set-env-vars="DATA_LAYER_ADDR=${{ secrets.STAGING_DATA_LAYER_ADDR }},\
-INDEX_LAYER_ADDR=${{ secrets.STAGING_INDEX_LAYER_ADDR }},\
-RETRIEVAL_LAYER_ADDR=${{ secrets.STAGING_RETRIEVAL_LAYER_ADDR }},\
-GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }},\
-PORT=8080" \
-            --cpu=1 \
-            --memory=2Gi \
-            --timeout=300 \
-            --max-instances=5 \
-            --use-http2 \
-            --no-allow-unauthenticated
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/orchestration-layer:${{ env.IMAGE_TAG }}
