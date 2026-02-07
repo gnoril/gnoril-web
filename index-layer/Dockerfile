@@ -1,45 +1,32 @@
-# Stage 1: Build
-# Use pre-built base image with all dependencies
-FROM cpp-base:latest AS builder
+FROM python:3.11-slim
 
-ENV DEBIAN_FRONTEND=noninteractive
-ENV VCPKG_ROOT=/opt/vcpkg
-ENV PATH="${VCPKG_ROOT}:${PATH}"
-
-# Copy source
 WORKDIR /app
-COPY CMakeLists.txt .
-COPY protos/ protos/
-COPY src/ src/
-COPY include/ include/
 
-# Build with GCS enabled for production
-# Dependencies are already installed in /opt/vcpkg
-RUN cmake -B build -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_TOOLCHAIN_FILE=${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake \
-    -DCMAKE_CXX_FLAGS="-I/opt/fp16/include -I/opt/simsimd/include" \
-    -DUSE_GCS=ON && \
-    cmake --build build --parallel
-
-# Stage 2: Runtime
-FROM ubuntu:24.04
-
-RUN apt-get update && apt-get install -y \
-    liblmdb0 \
-    libssl3 \
-    ca-certificates \
+# Install system dependencies for building
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    g++ \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
+# Copy requirements and install Python dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy binary
-COPY --from=builder /app/build/vector_layer /app/vector_layer
+# Copy proto files and generate Python code
+COPY protos/ /app/protos/
+COPY generate_protos.sh .
+RUN chmod +x generate_protos.sh && ./generate_protos.sh
+
+# Copy source code
+COPY src/ /app/src/
 
 # Create data directories
 RUN mkdir -p /app/data/index /app/data/lmdb
 
-ENV GRPC_PORT=50052
-EXPOSE 50052
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app/src
 
-CMD ["/app/vector_layer"]
+# Default ports
+EXPOSE 50052 50053
+
+CMD ["python", "src/main.py"]

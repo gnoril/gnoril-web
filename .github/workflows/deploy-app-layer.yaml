@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - main
+      - staging
+    paths:
+      - 'app-layer/**'
+      - '.github/workflows/deploy-app-layer.yaml'
+  pull_request:
+    branches:
+      - main
+      - staging
     paths:
       - 'app-layer/**'
       - '.github/workflows/deploy-app-layer.yaml'
@@ -12,7 +20,7 @@ on:
 env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: asia-south2
-  REPO_NAME: dev-auth
+  REPO_NAME: gnoril
   SERVICE_NAME: app-layer
   # The Service Account email
   SERVICE_ACCOUNT_EMAIL: github-actions-deployer@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com
@@ -30,6 +38,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Set Environment Variables
+        run: |
+          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            echo "IMAGE_TAG=latest" >> $GITHUB_ENV
+            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-prod" >> $GITHUB_ENV
+          else
+            echo "IMAGE_TAG=staging" >> $GITHUB_ENV
+            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-staging" >> $GITHUB_ENV
+          fi
+
       - name: Google Auth
         id: auth
         uses: google-github-actions/auth@v2
@@ -46,10 +64,12 @@ jobs:
         run: |
           docker build \
             -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
-            -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest \
+            -t ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ env.IMAGE_TAG }} \
             ./app-layer
 
       - name: Push Docker Image
         run: |
           docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
-          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:latest
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ env.IMAGE_TAG }}
+
+          docker push ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ env.IMAGE_TAG }}

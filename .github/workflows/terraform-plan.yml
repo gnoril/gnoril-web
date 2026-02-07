@@ -1,0 +1,43 @@
+name: "Terraform Plan"
+
+on:
+  pull_request:
+    paths:
+      - 'deployment-layer/**'
+
+jobs:
+  plan:
+    name: "Plan"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+
+    strategy:
+      matrix:
+        include:
+          - environment: "staging"
+            path: "environments/staging"
+          - environment: "prod-asia"
+            path: "environments/prod/asia"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: "${{ secrets.WIF_PROVIDER }}"
+          service_account: "${{ secrets.WIF_SERVICE_ACCOUNT }}"
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        working-directory: deployment-layer/${{ matrix.path }}
+        run: terraform init
+
+      - name: Terraform Plan
+        working-directory: deployment-layer/${{ matrix.path }}
+        run: terraform plan -var="project_id=${{ secrets.GCP_PROJECT_ID }}"

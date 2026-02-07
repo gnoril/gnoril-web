@@ -6,6 +6,15 @@ export function LoginPage() {
     const navigate = useNavigate();
     const { user, isInitialized, checkAuth } = useAuthStore();
 
+    // Clear logout intent flag when login page loads - user wants to log in again
+    useEffect(() => {
+        const wasLogoutIntent = sessionStorage.getItem('gnoril_logout_intent');
+        if (wasLogoutIntent) {
+            console.log('[LoginPage] Clearing logout intent flag for fresh login');
+            sessionStorage.removeItem('gnoril_logout_intent');
+        }
+    }, []);
+
     console.log('[LoginPage] Rendering..., user:', user?.email, 'isInitialized:', isInitialized);
 
     // Redirect to dashboard if already authenticated

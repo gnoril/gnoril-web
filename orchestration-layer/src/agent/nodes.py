@@ -27,18 +27,41 @@ async def agent_node(state: AgentState) -> AgentState:
     
     llm = LLMClient()
     
-    # Construct messages
-    messages = list(state["chat_history"])
-    messages.append({"role": "user", "content": state["user_query"]})
+    # System prompt that instructs the agent to use tools
+    system_prompt = """You are a reading assistant helping users with questions about a book they are reading.
+
+IMPORTANT: You have access to the following tools to help answer questions:
+1. search_book_content(query) - Search the book's content for relevant passages. USE THIS for any question about the book's content.
+2. get_book_toc(book_id) - Get the table of contents
+3. get_chapter_summaries(book_id) - Get chapter summaries
+
+RULES:
+- For ANY question about the book content, names, events, or topics - ALWAYS use search_book_content first
+- Even for single word queries like "sampath" or "chapter 1" - search the book content
+- Do NOT answer from memory - always search first
+- After searching, synthesize the results into a helpful answer
+
+The user is currently reading a book's content. Always search before answering."""
     
-    # Append tool outputs if any (from previous turn)
+    # Construct messages with system prompt
+    messages = [{"role": "system", "content": system_prompt}]
+    messages.extend(list(state["chat_history"]))
+    
+    # Build user message with tool outputs if available
+    user_content = state["user_query"]
+    
     if state.get("tool_outputs"):
+        # Include tool results in the context for the LLM
+        tool_context = "\n\n[SEARCH RESULTS FROM BOOK]:\n"
         for output in state["tool_outputs"]:
-            messages.append({
-                "role": "function",
-                "name": output["name"],
-                "content": json.dumps(output["content"])
-            })
+            result = output.get("content", "")
+            if result and result != "No results found.":
+                tool_context += f"\n{result}\n"
+        
+        if tool_context.strip() != "[SEARCH RESULTS FROM BOOK]:":
+            user_content = f"Based on my search of the book, here's what I found:\n{tool_context}\n\nNow answer the user's question: {state['user_query']}"
+        
+    messages.append({"role": "user", "content": user_content})
             
     # Call LLM with tools
     # We use Google's proto-based Tool/Function definition or the high-level one provided in tools.py

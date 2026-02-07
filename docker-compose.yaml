@@ -37,19 +37,19 @@ services:
       retries: 5
     restart: always
 
-  # Ory Kratos Identity Management
-  kratos:
+  # Ory Kratos Identity Management (Public API)
+  kratos-public:
     build:
-      context: ./kratos
+      context: ./auth-layer
       dockerfile: Dockerfile
     image: oryd/kratos:v1.2.0
     command: serve -c /etc/config/kratos/kratos.yaml --dev --watch-courier
-    container_name: kratos
+    container_name: kratos-public
     ports:
       - "4433:4433" # Public API
       - "4434:4434" # Admin API
     volumes:
-      - ./kratos/config:/etc/config/kratos
+      - ./auth-layer/config:/etc/config/kratos
     environment:
       DSN: postgres://kratos:kratos@kratos-postgres:5432/kratos?sslmode=disable
       # Point UI URLs to the App Layer (Port 8091)
@@ -64,7 +64,7 @@ services:
 
       # Additional Kratos Config
       KRATOS_DEFAULT_BROWSER_RETURN_URL: http://localhost:8091/
-      KRATOS_URLS_ADMIN_BASE_URL: http://kratos:4434/
+      KRATOS_URLS_ADMIN_BASE_URL: http://kratos-public:4434/
       KRATOS_COURIER_SMTP_CONNECTION_URI: smtp://mailpit:1025
       KRATOS_COURIER_FROM_ADDRESS: no-reply@gnoril.com
       KRATOS_COURIER_FROM_NAME: "Gnoril Identity"
@@ -78,10 +78,10 @@ services:
       # OIDC Provider Credentials
       KRATOS_OIDC_GOOGLE_CLIENT_ID: "543540158764-cdk7jpifre6hkctet92o35731kk902g9.apps.googleusercontent.com"
       KRATOS_OIDC_GOOGLE_CLIENT_SECRET: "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"
-      
+
       KRATOS_OIDC_GITHUB_CLIENT_ID: "Ov23liYyibdTDfHt23Bj"
       KRATOS_OIDC_GITHUB_CLIENT_SECRET: "3edfa4a123a35bf0f6b48299ba10ef67a3cc3a4a"
-      
+
       KRATOS_OIDC_MICROSOFT_CLIENT_ID: "03ab2c40-de4c-468b-87c8-4bd8f570a9f0"
       KRATOS_OIDC_MICROSOFT_CLIENT_SECRET: "GTX8Q~zLU_cLxF-BdCbHQfLeUIXpRCY7PvIK7a6N"
       KRATOS_OIDC_MICROSOFT_TENANT_ID: "common"
@@ -98,7 +98,7 @@ services:
       - "7443:4433" # Public API (Internal port 4433)
       - "7444:4434" # Admin API (Internal port 4434)
     volumes:
-      - ./kratos/config:/etc/config/kratos:ro
+      - ./auth-layer/config:/etc/config/kratos:ro
     environment:
       # Point to same database
       DSN: postgres://kratos:kratos@kratos-postgres:5432/kratos?sslmode=disable
@@ -142,8 +142,6 @@ services:
       - kratos-postgres
     restart: always
 
-  
-
   # Data Layer (Go gRPC Service)
   data-layer:
     build: ./data-layer
@@ -162,35 +160,25 @@ services:
         condition: service_healthy
     restart: always
 
-  # Index Layer (C++ Graph Indexing)
+  # Index Layer (Python - Graph Indexing & Search)
   index-layer:
     build:
       context: ./index-layer
     ports:
-      - "50052:50052"
+      - "50052:50052" # GraphIndexingService
+      - "50054:50053" # GraphSearchService
     environment:
-      GRPC_PORT: "50052"
+      INDEXING_PORT: "50052"
+      SEARCH_PORT: "50053"
       DATA_PATH: /app/data
       VECTOR_DIMENSION: "512"
+      PYTHONUNBUFFERED: "1"
     volumes:
       - ./uploads:/app/uploads:ro
-      - cpp_index_data:/app/data
+      - index_data:/app/data
     restart: always
 
-  # Retrieval Layer (C++ Graph Search) - Read-only
-  retrieval-layer:
-    build:
-      context: ./retrieval-layer
-    ports:
-      - "50054:50053"
-    environment:
-      PORT: "50053"
-      DATA_DIR: /app/data
-    volumes:
-      - cpp_index_data:/app/data:ro
-    depends_on:
-      - index-layer
-    restart: always
+  # Note: retrieval-layer is now merged into index-layer above
 
   # Ingestion Layer (Python Hybrid Service)
   ingestion-layer:
@@ -224,7 +212,7 @@ services:
     environment:
       PORT: "50053"
       INDEX_LAYER_ADDR: index-layer:50052
-      RETRIEVAL_LAYER_ADDR: retrieval-layer:50053
+      RETRIEVAL_LAYER_ADDR: index-layer:50053
       RETRIEVAL_LAYER_INSECURE: "true"
       DATA_LAYER_ADDR: data-layer:50051
       DATA_LAYER_INSECURE: "true"
@@ -251,7 +239,7 @@ services:
       DATA_LAYER_INSECURE: "true"
       # Kratos Configuration
       KRATOS_ADMIN_URL: http://kratos-admin:4434
-      KRATOS_PUBLIC_URL: http://kratos:4433
+      KRATOS_PUBLIC_URL: http://kratos-public:4433
       KRATOS_INSECURE: "true"
       # Layer Connections
       INGESTION_LAYER_URL: "http://ingestion-layer:8080"
@@ -262,7 +250,7 @@ services:
       - ./uploads:/app/uploads
     depends_on:
       - data-layer
-      - kratos
+      - kratos-public
       - orchestration-layer
       - ingestion-layer
     restart: always
@@ -321,5 +309,5 @@ services:
 volumes:
   postgres_data:
   kratos_postgres_data:
-  cpp_index_data:
+  index_data:
   ai_model_cache:
