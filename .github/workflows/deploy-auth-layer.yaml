@@ -21,7 +21,7 @@ env:
   PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
   REGION: asia-south2
   REPO_NAME: gnoril
-  SERVICE_NAME: auth-layer
+  SERVICE_NAME: kratos
   # The Service Account email you set up
   SERVICE_ACCOUNT_EMAIL: github-actions-deployer@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com
   # The Provider String you just generated
@@ -43,10 +43,8 @@ jobs:
         run: |
           if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
             echo "IMAGE_TAG=latest" >> $GITHUB_ENV
-            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-prod" >> $GITHUB_ENV
           else
             echo "IMAGE_TAG=staging" >> $GITHUB_ENV
-            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-staging" >> $GITHUB_ENV
           fi
 
       # AUTHENTICATION: Updated to use Workload Identity Federation
