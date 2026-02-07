@@ -42,10 +42,8 @@ jobs:
         run: |
           if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
             echo "IMAGE_TAG=latest" >> $GITHUB_ENV
-            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-prod" >> $GITHUB_ENV
           else
             echo "IMAGE_TAG=staging" >> $GITHUB_ENV
-            echo "SERVICE_NAME=${{ env.SERVICE_NAME }}-staging" >> $GITHUB_ENV
           fi
 
       # AUTHENTICATION: Uses Workload Identity Federation
