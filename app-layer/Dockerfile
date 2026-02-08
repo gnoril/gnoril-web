@@ -13,13 +13,13 @@ RUN npm run build
 # Stage 2: Serve
 FROM nginx:alpine
 COPY --from=builder /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf.template
+COPY default.conf.template /etc/nginx/conf.d/default.conf.template
 
 # Copy startup script
-COPY env.sh /docker-entrypoint.d/env.sh
-RUN chmod +x /docker-entrypoint.d/env.sh
+COPY env.sh /env.sh
+RUN chmod +x /env.sh
 
-# Start Nginx using the script
-CMD ["/docker-entrypoint.d/env.sh"]
+# Run env.sh which handles config substitution and starts nginx
+CMD ["/env.sh"]
 
 
