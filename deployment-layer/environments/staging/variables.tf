@@ -6,7 +6,7 @@ variable "project_id" {
 variable "region" {
   description = "GCP Region"
   type        = string
-  default     = "asia-south1"
+  default     = "asia-south1" # Mumbai - domain mappings not supported, use Cloudflare instead
 }
 
 variable "environment" {
