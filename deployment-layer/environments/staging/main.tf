@@ -231,6 +231,8 @@ module "auth_public" {
     "KRATOS_OIDC_GITHUB_CLIENT_ID"                  = "Ov23liYyibdTDfHt23Bj"
     "KRATOS_OIDC_MICROSOFT_CLIENT_ID"               = "03ab2c40-de4c-468b-87c8-4bd8f570a9f0"
     "KRATOS_OIDC_MICROSOFT_TENANT_ID"               = "common"
+    "SERVE_PUBLIC_PORT"                             = "4433"
+    "SERVE_ADMIN_PORT"                              = "4434"
   }
 }
 
@@ -307,6 +309,8 @@ module "auth_admin" {
     "KRATOS_OIDC_GITHUB_CLIENT_ID"                  = "Ov23liYyibdTDfHt23Bj"
     "KRATOS_OIDC_MICROSOFT_CLIENT_ID"               = "03ab2c40-de4c-468b-87c8-4bd8f570a9f0"
     "KRATOS_OIDC_MICROSOFT_TENANT_ID"               = "common"
+    "SERVE_PUBLIC_PORT"                             = "4433"
+    "SERVE_ADMIN_PORT"                              = "4434"
   }
 }
 
@@ -453,7 +457,6 @@ module "ingestion_layer" {
     "DATA_LAYER_ADDR"  = "${module.data_layer.service_name}-${var.region}.a.run.app:443"
     "INDEX_LAYER_ADDR" = "${module.index_layer.service_name}-${var.region}.a.run.app:443"
     "GCS_BUCKET"       = module.storage.uploads_name
-    "PORT"             = "8080"
   }
 
   secret_env_vars = [
