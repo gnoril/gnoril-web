@@ -38,6 +38,14 @@ module "database" {
   tier = "db-f1-micro"
 }
 
+# Service Accounts - Created First
+module "service_accounts" {
+  source = "../../modules/service_accounts"
+
+  project_id  = var.project_id
+  environment = var.environment
+}
+
 # Storage
 module "storage" {
   source = "../../modules/storage"
@@ -47,17 +55,46 @@ module "storage" {
   environment   = var.environment
   force_destroy = true
 
-  uploader_service_accounts     = [module.ingestion_layer.service_email]
-  index_reader_service_accounts = [module.orchestration_layer.service_email]
+  uploader_service_accounts     = [module.service_accounts.ingestion_layer_email]
+  index_reader_service_accounts = [module.service_accounts.orchestration_layer_email]
 }
 
 # Cloud Tasks for Ingestion
 module "cloud_tasks" {
   source = "../../modules/cloud_tasks"
 
-  project_id  = var.project_id
-  region      = var.region
-  environment = var.environment
+  project_id           = var.project_id
+  region               = var.region
+  environment          = var.environment
+  api_gateway_sa_email = module.service_accounts.api_gateway_email
+}
+
+# IAM - Secret Manager Permissions
+module "iam" {
+  source = "../../modules/iam"
+
+  project_id = var.project_id
+  service_account_emails = {
+    api_gateway   = module.service_accounts.api_gateway_email
+    app_layer     = module.service_accounts.app_layer_email
+    landing_layer = module.service_accounts.landing_layer_email
+    auth_public   = module.service_accounts.auth_public_email
+    auth_admin    = module.service_accounts.auth_admin_email
+    data_layer    = module.service_accounts.data_layer_email
+    orchestration = module.service_accounts.orchestration_layer_email
+    index_layer   = module.service_accounts.index_layer_email
+    ingestion     = module.service_accounts.ingestion_layer_email
+  }
+
+  secret_ids = [
+    module.database.kratos_cookie_secret_id,
+    module.database.kratos_smtp_uri_id,
+    module.database.kratos_oidc_google_secret_id,
+    module.database.kratos_oidc_github_secret_id,
+    module.database.kratos_oidc_microsoft_secret_id,
+    module.database.db_password_secret_id,
+    module.database.openai_api_key_secret_id
+  ]
 }
 
 # ==============================================================================
@@ -70,17 +107,19 @@ module "api_gateway" {
 
   project_id            = var.project_id
   region                = var.region
+  service_account       = module.service_accounts.api_gateway_email
   service_name          = "api-gateway-${var.environment}"
-  image                 = "gcr.io/${var.project_id}/api-gateway:latest"
+  image                 = "asia-south2-docker.pkg.dev/${var.project_id}/gnoril/api-gateway:staging"
   allow_unauthenticated = true
 
+  vpc_network    = module.networking.network_name
   vpc_subnetwork = module.networking.subnetwork_name
   vpc_egress     = "PRIVATE_RANGES_ONLY"
 
-  domain_mapping = "staging-api.gnoril.com"
+  # domain_mapping = "staging-api.gnoril.com"  # Use Cloudflare CNAME instead
 
   # Cloud SQL Client IAM
-  cloud_sql_client_sas = ["default"]
+  cloud_sql_client_sas = [module.service_accounts.api_gateway_email]
 
   env_vars = {
     "ENV"                      = var.environment
@@ -104,12 +143,16 @@ module "app_layer" {
 
   project_id            = var.project_id
   region                = var.region
+  service_account       = module.service_accounts.app_layer_email
   service_name          = "app-layer-${var.environment}"
-  image                 = "gcr.io/${var.project_id}/app-layer:latest"
+  image                 = "asia-south2-docker.pkg.dev/${var.project_id}/gnoril/app-layer:staging"
   allow_unauthenticated = true
 
+  # container_port removed - Cloud Run sets PORT env var
+  # nginx listens on $PORT via envsubst in Dockerfile
+
   # No VPC for frontend - public internet access only
-  domain_mapping = "staging-app.gnoril.com"
+  # domain_mapping = "staging-app.gnoril.com"  # Use Cloudflare CNAME instead
 }
 
 # 3. Auth Public (Kratos Public)
@@ -118,18 +161,22 @@ module "auth_public" {
 
   project_id            = var.project_id
   region                = var.region
+  service_account       = module.service_accounts.auth_public_email
   service_name          = "auth-public-${var.environment}"
-  image                 = "gcr.io/${var.project_id}/kratos:latest"
+  image                 = "asia-south2-docker.pkg.dev/${var.project_id}/gnoril/kratos:staging"
   allow_unauthenticated = true
   container_port        = 4433
 
+  vpc_network    = module.networking.network_name
   vpc_subnetwork = module.networking.subnetwork_name
   vpc_egress     = "PRIVATE_RANGES_ONLY"
 
-  domain_mapping = "staging-auth.gnoril.com"
+  # domain_mapping = "staging-auth.gnoril.com"  # Use Cloudflare CNAME instead
+
+
 
   # Cloud SQL Client IAM
-  cloud_sql_client_sas = ["default"]
+  cloud_sql_client_sas = [module.service_accounts.auth_public_email]
 
   secret_env_vars = [
     {
@@ -193,19 +240,21 @@ module "auth_admin" {
 
   project_id            = var.project_id
   region                = var.region
+  service_account       = module.service_accounts.auth_admin_email
   service_name          = "auth-admin-${var.environment}"
-  image                 = "gcr.io/${var.project_id}/kratos:latest"
+  image                 = "asia-south2-docker.pkg.dev/${var.project_id}/gnoril/kratos:staging"
   allow_unauthenticated = false
   container_port        = 4434
 
   # Only API Gateway can call this
-  invoker_sa_emails = [module.api_gateway.service_email]
+  invoker_sa_emails = [module.service_accounts.api_gateway_email]
 
+  vpc_network    = module.networking.network_name
   vpc_subnetwork = module.networking.subnetwork_name
   vpc_egress     = "PRIVATE_RANGES_ONLY"
 
   # Cloud SQL Client IAM
-  cloud_sql_client_sas = ["default"]
+  cloud_sql_client_sas = [module.service_accounts.auth_admin_email]
 
   secret_env_vars = [
     {
@@ -261,21 +310,56 @@ module "auth_admin" {
   }
 }
 
-# 5. Orchestration Layer - Private
+# 5. Data Layer (Private)
+module "data_layer" {
+  source = "../../modules/cloud_run"
+
+  project_id            = var.project_id
+  region                = var.region
+  service_account       = module.service_accounts.data_layer_email
+  service_name          = "data-layer-${var.environment}"
+  image                 = "asia-south2-docker.pkg.dev/${var.project_id}/gnoril/data-layer:staging"
+  allow_unauthenticated = false
+
+  vpc_network    = module.networking.network_name
+  vpc_subnetwork = module.networking.subnetwork_name
+  vpc_egress     = "PRIVATE_RANGES_ONLY"
+
+  # Invoked by api_gateway and orchestration_layer
+  invoker_sa_emails = [
+    module.service_accounts.api_gateway_email,
+    module.service_accounts.orchestration_layer_email
+  ]
+
+  # Cloud SQL Client IAM
+  cloud_sql_client_sas = [module.service_accounts.data_layer_email]
+
+  env_vars = {
+    "DB_HOST"   = module.database.instance_ip_address
+    "DB_PORT"   = "5432"
+    "DB_USER"   = module.database.db_user
+    "DB_NAME"   = module.database.db_name
+    "SEED_DATA" = "false"
+  }
+}
+
+# 6. Orchestration Layer - Private
 module "orchestration_layer" {
   source = "../../modules/cloud_run"
 
   project_id            = var.project_id
   region                = var.region
+  service_account       = module.service_accounts.orchestration_layer_email
   service_name          = "orchestration-layer-${var.environment}"
-  image                 = "gcr.io/${var.project_id}/orchestration-layer:latest"
+  image                 = "asia-south2-docker.pkg.dev/${var.project_id}/gnoril/orchestration-layer:staging"
   allow_unauthenticated = false
 
+  vpc_network    = module.networking.network_name
   vpc_subnetwork = module.networking.subnetwork_name
   vpc_egress     = "PRIVATE_RANGES_ONLY"
 
   # Cloud SQL Client IAM
-  cloud_sql_client_sas = ["default"]
+  cloud_sql_client_sas = [module.service_accounts.orchestration_layer_email]
 
   env_vars = {
     "DB_HOST"              = module.database.instance_ip_address
@@ -308,8 +392,9 @@ module "index_layer" {
 
   project_id            = var.project_id
   region                = var.region
+  service_account       = module.service_accounts.index_layer_email
   service_name          = "index-layer-${var.environment}"
-  image                 = "gcr.io/${var.project_id}/index-layer:latest"
+  image                 = "asia-south2-docker.pkg.dev/${var.project_id}/gnoril/index-layer:staging"
   allow_unauthenticated = false
 
   # Scale to 0 allowed
@@ -319,6 +404,7 @@ module "index_layer" {
   cpu    = "2000m"
   memory = "1024Mi"
 
+  vpc_network    = module.networking.network_name
   vpc_subnetwork = module.networking.subnetwork_name
   vpc_egress     = "PRIVATE_RANGES_ONLY"
 
@@ -340,26 +426,28 @@ module "ingestion_layer" {
 
   project_id            = var.project_id
   region                = var.region
+  service_account       = module.service_accounts.ingestion_layer_email
   service_name          = "ingestion-layer-${var.environment}"
-  image                 = "gcr.io/${var.project_id}/ingestion-layer:latest"
+  image                 = "asia-south2-docker.pkg.dev/${var.project_id}/gnoril/ingestion-layer:staging"
   allow_unauthenticated = false
 
   # Higher resources for AI processing
   cpu    = "2000m"
   memory = "1024Mi"
 
+  vpc_network    = module.networking.network_name
   vpc_subnetwork = module.networking.subnetwork_name
   vpc_egress     = "PRIVATE_RANGES_ONLY"
 
   # Invoked by Cloud Task Invoker SA and internally by data/index layer calls
   invoker_sa_emails = [
     module.cloud_tasks.invoker_sa_email,
-    module.data_layer.service_email,
-    module.index_layer.service_email
+    module.service_accounts.data_layer_email,
+    module.service_accounts.index_layer_email
   ]
 
   # Cloud SQL Client IAM
-  cloud_sql_client_sas = ["default"]
+  cloud_sql_client_sas = [module.service_accounts.ingestion_layer_email]
 
   env_vars = {
     "DATA_LAYER_ADDR"  = "${module.data_layer.service_name}-${var.region}.a.run.app:443"
@@ -383,9 +471,13 @@ module "landing_layer" {
 
   project_id            = var.project_id
   region                = var.region
+  service_account       = module.service_accounts.landing_layer_email
   service_name          = "landing-layer-${var.environment}"
-  image                 = "gcr.io/${var.project_id}/landing-layer:latest"
+  image                 = "asia-south2-docker.pkg.dev/${var.project_id}/gnoril/landing-layer:staging"
   allow_unauthenticated = true
+
+  # container_port removed - Cloud Run sets PORT env var
+  # nginx listens on $PORT via envsubst in Dockerfile
 
   min_instances = 0
 
