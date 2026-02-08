@@ -93,7 +93,9 @@ module "iam" {
     module.database.kratos_oidc_github_secret_id,
     module.database.kratos_oidc_microsoft_secret_id,
     module.database.db_password_secret_id,
-    module.database.openai_api_key_secret_id
+    module.database.openai_api_key_secret_id,
+    module.database.gemini_api_key_secret_id,
+    module.database.kratos_dsn_secret_id
   ]
 }
 
@@ -153,6 +155,11 @@ module "app_layer" {
 
   # No VPC for frontend - public internet access only
   # domain_mapping = "staging-app.gnoril.com"  # Use Cloudflare CNAME instead
+
+  env_vars = {
+    # Full URL including protocol (https) and implicitly port 443
+    "API_GATEWAY_URL" = "https://${module.api_gateway.service_name}-${var.region}.a.run.app"
+  }
 }
 
 # 3. Auth Public (Kratos Public)
@@ -180,8 +187,8 @@ module "auth_public" {
 
   secret_env_vars = [
     {
-      name    = "DSN"
-      secret  = module.database.db_password_secret_id
+      name    = "KRATOS_DSN"
+      secret  = module.database.kratos_dsn_secret_id
       version = "latest"
     },
     {
@@ -231,8 +238,10 @@ module "auth_public" {
     "KRATOS_OIDC_GITHUB_CLIENT_ID"                  = "Ov23liYyibdTDfHt23Bj"
     "KRATOS_OIDC_MICROSOFT_CLIENT_ID"               = "03ab2c40-de4c-468b-87c8-4bd8f570a9f0"
     "KRATOS_OIDC_MICROSOFT_TENANT_ID"               = "common"
-    "SERVE_PUBLIC_PORT"                             = "4433"
-    "SERVE_ADMIN_PORT"                              = "4434"
+    "KRATOS_SERVE_PUBLIC_PORT"                      = "4433"
+    "KRATOS_SERVE_ADMIN_PORT"                       = "4434"
+    "KRATOS_SERVE_PUBLIC_HOST"                      = "0.0.0.0" # Bind to all interfaces for Cloud Run
+    "KRATOS_SERVE_ADMIN_HOST"                       = "0.0.0.0" # Bind to all interfaces for Cloud Run
   }
 }
 
@@ -260,8 +269,8 @@ module "auth_admin" {
 
   secret_env_vars = [
     {
-      name    = "DSN"
-      secret  = module.database.db_password_secret_id
+      name    = "KRATOS_DSN"
+      secret  = module.database.kratos_dsn_secret_id
       version = "latest"
     },
     {
@@ -309,8 +318,10 @@ module "auth_admin" {
     "KRATOS_OIDC_GITHUB_CLIENT_ID"                  = "Ov23liYyibdTDfHt23Bj"
     "KRATOS_OIDC_MICROSOFT_CLIENT_ID"               = "03ab2c40-de4c-468b-87c8-4bd8f570a9f0"
     "KRATOS_OIDC_MICROSOFT_TENANT_ID"               = "common"
-    "SERVE_PUBLIC_PORT"                             = "4433"
-    "SERVE_ADMIN_PORT"                              = "4434"
+    "KRATOS_SERVE_PUBLIC_PORT"                      = "4433"
+    "KRATOS_SERVE_ADMIN_PORT"                       = "4434"
+    "KRATOS_SERVE_PUBLIC_HOST"                      = "0.0.0.0" # Bind to all interfaces for Cloud Run
+    "KRATOS_SERVE_ADMIN_HOST"                       = "0.0.0.0" # Bind to all interfaces for Cloud Run
   }
 }
 
