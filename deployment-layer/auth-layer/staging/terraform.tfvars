@@ -1,8 +1,8 @@
 project_id = "project-884dde1a-255d-4d73-af1"
 region     = "asia-south1"
 
-# Using demo container to initialize service for LB
-image_url = "us-docker.pkg.dev/cloudrun/container/hello"
+# Using real image to prevent reversion
+image_url = "asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/gnoril/kratos:staging"
 
 cloud_sql_instance_connection_name = "project-884dde1a-255d-4d73-af1:asia-south1:gnoril-db-staging"
 kratos_db_user                     = "kratos"
@@ -13,6 +13,9 @@ kratos_public_url    = "https://staging-auth.gnoril.com"
 kratos_admin_url     = "https://gnoril-kratos-admin-staging-jtfyr3iq7q-el.a.run.app" 
 app_url              = "https://staging-app.gnoril.com"
 cors_allowed_origins = "https://staging-app.gnoril.com,https://gnoril.com"
+
+# Session Cookie Domain (critical for app to see cookie)
+session_domain = "gnoril.com"
 
 smtp_connection_uri  = "smtp://resend:re_XiK17jqk_Aadob1fXNq76GDragdDpM2zY@smtp.resend.com:587"
 kratos_cookie_secret = "12345678901234567890123456789012" # 32 bytes

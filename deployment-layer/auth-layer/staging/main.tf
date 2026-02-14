@@ -86,6 +86,14 @@ resource "google_cloud_run_service" "kratos_public" {
           value = random_password.cookie_secret.result
         }
         env {
+          name  = "KRATOS_SESSION_COOKIE_DOMAIN"
+          value = var.session_domain
+        }
+        env {
+          name  = "KRATOS_SESSION_COOKIE_SAME_SITE"
+          value = "Lax"
+        }
+        env {
           name  = "KRATOS_CORS_ALLOWED_ORIGINS"
           value = var.cors_allowed_origins
         }
