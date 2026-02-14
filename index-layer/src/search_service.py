@@ -11,6 +11,7 @@ from config import Config
 from vector_index import VectorIndex
 from metadata_store import MetadataStore
 from bm25_index import BM25Index, RRFFusion
+from gcs import download_file_from_gcs, download_dir_from_gcs
 
 # Import generated proto
 import sys
@@ -47,8 +48,26 @@ class GraphSearchServiceImpl(gnoril_pb2_grpc.GraphSearchServiceServicer):
         index_file = os.path.join(data_dir, "index", f"{book_id}.usearch")
         
         if not os.path.exists(index_file):
-            logger.error(f"Index not found: {index_file}")
-            return False
+            # Try to download from GCS
+            if Config.GCS_ENABLED and Config.GCS_BUCKET:
+                logger.info(f"Index not found locally, attempting download from GCS bucket: {Config.GCS_BUCKET}")
+                gcs_path = f"indexes/{book_id}.usearch"
+                if download_file_from_gcs(Config.GCS_BUCKET, gcs_path, index_file):
+                    logger.info("Successfully downloaded .usearch index")
+                    
+                    # Also download LMDB
+                    lmdb_path = os.path.join(self.lmdb_base_path, book_id)
+                    gcs_lmdb_prefix = f"indexes/{book_id}_lmdb"
+                    if download_dir_from_gcs(Config.GCS_BUCKET, gcs_lmdb_prefix, lmdb_path):
+                         logger.info("Successfully downloaded LMDB metadata")
+                    else:
+                         logger.warning("Failed to download LMDB metadata (might be missing)")
+                else:
+                    logger.error(f"Index not found in GCS: {gcs_path}")
+                    return False
+            else:
+                logger.error(f"Index not found: {index_file}")
+                return False
         
         # Load vector index
         if not self.vector_index.load(book_id, index_file):

@@ -11,6 +11,7 @@ resource "google_cloud_run_service" "index_layer" {
     }
 
     spec {
+      service_account_name = var.invoker_service_account_email
       containers {
         image = var.image_url
 
@@ -39,6 +40,10 @@ resource "google_cloud_run_service" "index_layer" {
           name  = "PYTHONUNBUFFERED"
           value = "1"
         }
+        env {
+          name  = "GCS_BUCKET_NAME"
+          value = var.gcs_bucket_name
+        }
       }
     }
   }
@@ -62,6 +67,7 @@ resource "google_cloud_run_service" "search_layer" {
     }
 
     spec {
+      service_account_name = var.invoker_service_account_email
       containers {
         image = var.image_url
 
@@ -89,6 +95,10 @@ resource "google_cloud_run_service" "search_layer" {
         env {
           name  = "PYTHONUNBUFFERED"
           value = "1"
+        }
+        env {
+          name  = "GCS_BUCKET_NAME"
+          value = var.gcs_bucket_name
         }
       }
     }

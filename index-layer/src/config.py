@@ -17,7 +17,7 @@ class Config:
     LMDB_MAP_SIZE = int(os.environ.get("LMDB_MAP_SIZE", str(100 * 1024 * 1024)))  # 100MB default
     
     # GCS settings (optional)
-    GCS_BUCKET = os.environ.get("GCS_BUCKET", "")
+    GCS_BUCKET = os.environ.get("GCS_BUCKET_NAME") or os.environ.get("GCS_BUCKET", "")
     GCS_ENABLED = bool(GCS_BUCKET)
     
     @classmethod
