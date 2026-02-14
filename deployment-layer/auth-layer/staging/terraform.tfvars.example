@@ -1,0 +1,33 @@
+# STEP 1: Deploy with demo container to get Cloud Run URLs
+# STEP 2: Replace with real image and real service URLs, then re-apply
+
+project_id                         = "YOUR_PROJECT_ID"
+region                             = "asia-south1"
+image_url                          = "us-docker.pkg.dev/cloudrun/container/hello"
+cloud_sql_instance_connection_name = "YOUR_PROJECT_ID:asia-south1:gnoril-db-staging"
+kratos_db_user                     = "kratos"
+kratos_db_password                 = "YOUR_KRATOS_DB_PASSWORD"
+
+# Known custom domains (no placeholders needed!)
+kratos_public_url  = "https://staging-auth.gnoril.com"
+kratos_admin_url   = "PLACEHOLDER_AFTER_DEMO_DEPLOY"  # admin has no custom domain
+app_url            = "https://staging-app.gnoril.com"
+cors_allowed_origins = "https://staging-app.gnoril.com"
+
+smtp_connection_uri  = "smtp://YOUR_SMTP_URI"
+kratos_cookie_secret = "super-secret-secret-that-is-32-bytes-long"
+
+# OIDC Providers
+oidc_google_client_id        = "YOUR_GOOGLE_CLIENT_ID"
+oidc_google_client_secret    = "YOUR_GOOGLE_CLIENT_SECRET"
+oidc_github_client_id        = "YOUR_GITHUB_CLIENT_ID"
+oidc_github_client_secret    = "YOUR_GITHUB_CLIENT_SECRET"
+oidc_microsoft_client_id     = "YOUR_MICROSOFT_CLIENT_ID"
+oidc_microsoft_client_secret = "YOUR_MICROSOFT_CLIENT_SECRET"
+oidc_microsoft_tenant_id     = "common"
+
+# From db/staging terraform output:
+invoker_service_account_email = "gnoril-staging-invoker@YOUR_PROJECT_ID.iam.gserviceaccount.com"
+
+# Real image (uncomment after demo deploy):
+# image_url = "asia-south1-docker.pkg.dev/YOUR_PROJECT_ID/gnoril/auth-layer:staging"

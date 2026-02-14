@@ -1,0 +1,9 @@
+project_id       = "project-884dde1a-255d-4d73-af1"
+region           = "asia-south1"
+image_url        = "us-docker.pkg.dev/cloudrun/container/hello"
+
+# Frontend should talk to the public API domain (via LB)
+vite_api_base_url = "https://api.gnoril.com"
+api_gateway_url   = "https://gnoril-api-gateway-staging-jtfyr3iq7q-el.a.run.app"
+
+domain = "app.gnoril.com"

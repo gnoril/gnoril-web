@@ -1,0 +1,8 @@
+project_id                         = "project-884dde1a-255d-4d73-af1"
+region                             = "asia-south1"
+image_url                          = "us-docker.pkg.dev/cloudrun/container/hello"
+cloud_sql_instance_connection_name = "project-884dde1a-255d-4d73-af1:asia-south1:gnoril-db-staging"
+db_user                            = "gnoril_user"
+db_password                        = "GnorilSecureDB!23"
+db_name                            = "gnoril"
+invoker_service_account_email      = "gnoril-staging-invoker@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com"
