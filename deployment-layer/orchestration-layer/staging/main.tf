@@ -19,10 +19,7 @@ resource "google_cloud_run_service" "orchestration_layer" {
           name           = "h2c"
         }
 
-        env {
-          name  = "PORT"
-          value = "50053"
-        }
+
         env {
           name  = "INDEX_LAYER_ADDR"
           value = var.index_layer_addr

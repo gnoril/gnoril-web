@@ -14,16 +14,17 @@ kratos_admin_url     = "https://gnoril-kratos-admin-staging-jtfyr3iq7q-el.a.run.
 app_url              = "https://staging-app.gnoril.com"
 cors_allowed_origins = "https://staging-app.gnoril.com,https://gnoril.com"
 
-smtp_connection_uri  = "smtp://test:test@smtp.example.com:25"
+smtp_connection_uri  = "smtp://resend:re_XiK17jqk_Aadob1fXNq76GDragdDpM2zY@smtp.resend.com:587"
 kratos_cookie_secret = "12345678901234567890123456789012" # 32 bytes
 
 # Placeholders for OIDC (not used by demo container)
-oidc_google_client_id          = "placeholder"
-oidc_google_client_secret      = "placeholder"
-oidc_github_client_id          = "placeholder"
-oidc_github_client_secret      = "placeholder"
-oidc_microsoft_client_id       = "placeholder"
-oidc_microsoft_client_secret   = "placeholder"
+# OIDC Credentials
+oidc_google_client_id          = "543540158764-cdk7jpifre6hkctet92o35731kk902g9.apps.googleusercontent.com"
+oidc_google_client_secret      = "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"
+oidc_github_client_id          = "Ov23liYyibdTDfHt23Bj"
+oidc_github_client_secret      = "3edfa4a123a35bf0f6b48299ba10ef67a3cc3a4a"
+oidc_microsoft_client_id       = "03ab2c40-de4c-468b-87c8-4bd8f570a9f0"
+oidc_microsoft_client_secret   = "GTX8Q~zLU_cLxF-BdCbHQfLeUIXpRCY7PvIK7a6N"
 oidc_microsoft_tenant_id       = "common"
 
 # From db/staging terraform output
