@@ -43,11 +43,16 @@ echo "Using API_GATEWAY_URL: $API_GATEWAY_URL, PORT: $PORT"
 
 # Replace variables using sed to avoid envsubst dependency issues
 # We use | as delimiter to avoid conflict with / in URLs
+# Handle both $VAR and ${VAR} syntax
 sed -e "s|\${PORT}|$PORT|g" \
+    -e "s|\$PORT|$PORT|g" \
     -e "s|\${API_GATEWAY_URL}|$API_GATEWAY_URL|g" \
+    -e "s|\$API_GATEWAY_URL|$API_GATEWAY_URL|g" \
     /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf
 
 # Verify config
+echo "Generated Nginx Configuration:"
+cat /etc/nginx/conf.d/default.conf
 echo "Testing Nginx configuration..."
 nginx -t
 
