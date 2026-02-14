@@ -200,7 +200,7 @@ func (h *AuthHandler) RegisterSession(w http.ResponseWriter, r *http.Request) {
 			Path:     "/",
 			Domain:   h.CookieDomain, // Set domain for shared cookie
 			HttpOnly: true,
-			Secure:   false,                 // Change to true in production
+			Secure:   true,                  // Required for SameSite=None
 			SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows
 			MaxAge:   3600 * 24 * 30,        // 30 days
 		})
@@ -266,8 +266,9 @@ func (h *AuthHandler) LoginSession(w http.ResponseWriter, r *http.Request) {
 			Name:     SessionCookieName,
 			Value:    *resp.SessionToken,
 			Path:     "/",
+			Domain:   h.CookieDomain, // Set domain for shared cookie
 			HttpOnly: true,
-			Secure:   false,                 // Change to true in production
+			Secure:   true,                  // Change to true in production
 			SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows
 			MaxAge:   3600 * 24 * 30,        // 30 days
 		})
