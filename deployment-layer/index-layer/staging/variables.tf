@@ -18,3 +18,8 @@ variable "invoker_service_account_email" {
   description = "Email of the shared service account allowed to invoke this internal service"
   type        = string
 }
+
+variable "gcs_bucket_name" {
+  description = "Name of the GCS bucket for data storage"
+  type        = string
+}

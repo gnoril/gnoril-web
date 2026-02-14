@@ -11,6 +11,7 @@ from config import Config
 from vector_index import VectorIndex
 from metadata_store import MetadataStore
 from npy_loader import load_npy
+from gcs import download_if_gcs, upload_file_to_gcs, upload_dir_to_gcs
 
 # Import generated proto
 import sys
@@ -47,13 +48,21 @@ class GraphIndexingServiceImpl(gnoril_pb2_grpc.GraphIndexingServiceServicer):
         
         response = gnoril_pb2.IndexGraphResponse()
         
+        # Initialize paths to None for cleanup safety
+        local_chunks_path = None
+        local_embeddings_path = None
+
         try:
+            # Handle GCS paths
+            local_chunks_path = download_if_gcs(chunks_path)
+            local_embeddings_path = download_if_gcs(embeddings_path)
+
             # 1. Load chunks JSON
-            with open(chunks_path, 'r') as f:
+            with open(local_chunks_path, 'r') as f:
                 chunks_data = json.load(f)
             
             # 2. Load embeddings NPY
-            npy_data = load_npy(embeddings_path)
+            npy_data = load_npy(local_embeddings_path)
             if npy_data is None:
                 response.success = False
                 response.error_message = "Failed to load embeddings file"
@@ -112,6 +121,27 @@ class GraphIndexingServiceImpl(gnoril_pb2_grpc.GraphIndexingServiceServicer):
             
             logger.info(f"IndexGraph complete: {chunks_stored} chunks indexed")
             
+            # Upload to GCS if enabled
+            if Config.GCS_ENABLED and Config.GCS_BUCKET:
+                try:
+                    logger.info(f"Uploading index artifacts to GCS bucket: {Config.GCS_BUCKET}")
+                    
+                    # 1. Upload .usearch index
+                    # Access private method _get_index_path via public base_path logic
+                    index_path = os.path.join(self.vector_index.base_path, f"{book_id}.usearch")
+                    if os.path.exists(index_path):
+                        gcs_path = f"indexes/{book_id}.usearch"
+                        upload_file_to_gcs(index_path, Config.GCS_BUCKET, gcs_path)
+                    
+                    # 2. Upload LMDB directory
+                    lmdb_path = os.path.join(self.lmdb_base_path, book_id)
+                    if os.path.exists(lmdb_path):
+                        gcs_prefix = f"indexes/{book_id}_lmdb"
+                        upload_dir_to_gcs(lmdb_path, Config.GCS_BUCKET, gcs_prefix)
+                        
+                except Exception as e:
+                    logger.error(f"Failed to upload index artifacts to GCS: {e}")
+            
         except FileNotFoundError as e:
             logger.error(f"File not found: {e}")
             response.success = False
@@ -126,5 +156,19 @@ class GraphIndexingServiceImpl(gnoril_pb2_grpc.GraphIndexingServiceServicer):
             logger.error(f"IndexGraph failed: {e}", exc_info=True)
             response.success = False
             response.error_message = str(e)
+        
+        finally:
+            # Cleanup temp files if they were downloaded
+            if local_chunks_path and local_chunks_path != chunks_path and os.path.exists(local_chunks_path):
+                try:
+                    os.remove(local_chunks_path)
+                except Exception:
+                    pass
+                    
+            if local_embeddings_path and local_embeddings_path != embeddings_path and os.path.exists(local_embeddings_path):
+                try:
+                    os.remove(local_embeddings_path)
+                except Exception:
+                    pass
         
         return response

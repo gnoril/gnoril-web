@@ -26,13 +26,14 @@ resource "google_cloud_run_service" "ingestion_layer" {
           name  = "INDEX_LAYER_ADDR"
           value = var.index_layer_addr
         }
-        env {
-          name  = "PORT"
-          value = "8080"
-        }
+
         env {
           name  = "PYTHONUNBUFFERED"
           value = "1"
+        }
+        env {
+          name  = "GCS_BUCKET_NAME"
+          value = var.gcs_bucket_name
         }
       }
     }

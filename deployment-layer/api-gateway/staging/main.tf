@@ -57,6 +57,14 @@ resource "google_cloud_run_service" "api_gateway" {
         }
         # Cloud Tasks configuration
         env {
+          name  = "GCS_BUCKET_NAME"
+          value = google_storage_bucket.book_storage.name
+        }
+        env {
+          name  = "APP_ENV"
+          value = "production"
+        }
+        env {
           name  = "GCP_PROJECT_ID"
           value = var.project_id
         }
@@ -108,4 +116,27 @@ resource "google_cloud_tasks_queue" "book_processing" {
     min_backoff        = "10s"
     max_backoff        = "300s"
   }
+}
+
+# GCS Bucket for Book Storage
+resource "google_storage_bucket" "book_storage" {
+  name          = "gnoril-core-storage-staging"
+  location      = var.region
+  force_destroy = false
+
+  uniform_bucket_level_access = true
+  
+  cors {
+    origin          = ["*"]
+    method          = ["GET", "HEAD", "PUT", "POST", "DELETE"]
+    response_header = ["*"]
+    max_age_seconds = 3600
+  }
+}
+
+# Grant Admin access to the invoker service account (used by api-gateway and ingestion-layer)
+resource "google_storage_bucket_iam_member" "book_storage_admin" {
+  bucket = google_storage_bucket.book_storage.name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${var.invoker_service_account_email}"
 }

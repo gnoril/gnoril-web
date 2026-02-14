@@ -6,7 +6,7 @@ frontend_url             = "https://app.gnoril.com"
 kratos_public_url        = "https://gnoril-kratos-public-staging-jtfyr3iq7q-el.a.run.app"
 data_layer_addr          = "https://gnoril-data-layer-staging-jtfyr3iq7q-el.a.run.app" 
 kratos_admin_url         = "https://gnoril-kratos-admin-staging-jtfyr3iq7q-el.a.run.app"
-ingestion_layer_url      = "https://gnoril-ingestion-layer-staging-run.app"
+ingestion_layer_url      = "https://gnoril-ingestion-layer-staging-jtfyr3iq7q-el.a.run.app"
 orchestration_layer_addr = "https://gnoril-orchestration-layer-staging-run.app"
 
 # From db/staging terraform output

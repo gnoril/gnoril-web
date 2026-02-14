@@ -1,0 +1,5 @@
+project_id                    = "project-884dde1a-255d-4d73-af1"
+region                        = "asia-south1"
+image_url                     = "asia-south1-docker.pkg.dev/project-884dde1a-255d-4d73-af1/gnoril-repo/index-layer:latest"
+invoker_service_account_email = "gnoril-staging-invoker@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com"
+gcs_bucket_name               = "gnoril-core-storage-staging"
