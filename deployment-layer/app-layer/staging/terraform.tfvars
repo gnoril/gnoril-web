@@ -1,6 +1,6 @@
 project_id       = "project-884dde1a-255d-4d73-af1"
 region           = "asia-south1"
-image_url        = "us-docker.pkg.dev/cloudrun/container/hello"
+image_url        = "asia-south1-docker.pkg.dev/project-884dde1a-255d-4d73-af1/gnoril-repo/app-layer:staging"
 
 # Frontend should talk to the public API domain (via LB)
 vite_api_base_url = "https://staging-api.gnoril.com"
