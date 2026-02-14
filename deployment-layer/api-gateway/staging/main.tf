@@ -1,0 +1,111 @@
+resource "google_cloud_run_service" "api_gateway" {
+  name     = "gnoril-api-gateway-staging"
+  location = var.region
+
+  template {
+    metadata {
+      annotations = {
+        "autoscaling.knative.dev/maxScale" = "5"
+      }
+    }
+
+    spec {
+      service_account_name = var.invoker_service_account_email
+      containers {
+        image = var.image_url
+
+        ports {
+          container_port = 8085
+        }
+
+
+        env {
+          name  = "DATA_LAYER_ADDR"
+          value = var.data_layer_addr
+        }
+        env {
+          name  = "DATA_LAYER_INSECURE"
+          value = "false"
+        }
+        env {
+          name  = "KRATOS_ADMIN_URL"
+          value = var.kratos_admin_url
+        }
+        env {
+          name  = "KRATOS_PUBLIC_URL"
+          value = var.kratos_public_url
+        }
+        env {
+          name  = "KRATOS_INSECURE"
+          value = "false"
+        }
+        env {
+          name  = "INGESTION_LAYER_URL"
+          value = var.ingestion_layer_url
+        }
+        env {
+          name  = "ORCHESTRATION_LAYER_ADDR"
+          value = var.orchestration_layer_addr
+        }
+        env {
+          name  = "ORCHESTRATION_LAYER_INSECURE"
+          value = "false"
+        }
+        env {
+          name  = "FRONTEND_URL"
+          value = var.frontend_url
+        }
+        # Cloud Tasks configuration
+        env {
+          name  = "GCP_PROJECT_ID"
+          value = var.project_id
+        }
+        env {
+          name  = "GCP_REGION"
+          value = var.region
+        }
+        env {
+          name  = "CLOUD_TASKS_QUEUE_NAME"
+          value = google_cloud_tasks_queue.book_processing.name
+        }
+        env {
+          name  = "CLOUD_TASKS_SERVICE_ACCOUNT"
+          value = var.invoker_service_account_email
+        }
+      }
+    }
+  }
+
+  traffic {
+    percent         = 100
+    latest_revision = true
+  }
+}
+
+resource "google_cloud_run_service_iam_member" "api_gateway_public" {
+  service  = google_cloud_run_service.api_gateway.name
+  location = google_cloud_run_service.api_gateway.location
+  role     = "roles/run.invoker"
+  member   = "allUsers"
+}
+
+
+
+# Cloud Tasks queue for book processing (api-gateway → ingestion-layer)
+resource "google_cloud_tasks_queue" "book_processing" {
+  name     = "book-processing"
+  location = var.region
+  project  = var.project_id
+
+  rate_limits {
+    max_dispatches_per_second = 5
+    max_concurrent_dispatches = 3
+  }
+
+  retry_config {
+    max_attempts       = 5
+    max_retry_duration = "3600s"
+    min_backoff        = "10s"
+    max_backoff        = "300s"
+  }
+}

@@ -1,4 +1,5 @@
 #!/bin/sh
+set -e
 # Recreate config file
 rm -rf /usr/share/nginx/html/env.js
 touch /usr/share/nginx/html/env.js
@@ -28,17 +29,27 @@ echo "Generating nginx config..."
 export PORT=${PORT:-8080}
 
 # Auto-detect upstream based on VITE_API_BASE_URL
-if echo "$VITE_API_BASE_URL" | grep -q "^http"; then
-    echo "Detected absolute API URL ($VITE_API_BASE_URL). Using localhost for internal proxy upstream to prevent startup errors in environments without api-gateway DNS."
-    export API_GATEWAY_HOST=${API_GATEWAY_HOST:-127.0.0.1}
-else
-    echo "Detected relative or empty API URL. Using 'api-gateway' as default upstream."
-    export API_GATEWAY_HOST=${API_GATEWAY_HOST:-api-gateway}
+if [ -z "${API_GATEWAY_URL}" ]; then
+    if echo "$VITE_API_BASE_URL" | grep -q "^http"; then
+        echo "Detected absolute API URL ($VITE_API_BASE_URL). Using localhost for internal proxy upstream to prevent startup errors in environments without api-gateway DNS."
+        export API_GATEWAY_URL=${VITE_API_BASE_URL}
+    else
+        echo "Detected relative or empty API URL. Using 'http://api-gateway:8085' as default upstream (Docker Compose)."
+        export API_GATEWAY_URL="http://api-gateway:8085"
+    fi
 fi
 
-echo "Using API_GATEWAY_HOST: $API_GATEWAY_HOST, PORT: $PORT"
-# Substitute both PORT and API_GATEWAY_HOST in nginx config
-envsubst '${PORT}${API_GATEWAY_HOST}' < /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf
+echo "Using API_GATEWAY_URL: $API_GATEWAY_URL, PORT: $PORT"
+
+# Replace variables using sed to avoid envsubst dependency issues
+# We use | as delimiter to avoid conflict with / in URLs
+sed -e "s|\${PORT}|$PORT|g" \
+    -e "s|\${API_GATEWAY_URL}|$API_GATEWAY_URL|g" \
+    /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf
+
+# Verify config
+echo "Testing Nginx configuration..."
+nginx -t
 
 # Start Nginx
 exec nginx -g "daemon off;"

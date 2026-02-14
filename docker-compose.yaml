@@ -153,6 +153,7 @@ services:
       DB_USER: postgres
       DB_PASSWORD: password
       DB_NAME: gnoril
+      DB_SSLMODE: disable
       SEED_DATA: "true"
       PORT: 50051
     depends_on:

@@ -1,0 +1,46 @@
+resource "google_cloud_run_service" "app_layer" {
+  name     = "gnoril-app-layer-staging"
+  location = var.region
+
+  template {
+    metadata {
+      annotations = {
+        "autoscaling.knative.dev/maxScale" = "3"
+      }
+    }
+
+    spec {
+      containers {
+        image = var.image_url
+
+        ports {
+          container_port = 8080
+        }
+
+        env {
+          name  = "VITE_API_BASE_URL"
+          value = "/api"
+        }
+        env {
+          name  = "API_GATEWAY_URL"
+          value = var.api_gateway_url
+        }
+      }
+    }
+  }
+
+  traffic {
+    percent         = 100
+    latest_revision = true
+  }
+}
+
+resource "google_cloud_run_service_iam_member" "app_public" {
+  service  = google_cloud_run_service.app_layer.name
+  location = google_cloud_run_service.app_layer.location
+  role     = "roles/run.invoker"
+  member   = "allUsers"
+}
+
+
+
