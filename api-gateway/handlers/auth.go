@@ -52,6 +52,7 @@ type AuthHandler struct {
 	PostLogoutRedirect string
 	FrontendURL        string
 	PublicURL          string // Kratos public URL for browser flows
+	CookieDomain       string // Domain for session cookies
 }
 
 func NewAuthHandler() (*AuthHandler, error) {
@@ -72,11 +73,14 @@ func NewAuthHandler() (*AuthHandler, error) {
 		frontendURL = "http://localhost:5173"
 	}
 
+	cookieDomain := os.Getenv("COOKIE_DOMAIN")
+
 	return &AuthHandler{
 		kratosClient:       kratosClient,
 		PublicURL:          publicURL,
 		PostLogoutRedirect: frontendURL,
 		FrontendURL:        frontendURL,
+		CookieDomain:       cookieDomain,
 	}, nil
 }
 
@@ -194,6 +198,7 @@ func (h *AuthHandler) RegisterSession(w http.ResponseWriter, r *http.Request) {
 			Name:     SessionCookieName,
 			Value:    *resp.SessionToken,
 			Path:     "/",
+			Domain:   h.CookieDomain, // Set domain for shared cookie
 			HttpOnly: true,
 			Secure:   false,                 // Change to true in production
 			SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows
@@ -411,6 +416,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		Name:     SessionCookieName,
 		Value:    "",
 		Path:     "/",
+		Domain:   h.CookieDomain, // Ensure domain matches for clearing
 		MaxAge:   -1,
 		HttpOnly: true,
 		SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows
@@ -421,6 +427,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		Name:     "ory_kratos_continuity",
 		Value:    "",
 		Path:     "/",
+		Domain:   h.CookieDomain, // Ensure domain matches for clearing
 		MaxAge:   -1,
 		HttpOnly: true,
 		SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows
@@ -432,6 +439,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 			Name:     cookieName,
 			Value:    "",
 			Path:     "/",
+			Domain:   h.CookieDomain, // Ensure domain matches for clearing
 			MaxAge:   -1,
 			HttpOnly: true,
 			SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows

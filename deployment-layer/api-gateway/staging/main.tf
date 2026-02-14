@@ -55,6 +55,10 @@ resource "google_cloud_run_service" "api_gateway" {
           name  = "FRONTEND_URL"
           value = var.frontend_url
         }
+        env {
+          name  = "COOKIE_DOMAIN"
+          value = var.cookie_domain
+        }
         # Cloud Tasks configuration
         env {
           name  = "GCS_BUCKET_NAME"

@@ -52,3 +52,9 @@ variable "domain" {
   type        = string
   default     = "staging-api.gnoril.com"
 }
+
+variable "cookie_domain" {
+  description = "Domain for session cookies (must be shared with app)"
+  type        = string
+  default     = "gnoril.com"
+}

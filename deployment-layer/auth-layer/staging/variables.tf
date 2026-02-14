@@ -98,3 +98,9 @@ variable "domain" {
   type        = string
   default     = "staging-auth.gnoril.com"
 }
+
+variable "session_domain" {
+  description = "Domain for Kratos session cookies (must be shared with app)"
+  type        = string
+  default     = "gnoril.com"
+}
