@@ -24,30 +24,42 @@ func NewDataLayerClient() (*DataLayerClient, error) {
 		addr = "localhost:50051"
 	}
 
+	// Clean up address (strip scheme if present)
+	cleanAddr := addr
+	if strings.HasPrefix(addr, "https://") {
+		cleanAddr = strings.TrimPrefix(addr, "https://")
+		if !strings.Contains(cleanAddr, ":") {
+			cleanAddr = cleanAddr + ":443"
+		}
+	} else if strings.HasPrefix(addr, "http://") {
+		cleanAddr = strings.TrimPrefix(addr, "http://")
+		if !strings.Contains(cleanAddr, ":") {
+			cleanAddr = cleanAddr + ":80"
+		}
+	}
+
 	var opts []grpc.DialOption
 
 	// If connecting to a remote Cloud Run service AND not explicitly insecure
 	// (Check for specific address or env var to determine mode)
 	insecureEnv := os.Getenv("DATA_LAYER_INSECURE")
-	isRemote := os.Getenv("DATA_LAYER_ADDR") != "" &&
-		os.Getenv("DATA_LAYER_ADDR") != "localhost:50051" &&
+	isRemote := addr != "" &&
+		!strings.Contains(addr, "localhost") &&
 		insecureEnv != "true"
 
 	if isRemote {
 		// Use TLS for remote connections
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(nil)))
 
-		// Add authority header for Cloud Run routing
-		authority := addr
-		if idx := strings.Index(addr, ":"); idx > 0 {
-			authority = addr[:idx]
-		}
-		opts = append(opts, grpc.WithAuthority(authority))
-
 		// Create an ID token source for the target audience
 		audience := os.Getenv("DATA_LAYER_AUDIENCE")
 		if audience == "" {
-			audience = "https://" + addr
+			// Audience must be the full URL (https://service-url)
+			if strings.HasPrefix(addr, "https://") {
+				audience = addr
+			} else {
+				audience = "https://" + strings.TrimSuffix(cleanAddr, ":443")
+			}
 		}
 
 		tokenSource, err := idtoken.NewTokenSource(context.Background(), audience)
@@ -66,7 +78,8 @@ func NewDataLayerClient() (*DataLayerClient, error) {
 	// opts = append(opts, grpc.WithBlock())
 
 	// Use background context for Dial to avoid timeout during startup
-	conn, err := grpc.Dial(addr, opts...)
+	// Use background context for Dial to avoid timeout during startup
+	conn, err := grpc.Dial(cleanAddr, opts...)
 	if err != nil {
 		return nil, err
 	}
