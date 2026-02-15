@@ -91,7 +91,7 @@ resource "google_cloud_run_service" "kratos_public" {
         }
         env {
           name  = "KRATOS_SESSION_COOKIE_SAME_SITE"
-          value = "None"
+          value = "Lax"
         }
         env {
           name  = "KRATOS_SESSION_COOKIE_SECURE"
