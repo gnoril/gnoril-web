@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { CreditCard, LogIn } from "lucide-react";
 import { Button } from "../ui/button";
 
 export function Navbar() {
@@ -18,18 +19,22 @@ export function Navbar() {
                     variant="ghost"
                     size="sm"
                     asChild
-                    className="hidden sm:inline-flex text-muted-foreground hover:text-foreground hover:bg-accent hover:bg-opacity-50 transition-all rounded-full px-4"
+                    className="text-muted-foreground hover:text-foreground hover:bg-accent hover:bg-opacity-50 transition-all rounded-full px-2 sm:px-4"
                 >
-                    <a href="/pricing">Pricing</a>
+                    <a href="/pricing" aria-label="Pricing">
+                        <CreditCard className="w-5 h-5 sm:hidden" />
+                        <span className="hidden sm:inline">Pricing</span>
+                    </a>
                 </Button>
                 <Button
                     variant="outline"
                     size="sm"
-                    className="hidden sm:inline-flex"
+                    className="px-2 sm:px-4"
                     asChild
                 >
-                    <a href="https://app.gnoril.com" target="_blank" rel="noopener noreferrer">
-                        Login
+                    <a href="https://app.gnoril.com" target="_blank" rel="noopener noreferrer" aria-label="Login">
+                        <LogIn className="w-5 h-5 sm:hidden" />
+                        <span className="hidden sm:inline">Login</span>
                     </a>
                 </Button>
             </div>

@@ -19,7 +19,7 @@ resource "google_cloud_run_service" "app_layer" {
 
         env {
           name  = "VITE_API_BASE_URL"
-          value = "/api"
+          value = var.vite_api_base_url
         }
         env {
           name  = "API_GATEWAY_URL"

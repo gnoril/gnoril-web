@@ -22,3 +22,8 @@ variable "domain" {
   type        = string
   default     = "staging-app.gnoril.com"
 }
+
+variable "vite_api_base_url" {
+  description = "Base URL for the API (e.g. https://staging-api.gnoril.com)"
+  type        = string
+}
