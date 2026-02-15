@@ -53,6 +53,7 @@ type AuthHandler struct {
 	FrontendURL        string
 	PublicURL          string // Kratos public URL for browser flows
 	CookieDomain       string // Domain for session cookies
+	CookieSameSite     http.SameSite
 }
 
 func NewAuthHandler() (*AuthHandler, error) {
@@ -75,12 +76,26 @@ func NewAuthHandler() (*AuthHandler, error) {
 
 	cookieDomain := os.Getenv("COOKIE_DOMAIN")
 
+	cookieSameSiteStr := os.Getenv("KRATOS_SESSION_COOKIE_SAME_SITE")
+	var cookieSameSite http.SameSite
+	switch cookieSameSiteStr {
+	case "Lax":
+		cookieSameSite = http.SameSiteLaxMode
+	case "Strict":
+		cookieSameSite = http.SameSiteStrictMode
+	case "None":
+		cookieSameSite = http.SameSiteNoneMode
+	default:
+		cookieSameSite = http.SameSiteLaxMode // Default to Lax if not specified or invalid
+	}
+
 	return &AuthHandler{
 		kratosClient:       kratosClient,
 		PublicURL:          publicURL,
 		PostLogoutRedirect: frontendURL,
 		FrontendURL:        frontendURL,
 		CookieDomain:       cookieDomain,
+		CookieSameSite:     cookieSameSite,
 	}, nil
 }
 
@@ -200,9 +215,9 @@ func (h *AuthHandler) RegisterSession(w http.ResponseWriter, r *http.Request) {
 			Path:     "/",
 			Domain:   h.CookieDomain, // Set domain for shared cookie
 			HttpOnly: true,
-			Secure:   true,                  // Required for SameSite=None
-			SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows
-			MaxAge:   3600 * 24 * 30,        // 30 days
+			Secure:   h.CookieSameSite == http.SameSiteNoneMode, // Secure required if None
+			SameSite: h.CookieSameSite,                          // Use configured SameSite mode
+			MaxAge:   3600 * 24 * 30,                            // 30 days
 		})
 	}
 
@@ -268,9 +283,9 @@ func (h *AuthHandler) LoginSession(w http.ResponseWriter, r *http.Request) {
 			Path:     "/",
 			Domain:   h.CookieDomain, // Set domain for shared cookie
 			HttpOnly: true,
-			Secure:   true,                  // Change to true in production
-			SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows
-			MaxAge:   3600 * 24 * 30,        // 30 days
+			Secure:   h.CookieSameSite == http.SameSiteNoneMode, // Secure required if None
+			SameSite: h.CookieSameSite,                          // Use configured SameSite mode
+			MaxAge:   3600 * 24 * 30,                            // 30 days
 		})
 	}
 
@@ -420,7 +435,8 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		Domain:   h.CookieDomain, // Ensure domain matches for clearing
 		MaxAge:   -1,
 		HttpOnly: true,
-		SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows
+		Secure:   h.CookieSameSite == http.SameSiteNoneMode,
+		SameSite: h.CookieSameSite,
 	})
 
 	// Clear the Kratos continuity cookie (prevents old flows from interfering)
@@ -431,7 +447,8 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		Domain:   h.CookieDomain, // Ensure domain matches for clearing
 		MaxAge:   -1,
 		HttpOnly: true,
-		SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows
+		Secure:   h.CookieSameSite == http.SameSiteNoneMode,
+		SameSite: h.CookieSameSite,
 	})
 
 	// Clear any other auth-related cookies
@@ -443,7 +460,8 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 			Domain:   h.CookieDomain, // Ensure domain matches for clearing
 			MaxAge:   -1,
 			HttpOnly: true,
-			SameSite: http.SameSiteNoneMode, // Fix: Use None for SPA flows
+			Secure:   h.CookieSameSite == http.SameSiteNoneMode,
+			SameSite: h.CookieSameSite,
 		})
 	}
 
