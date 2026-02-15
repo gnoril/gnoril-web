@@ -15,7 +15,7 @@ app_url              = "https://staging-app.gnoril.com"
 cors_allowed_origins = "https://staging-app.gnoril.com,https://gnoril.com"
 
 # Session Cookie Domain (critical for app to see cookie)
-session_domain = "gnoril.com"
+session_domain = ".gnoril.com"
 
 smtp_connection_uri  = "smtp://resend:re_XiK17jqk_Aadob1fXNq76GDragdDpM2zY@smtp.resend.com:587"
 kratos_cookie_secret = "12345678901234567890123456789012" # 32 bytes

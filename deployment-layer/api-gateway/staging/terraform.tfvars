@@ -12,6 +12,6 @@ orchestration_layer_addr = "https://gnoril-orchestration-layer-staging-run.app"
 # From db/staging terraform output
 invoker_service_account_email = "gnoril-staging-invoker@project-884dde1a-255d-4d73-af1.iam.gserviceaccount.com"
 
-cookie_domain = "gnoril.com"
+cookie_domain = ".gnoril.com"
 
 domain = "api.gnoril.com"

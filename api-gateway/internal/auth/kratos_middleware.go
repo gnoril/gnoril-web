@@ -64,8 +64,23 @@ func (m *KratosMiddleware) Authenticate(next http.Handler) http.Handler {
 		}
 
 		// Validate session with Kratos
-		// Use X-Session-Token header for surface tokens (ory_st_...) as the Cookie method may not work correctly
-		session, err := m.client.Whoami(r.Context(), sessionCookie.Value, "")
+
+		// Validate session with Kratos
+		// Try to validate as a token first (for API-based flows that set raw token in cookie)
+		// and then as a cookie string (for browser flows that set encrypted cookie)
+		var session *kratos.Session
+		var err error
+
+		// Try as API token first
+		session, err = m.client.Whoami(r.Context(), sessionCookie.Value, "")
+
+		// If that fails or returns nil session, try as a Cookie header
+		if err != nil || session == nil || session.Id == "" {
+			// Construct the Cookie header value expected by Kratos
+			cookieString := fmt.Sprintf("ory_kratos_session=%s", sessionCookie.Value)
+			session, err = m.client.Whoami(r.Context(), "", cookieString)
+		}
+
 		if err != nil {
 			slog.Error("Failed to validate session with Kratos", "error", err)
 			w.Header().Set("Content-Type", "application/json")
@@ -166,9 +181,9 @@ func (m *KratosMiddleware) ValidateSession(ctx context.Context, sessionCookie st
 
 	return &UserInfo{
 		UserID: userID,
-		Sub:    userID,
-		Name:   name,
 		Email:  email,
+		Name:   name,
+		Sub:    userID,
 	}, nil
 }
 
