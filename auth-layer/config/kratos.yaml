@@ -139,7 +139,7 @@ session:
   lifespan: 720h
   cookie:
     domain: localhost
-    same_site: None
+    same_site: Lax
     persistent: true
 
 identity:
