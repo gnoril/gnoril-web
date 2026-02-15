@@ -73,6 +73,9 @@ func NewDataLayerClient() (*DataLayerClient, error) {
 		opts = append(opts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	}
 
+	log.Printf("DataLayerClient Config: Addr='%s', CleanAddr='%s', Remote=%v, Audience='%s'",
+		addr, cleanAddr, isRemote, os.Getenv("DATA_LAYER_AUDIENCE"))
+
 	// Remove WithBlock to allow startup even if data layer is not yet ready.
 	// Cloud Run requires the service to listen on PORT quickly.
 	// opts = append(opts, grpc.WithBlock())
