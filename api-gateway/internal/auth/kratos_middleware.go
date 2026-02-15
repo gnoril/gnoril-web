@@ -64,15 +64,11 @@ func (m *KratosMiddleware) Authenticate(next http.Handler) http.Handler {
 		}
 
 		// Validate session with Kratos
-
-		// Validate session with Kratos
 		// Try to validate as a token first (for API-based flows that set raw token in cookie)
 		// and then as a cookie string (for browser flows that set encrypted cookie)
-		var session *kratos.Session
-		var err error
 
 		// Try as API token first
-		session, err = m.client.Whoami(r.Context(), sessionCookie.Value, "")
+		session, err := m.client.Whoami(r.Context(), sessionCookie.Value, "")
 
 		// If that fails or returns nil session, try as a Cookie header
 		if err != nil || session == nil || session.Id == "" {
