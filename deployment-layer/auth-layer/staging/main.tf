@@ -109,6 +109,22 @@ resource "google_cloud_run_service" "kratos_public" {
           name  = "KRATOS_SELFSERVICE_FLOWS_VERIFICATION_ENABLED"
           value = "true"
         }
+        env {
+          name  = "KRATOS_SELFSERVICE_FLOWS_LOGIN_ENABLED"
+          value = "true"
+        }
+        env {
+          name  = "KRATOS_SELFSERVICE_FLOWS_REGISTRATION_ENABLED"
+          value = "true"
+        }
+        env {
+          name  = "KRATOS_SELFSERVICE_METHODS_OIDC_ENABLED"
+          value = "true"
+        }
+        env {
+          name  = "KRATOS_SELFSERVICE_METHODS_PASSWORD_ENABLED"
+          value = "false"
+        }
         # OIDC Providers
         env {
           name  = "KRATOS_OIDC_GOOGLE_CLIENT_ID"
@@ -178,7 +194,7 @@ resource "google_cloud_run_service" "kratos_admin" {
           value = random_password.cookie_secret.result
         }
         env {
-          name  = "KRATOS_URLS_SELF_ISSUER"
+          name = "KRATOS_URLS_SELF_ISSUER"
           # Self-issuer for admin is itself (for internal tasks) or public?
           # Usually Admin refers to itself for admin tasks.
           value = var.kratos_admin_url
