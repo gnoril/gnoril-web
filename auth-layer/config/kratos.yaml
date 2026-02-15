@@ -138,7 +138,7 @@ serve:
 session:
   lifespan: 720h
   cookie:
-    domain: localhost
+    domain: .gnoril.com
     same_site: Lax
     persistent: true
 
