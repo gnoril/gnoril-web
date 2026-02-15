@@ -9,6 +9,7 @@ import { CTASection } from "./components/landing/CTASection";
 import { Footer } from "./components/landing/Footer";
 import { PrivacyPolicy } from "./components/legal/PrivacyPolicy";
 import { TermsOfService } from "./components/legal/TermsOfService";
+import { PricingPage } from "./components/landing/PricingPage";
 
 function LandingPage() {
   return (
@@ -34,6 +35,7 @@ function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsOfService />} />
+        <Route path="/pricing" element={<PricingPage />} />
       </Routes>
     </BrowserRouter>
   );

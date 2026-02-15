@@ -1,9 +1,9 @@
 
 import { Link } from "react-router-dom";
 
-export function Footer() {
+export function Footer({ className = "bg-white" }: { className?: string }) {
     return (
-        <footer className="bg-white py-12">
+        <footer className={`${className} py-12`}>
             <div className="container px-4 mx-auto">
                 <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-zinc-500">
                     <div>

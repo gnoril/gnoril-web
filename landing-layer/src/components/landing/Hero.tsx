@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Button } from "../ui/button";
 import { HeroVisual } from "./HeroVisual";
 
 const WORDS = ["studying", "reading", "writing", "researching"];
@@ -37,16 +36,18 @@ function AnimatedWord() {
 export function Hero() {
     return (
         <section className="relative min-h-screen flex flex-col items-center justify-center pt-48 pb-32 overflow-hidden">
+            {/* Subtle Grid Background */}
+            <div className="absolute inset-0 bg-[linear-gradient(to_right,#0000000a_1px,transparent_1px),linear-gradient(to_bottom,#0000000a_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-white/50 pointer-events-none" />
 
-            {/* Content *) */}
-            <div className="container px-4 text-center z-10 max-w-4xl mx-auto mb-16">
+            <div className="container px-4 text-center z-10 max-w-3xl mx-auto mb-16">
                 <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5 }}
                 >
                     <div className="inline-flex items-center rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium text-zinc-600 mb-12 shadow-sm">
-                        <span>v0.0.34 Alpha</span>
+                        <span>v0.1.0 Beta</span>
                     </div>
                     <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-zinc-900 mb-6 flex flex-wrap items-center justify-center gap-x-3">
                         <motion.span layout transition={{ duration: 0.5, ease: "easeInOut" }}>Your AI</motion.span>
@@ -60,9 +61,7 @@ export function Hero() {
                     </p>
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                        <Button variant="default" className="shadow-lg cursor-not-allowed bg-black text-white hover:bg-black/90 disabled:opacity-100 px-6" disabled>
-                            Join Waitlist
-                        </Button>
+                        {/* Waitlist button removed */}
                     </div>
                 </motion.div>
             </div>
