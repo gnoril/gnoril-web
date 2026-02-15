@@ -59,6 +59,10 @@ resource "google_cloud_run_service" "api_gateway" {
           name  = "COOKIE_DOMAIN"
           value = var.cookie_domain
         }
+        env {
+          name  = "KRATOS_SESSION_COOKIE_SAME_SITE"
+          value = "Lax"
+        }
         # Cloud Tasks configuration
         env {
           name  = "GCS_BUCKET_NAME"
