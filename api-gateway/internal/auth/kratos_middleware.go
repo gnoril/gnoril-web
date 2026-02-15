@@ -64,9 +64,6 @@ func (m *KratosMiddleware) Authenticate(next http.Handler) http.Handler {
 		}
 
 		// Validate session with Kratos
-		// Try to validate as a token first (for API-based flows that set raw token in cookie)
-		// and then as a cookie string (for browser flows that set encrypted cookie)
-
 		// Try as API token first
 		session, err := m.client.Whoami(r.Context(), sessionCookie.Value, "")
 
@@ -81,7 +78,8 @@ func (m *KratosMiddleware) Authenticate(next http.Handler) http.Handler {
 			slog.Error("Failed to validate session with Kratos", "error", err)
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)
-			fmt.Fprintf(w, `{"success": false, "message": "Session validation failed"}`)
+			// Return detailed error for debugging
+			fmt.Fprintf(w, `{"success": false, "message": "Session validation failed: %v"}`, err.Error())
 			return
 		}
 
@@ -89,7 +87,7 @@ func (m *KratosMiddleware) Authenticate(next http.Handler) http.Handler {
 			slog.Warn("Invalid session response from Kratos")
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)
-			fmt.Fprintf(w, `{"success": false, "message": "Invalid session"}`)
+			fmt.Fprintf(w, `{"success": false, "message": "Invalid session: nil response from Kratos check"}`)
 			return
 		}
 

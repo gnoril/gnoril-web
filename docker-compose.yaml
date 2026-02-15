@@ -247,6 +247,7 @@ services:
       ORCHESTRATION_LAYER_ADDR: "orchestration-layer:50053"
       ORCHESTRATION_LAYER_INSECURE: "true"
       FRONTEND_URL: "http://localhost:8091"
+      KRATOS_SESSION_COOKIE_SAME_SITE: "Lax"
     volumes:
       - ./uploads:/app/uploads
     depends_on:
