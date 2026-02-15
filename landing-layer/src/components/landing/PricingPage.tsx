@@ -45,10 +45,10 @@ export function PricingPage() {
                                 "2M tokens for book analysis",
                                 "Unlimited notes & highlights",
                             ]}
-                            buttonText="Start for Free"
+                            buttonText="Start for Free" /
                             buttonHref="https://app.gnoril.com/signup"
-                            variant="outline"
-                            delay={0.2}
+                        variant="outline"
+                        delay={0.2}
                         />
 
                         {/* Pro Tier - Dark Card for Contrast */}

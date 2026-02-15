@@ -6,7 +6,7 @@ export function Navbar() {
         <motion.nav
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 py-4 bg-background/80 backdrop-blur-md"
+            className="fixed top-4 inset-x-4 max-w-4xl mx-auto z-50 flex items-center justify-between px-6 py-3 bg-background/80 backdrop-blur-md rounded-full border border-border/40 shadow-sm"
         >
             <a href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
                 <img src="/d.png" alt="Gnoril Logo" className="w-8 h-8 rounded-full" />
