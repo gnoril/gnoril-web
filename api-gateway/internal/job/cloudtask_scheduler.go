@@ -95,6 +95,7 @@ func (s *CloudTaskScheduler) TriggerJob(jobID string) error {
 					AuthorizationHeader: &cloudtaskspb.HttpRequest_OidcToken{
 						OidcToken: &cloudtaskspb.OidcToken{
 							ServiceAccountEmail: s.ServiceAccountEmail,
+							Audience:            s.BookProcessorURL,
 						},
 					},
 				},

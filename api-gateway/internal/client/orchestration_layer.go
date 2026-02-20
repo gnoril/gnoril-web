@@ -24,6 +24,20 @@ func NewOrchestrationLayerClient() (*OrchestrationLayerClient, error) {
 		addr = "localhost:50053"
 	}
 
+	// Clean up address (strip scheme if present)
+	cleanAddr := addr
+	if strings.HasPrefix(addr, "https://") {
+		cleanAddr = strings.TrimPrefix(addr, "https://")
+		if !strings.Contains(cleanAddr, ":") {
+			cleanAddr = cleanAddr + ":443"
+		}
+	} else if strings.HasPrefix(addr, "http://") {
+		cleanAddr = strings.TrimPrefix(addr, "http://")
+		if !strings.Contains(cleanAddr, ":") {
+			cleanAddr = cleanAddr + ":80"
+		}
+	}
+
 	var opts []grpc.DialOption
 
 	// If connecting to a remote Cloud Run service AND not explicitly insecure
@@ -35,23 +49,11 @@ func NewOrchestrationLayerClient() (*OrchestrationLayerClient, error) {
 		// Use TLS for remote connections
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(nil)))
 
-		// Add authority header for Cloud Run routing
-		authority := addr
-		if idx := strings.Index(addr, ":"); idx > 0 {
-			authority = addr[:idx]
-		}
-		// If port 443 is implied but not present, Cloud Run usually handles it, but for Authority it's safer to strip port if standard?
-		// Actually Cloud Run usually expects the domain name.
-		// Let's stick to the pattern used in DataLayer: authority = addr (maybe with port stripped if it was added)
-		// But usually addr for Cloud Run is "service-url:443" or just "service-url" (gRPC default port).
-		// For now, using the same logic as DataLayer.
-		opts = append(opts, grpc.WithAuthority(authority))
-
 		// Create an ID token source for the target audience
 		audience := os.Getenv("ORCHESTRATION_LAYER_AUDIENCE")
 		if audience == "" {
 			// Cloud Run audience is typically the service URL
-			audience = "https://" + authority
+			audience = "https://" + strings.TrimSuffix(cleanAddr, ":443")
 		}
 
 		tokenSource, err := idtoken.NewTokenSource(context.Background(), audience)
@@ -65,12 +67,15 @@ func NewOrchestrationLayerClient() (*OrchestrationLayerClient, error) {
 		opts = append(opts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	}
 
-	conn, err := grpc.Dial(addr, opts...)
+	conn, err := grpc.Dial(cleanAddr, opts...)
 	if err != nil {
 		return nil, err
 	}
 
-	log.Printf("Connected to orchestration-layer at %s (TLS: %v)", addr, isRemote)
+	log.Printf("OrchestrationLayerClient Config: Addr='%s', CleanAddr='%s', Remote=%v, Audience='%s'",
+		addr, cleanAddr, isRemote, os.Getenv("ORCHESTRATION_LAYER_AUDIENCE"))
+
+	log.Printf("Connected to orchestration-layer at %s (TLS: %v)", cleanAddr, isRemote)
 	return &OrchestrationLayerClient{conn: conn}, nil
 }
 
