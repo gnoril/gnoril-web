@@ -13,6 +13,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Download spaCy model for sentence splitting
 RUN python -m spacy download en_core_web_sm
 
+# Download FastEmbed model during build stage to bake it into the image
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='jinaai/jina-embeddings-v2-small-en')"
+
 # Copy proto definitions
 COPY protos ./protos
 

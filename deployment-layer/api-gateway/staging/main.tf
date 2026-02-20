@@ -1,3 +1,8 @@
+# Get project data for dynamic references
+data "google_project" "project" {
+  project_id = var.project_id
+}
+
 resource "google_cloud_run_service" "api_gateway" {
   name     = "gnoril-api-gateway-staging"
   location = var.region
@@ -49,7 +54,7 @@ resource "google_cloud_run_service" "api_gateway" {
         }
         env {
           name  = "ORCHESTRATION_LAYER_INSECURE"
-          value = "false"
+          value = "true"
         }
         env {
           name  = "FRONTEND_URL"
@@ -133,13 +138,41 @@ resource "google_storage_bucket" "book_storage" {
   force_destroy = false
 
   uniform_bucket_level_access = true
-  
+
   cors {
     origin          = ["*"]
     method          = ["GET", "HEAD", "PUT", "POST", "DELETE"]
     response_header = ["*"]
     max_age_seconds = 3600
   }
+}
+
+# Grant Cloud Tasks Admin to the invoker service account (needed for api-gateway to create tasks)
+resource "google_project_iam_member" "invoker_cloudtasks_admin" {
+  project = var.project_id
+  role    = "roles/cloudtasks.admin"
+  member  = "serviceAccount:${var.invoker_service_account_email}"
+}
+
+# Grant Service Account User to the invoker service account (needed to impersonate service accounts for Cloud Tasks)
+resource "google_project_iam_member" "invoker_sa_user" {
+  project = var.project_id
+  role    = "roles/iam.serviceAccountUser"
+  member  = "serviceAccount:${var.invoker_service_account_email}"
+}
+
+# Grant Cloud Tasks Enqueuer to the invoker service account (needed for api-gateway to create tasks)
+resource "google_project_iam_member" "invoker_cloudtasks_enqueuer" {
+  project = var.project_id
+  role    = "roles/cloudtasks.enqueuer"
+  member  = "serviceAccount:${var.invoker_service_account_email}"
+}
+
+# Grant TokenCreator to Cloud Tasks service agent (needed to mint OIDC tokens for Cloud Run auth)
+resource "google_project_iam_member" "cloudtasks_token_creator" {
+  project = var.project_id
+  role    = "roles/iam.serviceAccountTokenCreator"
+  member  = "serviceAccount:service-${data.google_project.project.number}@gcp-sa-cloudtasks.iam.gserviceaccount.com"
 }
 
 # Grant Admin access to the invoker service account (used by api-gateway and ingestion-layer)

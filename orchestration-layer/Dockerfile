@@ -8,6 +8,9 @@ COPY requirements.txt .
 RUN pip install --upgrade pip
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Download FastEmbed model during build stage to bake it into the image
+RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='jinaai/jina-embeddings-v2-small-en')"
+
 # Copy source and protos
 COPY protos protos
 COPY src src
