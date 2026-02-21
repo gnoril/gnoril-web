@@ -31,7 +31,7 @@ RUN protoc --go_out=/tmp/protogen \
 # Tidy dependencies after code generation
 # This is crucial because generating code adds new imports that go.mod doesn't know about yet
 # We also explicitly update grpc and protobuf to match the tools installed above (@latest)
-RUN go get -u google.golang.org/grpc@latest google.golang.org/protobuf@latest
+RUN go get google.golang.org/grpc@v1.68.1 google.golang.org/protobuf@v1.36.5
 RUN go mod tidy
 
 # Build the application

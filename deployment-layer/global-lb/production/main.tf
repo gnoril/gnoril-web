@@ -3,13 +3,16 @@ resource "google_compute_global_address" "default" {
 }
 
 # Managed SSL Certificate (V2 to replace old one without downtime/conflict)
-resource "google_compute_managed_ssl_certificate" "cert_v2" {
-  name = "gnoril-prod-cert-v2"
+resource "google_compute_managed_ssl_certificate" "cert_v3" {
+  name = "gnoril-prod-cert-v3"
 
   managed {
     domains = [
       var.domain,
       "www.${var.domain}",
+      "app.${var.domain}",
+      "api.${var.domain}",
+      "auth.${var.domain}",
       "staging-api.${var.domain}",
       "staging-app.${var.domain}",
       "staging-auth.${var.domain}"
@@ -19,28 +22,28 @@ resource "google_compute_managed_ssl_certificate" "cert_v2" {
 
 # Network Endpoint Groups (NEGs)
 resource "google_compute_region_network_endpoint_group" "landing_neg" {
-  name                  = "landing-layer-neg"
+  name                  = "landing-layer-neg-prod"
   network_endpoint_type = "SERVERLESS"
   region                = var.region
   cloud_run { service = var.landing_layer_service_name }
 }
 
 resource "google_compute_region_network_endpoint_group" "api_neg" {
-  name                  = "api-gateway-neg"
+  name                  = "api-gateway-neg-prod"
   network_endpoint_type = "SERVERLESS"
   region                = var.region
   cloud_run { service = var.api_gateway_service_name }
 }
 
 resource "google_compute_region_network_endpoint_group" "app_neg" {
-  name                  = "app-layer-neg"
+  name                  = "app-layer-neg-prod"
   network_endpoint_type = "SERVERLESS"
   region                = var.region
   cloud_run { service = var.app_layer_service_name }
 }
 
 resource "google_compute_region_network_endpoint_group" "auth_neg" {
-  name                  = "auth-layer-neg"
+  name                  = "auth-layer-neg-prod"
   network_endpoint_type = "SERVERLESS"
   region                = var.region
   cloud_run { service = var.auth_layer_service_name }
@@ -79,6 +82,21 @@ resource "google_compute_backend_service" "auth_backend" {
 resource "google_compute_url_map" "default" {
   name            = "gnoril-prod-lb"
   default_service = google_compute_backend_service.landing_backend.id
+
+  host_rule {
+    hosts        = ["api.${var.domain}"]
+    path_matcher = "api"
+  }
+
+  host_rule {
+    hosts        = ["app.${var.domain}"]
+    path_matcher = "app"
+  }
+
+  host_rule {
+    hosts        = ["auth.${var.domain}"]
+    path_matcher = "auth"
+  }
 
   host_rule {
     hosts        = ["staging-api.${var.domain}"]
@@ -125,7 +143,7 @@ resource "google_compute_url_map" "default" {
 resource "google_compute_target_https_proxy" "default" {
   name             = "gnoril-prod-https-proxy"
   url_map          = google_compute_url_map.default.id
-  ssl_certificates = [google_compute_managed_ssl_certificate.cert_v2.id]
+  ssl_certificates = [google_compute_managed_ssl_certificate.cert_v3.id]
 }
 
 # Global Forwarding Rule
