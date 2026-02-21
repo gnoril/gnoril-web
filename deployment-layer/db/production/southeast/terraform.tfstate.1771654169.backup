@@ -1,0 +1,140 @@
+{
+  "version": 4,
+  "terraform_version": "1.14.3",
+  "serial": 19,
+  "lineage": "ccc8af0a-cbd9-230a-1c1b-d00a170e70ab",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "google_sql_database_instance",
+      "name": "default",
+      "provider": "provider[\"registry.terraform.io/hashicorp/google\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "available_maintenance_versions": [],
+            "clone": [],
+            "connection_name": "project-884dde1a-255d-4d73-af1:asia-southeast1:gnoril-db-production",
+            "database_version": "POSTGRES_15",
+            "deletion_protection": true,
+            "dns_name": "",
+            "encryption_key_name": null,
+            "first_ip_address": "34.124.138.184",
+            "id": "gnoril-db-production",
+            "instance_type": "CLOUD_SQL_INSTANCE",
+            "ip_address": [
+              {
+                "ip_address": "34.124.138.184",
+                "time_to_retire": "",
+                "type": "PRIMARY"
+              },
+              {
+                "ip_address": "35.198.242.206",
+                "time_to_retire": "",
+                "type": "OUTGOING"
+              }
+            ],
+            "maintenance_version": "POSTGRES_15_16.R20260108.01_13",
+            "master_instance_name": "",
+            "name": "gnoril-db-production",
+            "private_ip_address": "",
+            "project": "project-884dde1a-255d-4d73-af1",
+            "psc_service_attachment_link": "",
+            "public_ip_address": "34.124.138.184",
+            "region": "asia-southeast1",
+            "replica_configuration": [],
+            "restore_backup_context": [],
+            "root_password": null,
+            "self_link": "https://sqladmin.googleapis.com/sql/v1beta4/projects/project-884dde1a-255d-4d73-af1/instances/gnoril-db-production",
+            "server_ca_cert": [
+              {
+                "cert": "-----BEGIN CERTIFICATE-----\nMIIDfzCCAmegAwIBAgIBADANBgkqhkiG9w0BAQsFADB3MS0wKwYDVQQuEyRjNDI0\nMjc4Ni1mODBlLTQyODUtYTYyMS1mNmM3YWQxNTRjYWQxIzAhBgNVBAMTGkdvb2ds\nZSBDbG91ZCBTUUwgU2VydmVyIENBMRQwEgYDVQQKEwtHb29nbGUsIEluYzELMAkG\nA1UEBhMCVVMwHhcNMjYwMjIwMTcwMjIwWhcNMzYwMjE4MTcwMzIwWjB3MS0wKwYD\nVQQuEyRjNDI0Mjc4Ni1mODBlLTQyODUtYTYyMS1mNmM3YWQxNTRjYWQxIzAhBgNV\nBAMTGkdvb2dsZSBDbG91ZCBTUUwgU2VydmVyIENBMRQwEgYDVQQKEwtHb29nbGUs\nIEluYzELMAkGA1UEBhMCVVMwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIB\nAQDeunrYrjXemG9aW45rbE6DBUB1vXl96+6rsOYrj6ve21FUD+4YWXAwWwaJ6iss\nEuCvutNTNDPqPybzDWmCOsa/xSKlNHOpgbYBe7ViDq7vp8wLz0IGvkZ7JAKAZHBu\n8wJqenuukovz4OuzaR8N4u3KwRz1u1ZoquQM/6+RUWeOMWBfLcQle1yQ/Yvmr0zV\nImXSsd/wwTOrPf9Ub/QC5WjhDPlsqEt73oVOxL8AYyk20jICNAMu6evoiPUXMU/Q\nPP3ts19umWpZlnsdJsLWseQzinVieeNJXPiPwS2ApNO21VQZAfJXkNRFofZjn0jm\nu+U/SYkfUINn1Ge789EKk2BFAgMBAAGjFjAUMBIGA1UdEwEB/wQIMAYBAf8CAQAw\nDQYJKoZIhvcNAQELBQADggEBAJTz+9rqc1p2Tw+YTElxjHPCpaqu6Tuzp8JLTBFA\n4agjkX3tuEs7+hfpVn+FXoRH59CjQK9Jbp/w/rBOGY3e0cOcZQazJwCTMYYA+ZMX\nbn7lixVq/U0ShkWN9XK7MJxEbKMwtC9Sw5CzR61AZL2uF/EnUN+iKiDkEasfYfUn\nbH1IkrCDt6Qzymgm184AyDpVdYweo0Zz+IltL4rRebtfjCB4t/ifaWKSVlKA0Fwq\nXfP7ecc32ajH/cHtzE7copzmozEvztG8RY9Ov9k7qmSnQ4mbRtz/avc/A4XI52Uf\noE1gBRSQdXzPHXfMAK5JpBJ9P1B+FXtKJI9HBkGTEV0R2/A=\n-----END CERTIFICATE-----",
+                "common_name": "C=US,O=Google\\, Inc,CN=Google Cloud SQL Server CA,dnQualifier=c4242786-f80e-4285-a621-f6c7ad154cad",
+                "create_time": "2026-02-20T17:02:20.268Z",
+                "expiration_time": "2036-02-18T17:03:20.268Z",
+                "sha1_fingerprint": "bb793552163e31f378c239805fd52f488311f43a"
+              }
+            ],
+            "service_account_email_address": "p543540158764-ljg93l@gcp-sa-cloud-sql.iam.gserviceaccount.com",
+            "settings": [
+              {
+                "activation_policy": "ALWAYS",
+                "active_directory_config": [],
+                "advanced_machine_features": [],
+                "availability_type": "ZONAL",
+                "backup_configuration": [
+                  {
+                    "backup_retention_settings": [
+                      {
+                        "retained_backups": 7,
+                        "retention_unit": "COUNT"
+                      }
+                    ],
+                    "binary_log_enabled": false,
+                    "enabled": false,
+                    "location": "",
+                    "point_in_time_recovery_enabled": false,
+                    "start_time": "13:00",
+                    "transaction_log_retention_days": 7
+                  }
+                ],
+                "collation": "",
+                "connector_enforcement": "NOT_REQUIRED",
+                "data_cache_config": [],
+                "database_flags": [],
+                "deletion_protection_enabled": false,
+                "deny_maintenance_period": [],
+                "disk_autoresize": true,
+                "disk_autoresize_limit": 0,
+                "disk_size": 10,
+                "disk_type": "PD_SSD",
+                "edition": "ENTERPRISE",
+                "insights_config": [],
+                "ip_configuration": [
+                  {
+                    "allocated_ip_range": "",
+                    "authorized_networks": [],
+                    "enable_private_path_for_google_cloud_services": false,
+                    "ipv4_enabled": true,
+                    "private_network": "",
+                    "psc_config": [],
+                    "require_ssl": false
+                  }
+                ],
+                "location_preference": [
+                  {
+                    "follow_gae_application": "",
+                    "secondary_zone": "",
+                    "zone": "asia-southeast1-a"
+                  }
+                ],
+                "maintenance_window": [],
+                "password_validation_policy": [],
+                "pricing_plan": "PER_USE",
+                "sql_server_audit_config": [],
+                "tier": "db-f1-micro",
+                "time_zone": "",
+                "user_labels": {},
+                "version": 4
+              }
+            ],
+            "timeouts": null
+          },
+          "sensitive_attributes": [
+            [
+              {
+                "type": "get_attr",
+                "value": "root_password"
+              }
+            ]
+          ],
+          "identity_schema_version": 0,
+          "private": "eyJlMmJmYjczMC1lY2FhLTExZTYtOGY4OC0zNDM2M2JjN2M0YzAiOnsiY3JlYXRlIjoyNDAwMDAwMDAwMDAwLCJkZWxldGUiOjE4MDAwMDAwMDAwMDAsInVwZGF0ZSI6MTgwMDAwMDAwMDAwMH19"
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}
