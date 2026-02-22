@@ -372,7 +372,7 @@ Respond with ONLY valid JSON, no explanation. Example format:
         try:
             logger.info("[EPUB TOC] Creating GenAI client...")
             client = genai.Client(
-                api_key=os.environ.get("GEMINI_API_KEY"), client_options={"timeout": 60}
+                api_key=os.environ.get("GEMINI_API_KEY")
             )
             logger.info("[EPUB TOC] Calling LLM for chapter mapping...")
             response = client.models.generate_content(
@@ -499,7 +499,7 @@ class LLMTOCGenerator:
         self.sample_size = sample_size
         logger.info("[LLM TOC] Creating GenAI client with timeout...")
         self.client = genai.Client(
-            api_key=os.environ.get("GEMINI_API_KEY"), client_options={"timeout": 60}
+            api_key=os.environ.get("GEMINI_API_KEY")
         )
         logger.info("[LLM TOC] GenAI client ready")
 
@@ -768,7 +768,7 @@ def generate_chapter_summaries(
     summaries = []
     logger.info("[SUMMARIES] Creating GenAI client...")
     client = genai.Client(
-        api_key=os.environ.get("GEMINI_API_KEY"), client_options={"timeout": 60}
+        api_key=os.environ.get("GEMINI_API_KEY")
     )
     logger.info("[SUMMARIES] GenAI client ready")
 
@@ -832,7 +832,6 @@ Respond in this exact JSON format:
                     summary=result.get("summary", ""),
                     key_characters=result.get("key_characters", []),
                     key_events=result.get("key_events", []),
-                    id=chapter_id,
                 )
             )
 
@@ -851,7 +850,6 @@ Respond in this exact JSON format:
                     summary=f"Chapter {chapter_name}",
                     key_characters=[],
                     key_events=[],
-                    id=chapter_id,
                 )
             )
 
