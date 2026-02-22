@@ -5,10 +5,10 @@ Extracts text from PDFs and EPUBs with sentence-level granularity,
 preserving physical addresses (bounding boxes for PDF, CFI for EPUB).
 
 Performance optimizations:
-- Chunked processing to avoid OOM on large documents
+- Batch processing to avoid OOM on large documents
+- Intermediate file saves to prevent memory exhaustion
 - Optional coordinate extraction (skip if not needed)
 - Simple regex fallback for sentence splitting (faster, no spaCy)
-- Optimized bbox mapping with position tracking
 """
 
 import json
@@ -17,8 +17,9 @@ import os
 import re
 import gc
 import time
+import tempfile
 from dataclasses import dataclass, asdict
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Callable
 from xml.etree import ElementTree as ET
 
 import fitz  # PyMuPDF
@@ -33,12 +34,19 @@ USE_COORDINATES = os.environ.get("USE_COORDINATES", "true").lower() == "true"
 USE_SPACY = os.environ.get("USE_SPACY", "false").lower() == "true"
 CHUNK_SIZE = int(os.environ.get("SENTENCE_CHUNK_SIZE", "3000"))
 
+# Batch processing configuration for memory management
+BATCH_MODE = os.environ.get("BATCH_MODE", "true").lower() == "true"
+BATCH_SIZE_PDF = int(os.environ.get("BATCH_SIZE_PDF", "25"))  # pages per batch
+BATCH_SIZE_EPUB = int(os.environ.get("BATCH_SIZE_EPUB", "10"))  # items per batch
+
 logger.info(
-    f"[SENTENCE_EXTRACTOR] USE_COORDINATES={USE_COORDINATES}, USE_SPACY={USE_SPACY}"
+    f"[SENTENCE_EXTRACTOR] USE_COORDINATES={USE_COORDINATES}, USE_SPACY={USE_SPACY}, "
+    f"BATCH_MODE={BATCH_MODE}, BATCH_SIZE_PDF={BATCH_SIZE_PDF}, BATCH_SIZE_EPUB={BATCH_SIZE_EPUB}"
 )
 
 # Simple regex for sentence splitting (faster, no spaCy needed)
 SENTENCE_SPLITTER = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"])")
+
 
 # Load spaCy model lazily - only if USE_SPACY=true
 nlp = None
@@ -96,42 +104,71 @@ class SentenceMetadata:
 class PDFSentenceExtractor:
     """Extract sentences from PDF with bounding box coordinates"""
 
-    def __init__(self, file_path: str):
+    def __init__(self, file_path: str, batch_size: int = None):
         self.file_path = file_path
+        self.batch_size = batch_size or BATCH_SIZE_PDF
         logger.info(f"[PDF_EXTRACTOR] Opening PDF: {file_path}")
         self.doc = fitz.open(file_path)
         logger.info(f"[PDF_EXTRACTOR] PDF opened, pages: {len(self.doc)}")
 
-    def extract(self) -> List[SentenceMetadata]:
-        """Extract all sentences with their locations"""
-        sentences = []
+    def extract(
+        self, batch_callback: Callable[[List[SentenceMetadata], int, int], None] = None
+    ) -> List[SentenceMetadata]:
+        """
+        Extract all sentences with their locations.
+
+        Args:
+            batch_callback: Optional callback(batch_sentences, batch_num, total_batches)
+                          If provided, batches are saved incrementally to reduce memory
+        """
         total_pages = len(self.doc)
+        total_batches = (total_pages + self.batch_size - 1) // self.batch_size
 
-        logger.info(f"[PDF_EXTRACTOR] Starting extraction for {total_pages} pages")
+        logger.info(
+            f"[PDF_EXTRACTOR] Starting extraction: {total_pages} pages, "
+            f"{total_batches} batches of {self.batch_size}"
+        )
 
-        for page_num in range(total_pages):
-            if page_num % 25 == 0:
+        all_sentences = []
+
+        for batch_num in range(total_batches):
+            batch_start = batch_num * self.batch_size
+            batch_end = min(batch_start + self.batch_size, total_pages)
+
+            logger.info(
+                f"[PDF_EXTRACTOR] Processing batch {batch_num + 1}/{total_batches} "
+                f"(pages {batch_start + 1}-{batch_end})"
+            )
+
+            batch_sentences = []
+
+            for page_num in range(batch_start, batch_end):
+                try:
+                    page = self.doc[page_num]
+                    page_sentences = self._extract_page_sentences(page, page_num + 1)
+                    batch_sentences.extend(page_sentences)
+                except Exception as e:
+                    logger.error(f"[PDF_EXTRACTOR] Error on page {page_num + 1}: {e}")
+                    continue
+
+            # Either call batch callback or accumulate
+            if batch_callback:
+                batch_callback(batch_sentences, batch_num, total_batches)
+                # Clear batch from memory
+                del batch_sentences
+                gc.collect()
                 logger.info(
-                    f"[PDF_EXTRACTOR] Processing page {page_num + 1}/{total_pages}"
+                    f"[PDF_EXTRACTOR] Batch {batch_num + 1} saved, memory freed"
                 )
+            else:
+                all_sentences.extend(batch_sentences)
 
-            try:
-                page = self.doc[page_num]
-                page_sentences = self._extract_page_sentences(page, page_num + 1)
-                sentences.extend(page_sentences)
+            # Force garbage collection between batches
+            gc.collect()
 
-                # Periodic garbage collection to manage memory
-                if page_num % 50 == 0 and page_num > 0:
-                    gc.collect()
-                    logger.info(f"[PDF_EXTRACTOR] GC collected at page {page_num + 1}")
-
-            except Exception as e:
-                logger.error(f"[PDF_EXTRACTOR] Error on page {page_num + 1}: {e}")
-                continue
-
-        logger.info(f"[PDF_EXTRACTOR] Completed. Total sentences: {len(sentences)}")
+        logger.info(f"[PDF_EXTRACTOR] Completed. Total sentences: {len(all_sentences)}")
         self.doc.close()
-        return sentences
+        return all_sentences
 
     def _extract_page_sentences(
         self, page: fitz.Page, page_num: int
@@ -276,8 +313,9 @@ class PDFSentenceExtractor:
 class EPUBSentenceExtractor:
     """Extract sentences from EPUB with CFI (Canonical Fragment Identifier)"""
 
-    def __init__(self, file_path: str):
+    def __init__(self, file_path: str, batch_size: int = None):
         self.file_path = file_path
+        self.batch_size = batch_size or BATCH_SIZE_EPUB
         logger.info(f"[EPUB_EXTRACTOR] Opening EPUB: {file_path}")
         start = time.time()
         self.book = epub.read_epub(file_path)
@@ -296,68 +334,75 @@ class EPUBSentenceExtractor:
                 items.append((idx + 1, item.get_name()))  # 1-indexed for CFI
         return items
 
-    def extract(self) -> List[SentenceMetadata]:
-        """Extract all sentences with CFI locations"""
-        sentences = []
+    def extract(
+        self, batch_callback: Callable[[List[SentenceMetadata], int, int], None] = None
+    ) -> List[SentenceMetadata]:
+        """
+        Extract all sentences with CFI locations.
 
+        Args:
+            batch_callback: Optional callback(batch_sentences, batch_num, total_batches)
+        """
         # Get all document items first to show progress
         doc_items = [
             item for item in self.book.get_items() if item.get_type() == ITEM_DOCUMENT
         ]
         total_items = len(doc_items)
-        logger.info(f"[EPUB_EXTRACTOR] Found {total_items} document items to process")
-
-        start_time = time.time()
-
-        for idx, item in enumerate(doc_items):
-            item_start = time.time()
-            item_path = item.get_name()
-
-            if idx % 5 == 0:
-                logger.info(
-                    f"[EPUB_EXTRACTOR] Processing item {idx + 1}/{total_items}: {item_path}"
-                )
-
-            try:
-                spine_idx = self._get_spine_index(item_path)
-
-                if idx % 5 == 0:
-                    logger.info(f"[EPUB_EXTRACTOR] Decoding XHTML: {item_path}")
-
-                content = item.get_body_content().decode("utf-8", errors="ignore")
-
-                if idx % 5 == 0:
-                    logger.info(
-                        f"[EPUB_EXTRACTOR] Extracting sentences from: {item_path} ({len(content)} bytes)"
-                    )
-
-                item_sentences = self._extract_item_sentences(
-                    content, item_path, spine_idx
-                )
-
-                if idx % 5 == 0:
-                    logger.info(
-                        f"[EPUB_EXTRACTOR] Got {len(item_sentences)} sentences from {item_path} in {time.time() - item_start:.2f}s"
-                    )
-
-                sentences.extend(item_sentences)
-
-                # Periodic GC every 10 items
-                if idx % 10 == 0 and idx > 0:
-                    gc.collect()
-                    elapsed = time.time() - start_time
-                    logger.info(
-                        f"[EPUB_EXTRACTOR] GC at item {idx + 1}, {elapsed:.1f}s elapsed, {len(sentences)} total sentences"
-                    )
-
-            except Exception as e:
-                logger.error(f"[EPUB_EXTRACTOR] Error processing {item_path}: {e}")
-                continue
+        total_batches = (total_items + self.batch_size - 1) // self.batch_size
 
         logger.info(
-            f"[EPUB_EXTRACTOR] Completed. Total sentences: {len(sentences)} in {time.time() - start_time:.2f}s"
+            f"[EPUB_EXTRACTOR] Found {total_items} document items, "
+            f"{total_batches} batches of {self.batch_size}"
         )
-        return sentences
+
+        start_time = time.time()
+        all_sentences = []
+
+        for batch_num in range(total_batches):
+            batch_start = batch_num * self.batch_size
+            batch_end = min(batch_start + self.batch_size, total_items)
+
+            logger.info(
+                f"[EPUB_EXTRACTOR] Processing batch {batch_num + 1}/{total_batches} "
+                f"(items {batch_start + 1}-{batch_end})"
+            )
+
+            batch_sentences = []
+
+            for idx in range(batch_start, batch_end):
+                item = doc_items[idx]
+                item_start = time.time()
+                item_path = item.get_name()
+
+                try:
+                    spine_idx = self._get_spine_index(item_path)
+                    content = item.get_body_content().decode("utf-8", errors="ignore")
+                    item_sentences = self._extract_item_sentences(
+                        content, item_path, spine_idx
+                    )
+                    batch_sentences.extend(item_sentences)
+
+                except Exception as e:
+                    logger.error(f"[EPUB_EXTRACTOR] Error processing {item_path}: {e}")
+                    continue
+
+            # Either call batch callback or accumulate
+            if batch_callback:
+                batch_callback(batch_sentences, batch_num, total_batches)
+                del batch_sentences
+                gc.collect()
+                logger.info(
+                    f"[EPUB_EXTRACTOR] Batch {batch_num + 1} saved, memory freed"
+                )
+            else:
+                all_sentences.extend(batch_sentences)
+
+            gc.collect()
+
+        logger.info(
+            f"[EPUB_EXTRACTOR] Completed. Total sentences: {len(all_sentences)} in {time.time() - start_time:.2f}s"
+        )
+        return all_sentences
 
     def _get_spine_index(self, item_path: str) -> Optional[int]:
         """Get the spine index for a given item"""
@@ -486,11 +531,21 @@ class EPUBSentenceExtractor:
         return cfi
 
 
-def extract_sentences(file_path: str) -> List[SentenceMetadata]:
+def extract_sentences(
+    file_path: str,
+    batch_callback: Callable[[List[SentenceMetadata], int, int], None] = None,
+) -> List[SentenceMetadata]:
     """
     Main entry point: extract sentences from a PDF or EPUB file.
 
-    Returns a list of SentenceMetadata objects with physical locations.
+    Args:
+        file_path: Path to the document
+        batch_callback: Optional callback for batch processing
+                      Signature: callback(batch_sentences, batch_num, total_batches)
+                      If provided, enables memory-efficient batch processing
+
+    Returns:
+        List of SentenceMetadata objects with physical locations.
     """
     logger.info(f"[EXTRACT] Starting extraction for: {file_path}")
     file_lower = file_path.lower()
@@ -502,9 +557,80 @@ def extract_sentences(file_path: str) -> List[SentenceMetadata]:
     else:
         raise ValueError(f"Unsupported file type: {file_path}")
 
-    result = extractor.extract()
+    result = extractor.extract(batch_callback=batch_callback)
     logger.info(f"[EXTRACT] Extraction complete: {len(result)} sentences")
     return result
+
+
+def extract_sentences_with_batches(
+    file_path: str, output_dir: str = None
+) -> Tuple[List[SentenceMetadata], List[str]]:
+    """
+    Extract sentences with automatic batch file saving.
+
+    Returns:
+        Tuple of (all_sentences, list_of_batch_files)
+    """
+    if output_dir is None:
+        output_dir = tempfile.gettempdir()
+
+    os.makedirs(output_dir, exist_ok=True)
+
+    batch_files = []
+    base_name = os.path.splitext(os.path.basename(file_path))[0]
+
+    def batch_handler(
+        batch_sentences: List[SentenceMetadata], batch_num: int, total_batches: int
+    ):
+        """Save batch to temporary file"""
+        batch_file = os.path.join(output_dir, f"{base_name}_batch_{batch_num}.json")
+        with open(batch_file, "w") as f:
+            json.dump([s.to_dict() for s in batch_sentences], f)
+        batch_files.append(batch_file)
+        logger.info(
+            f"[EXTRACT] Saved batch {batch_num + 1}/{total_batches} to {batch_file}"
+        )
+
+    # Extract with batching
+    all_sentences = extract_sentences(file_path, batch_callback=batch_handler)
+
+    return all_sentences, batch_files
+
+
+def load_batches(batch_files: List[str]) -> List[SentenceMetadata]:
+    """Load sentences from batch files"""
+    all_sentences = []
+    for bf in batch_files:
+        with open(bf, "r") as f:
+            data = json.load(f)
+            for item in data:
+                # Reconstruct SentenceMetadata
+                bboxes = None
+                if item.get("bounding_boxes"):
+                    bboxes = [BoundingBox(**bb) for bb in item["bounding_boxes"]]
+                all_sentences.append(
+                    SentenceMetadata(
+                        text=item["text"],
+                        page_number=item.get("page_number"),
+                        bounding_boxes=bboxes,
+                        xhtml_path=item.get("xhtml_path"),
+                        char_offset=item.get("char_offset"),
+                        cfi=item.get("cfi"),
+                        chapter_name=item.get("chapter_name"),
+                        hierarchy_level=item.get("hierarchy_level"),
+                    )
+                )
+    return all_sentences
+
+
+def cleanup_batch_files(batch_files: List[str]):
+    """Clean up temporary batch files"""
+    for bf in batch_files:
+        try:
+            os.remove(bf)
+            logger.info(f"[EXTRACT] Cleaned up {bf}")
+        except Exception as e:
+            logger.warning(f"[EXTRACT] Failed to cleanup {bf}: {e}")
 
 
 def save_enriched_data(
