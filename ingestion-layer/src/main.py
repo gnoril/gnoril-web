@@ -14,21 +14,28 @@ def process():
     """
     Endpoint to trigger processing job.
     Expects JSON: {"job_id": "..."}
+
+    NOTE: Runs synchronously to keep the HTTP request alive for the full job duration.
+    On Cloud Run, CPU is only allocated while a request is active — using a background
+    daemon thread causes CPU to be throttled to near-zero after the response is sent,
+    which makes enriching/chunking appear to hang indefinitely.
+
+    The caller (API Gateway) must use a long HTTP timeout (e.g. 3600s).
+    Cloud Run's own request timeout must also be set to 3600s in the service config.
     """
     data = request.json
     job_id = data.get("job_id")
     if not job_id:
         return jsonify({"error": "job_id is required"}), 400
-    
+
     logger.info(f"Received trigger for job ID: {job_id}")
-    
-    # Run processing in background thread to avoid blocking the request
-    import threading
-    thread = threading.Thread(target=process_job, args=(job_id,))
-    thread.daemon = True # Allow app to exit even if thread is running
-    thread.start()
-    
-    return jsonify({"status": "processing_queued", "job_id": job_id}), 200
+
+    try:
+        process_job(job_id)
+        return jsonify({"status": "completed", "job_id": job_id}), 200
+    except Exception as e:
+        logger.error(f"Job {job_id} failed: {e}")
+        return jsonify({"status": "failed", "job_id": job_id, "error": str(e)}), 500
 
 
 @app.route('/health', methods=['GET'])
@@ -36,7 +43,7 @@ def health():
     return jsonify({"status": "ok"}), 200
 
 def run_server():
-    """Run in HTTP Server mode (for local dev)"""
+    """Run in HTTP Server mode"""
     port = int(os.environ.get("PORT", 8080))
     logger.info(f"Starting ingestion-layer in SERVER mode on port {port}")
     app.run(host='0.0.0.0', port=port)
