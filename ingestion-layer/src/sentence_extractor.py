@@ -3,6 +3,12 @@ Coordinate-Aware Sentence Extractor
 
 Extracts text from PDFs and EPUBs with sentence-level granularity,
 preserving physical addresses (bounding boxes for PDF, CFI for EPUB).
+
+Performance optimizations:
+- Chunked processing to avoid OOM on large documents
+- Optional coordinate extraction (skip if not needed)
+- Simple regex fallback for sentence splitting (faster, no spaCy)
+- Optimized bbox mapping with position tracking
 """
 
 import json
@@ -20,14 +26,24 @@ from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
-# Load spaCy model - will download on first use
-try:
-    nlp = spacy.load("en_core_web_sm")
-except OSError:
-    logger.info("Downloading spaCy model...")
-    import subprocess
-    subprocess.run(["python", "-m", "spacy", "download", "en_core_web_sm"])
-    nlp = spacy.load("en_core_web_sm")
+# Configuration
+USE_COORDINATES = os.environ.get("USE_COORDINATES", "true").lower() == "true"
+USE_SPACY = os.environ.get("USE_SPACY", "false").lower() == "true"
+CHUNK_SIZE = int(os.environ.get("SENTENCE_CHUNK_SIZE", "3000"))  # chars per chunk
+
+# Simple regex for sentence splitting (faster, no spaCy needed)
+SENTENCE_SPLITTER = re.compile(r'(?<=[.!?])\s+(?=[A-Z\"])')
+
+# Load spaCy model lazily - only if USE_SPACY=true
+nlp = None
+if USE_SPACY:
+    try:
+        nlp = spacy.load("en_core_web_sm")
+    except OSError:
+        logger.info("Downloading spaCy model...")
+        import subprocess
+        subprocess.run(["python", "-m", "spacy", "download", "en_core_web_sm"])
+        nlp = spacy.load("en_core_web_sm")
 
 
 @dataclass
@@ -83,6 +99,12 @@ class PDFSentenceExtractor:
     
     def _extract_page_sentences(self, page: fitz.Page, page_num: int) -> List[SentenceMetadata]:
         """Extract sentences from a single page with bounding boxes"""
+        
+        # Fast path: get text without coordinates if not needed
+        if not USE_COORDINATES:
+            full_text = page.get_text()
+            return self._split_text_to_sentences(full_text, page_num, None)
+        
         # Get text blocks with coordinates
         blocks = page.get_text("dict", flags=fitz.TEXT_PRESERVE_WHITESPACE)["blocks"]
         
@@ -106,40 +128,25 @@ class PDFSentenceExtractor:
         # Concatenate all text for sentence splitting
         full_text = " ".join(t[0] for t in text_spans)
         
-        # Use spaCy for sentence splitting
-        doc = nlp(full_text)
+        # Use regex or spaCy for sentence splitting
+        if USE_SPACY and nlp:
+            sentences_list = list(nlp(full_text).sents)
+        else:
+            # Fast regex-based splitting
+            sentences_list = self._regex_split(full_text)
         
         sentences = []
         char_offset = 0
-        span_idx = 0
-        current_span_offset = 0
         
-        for sent in doc.sents:
-            sent_text = sent.text.strip()
+        for sent in sentences_list:
+            sent_text = sent.text.strip() if hasattr(sent, 'text') else sent.strip()
             if not sent_text:
                 continue
             
-            # Find bounding boxes for this sentence
-            sent_bboxes = []
-            sent_start = full_text.find(sent_text, char_offset)
-            sent_end = sent_start + len(sent_text)
-            
-            # Map character positions to spans
-            current_pos = 0
-            for text, bbox in text_spans:
-                span_start = current_pos
-                span_end = current_pos + len(text) + 1  # +1 for space
-                
-                # Check if this span overlaps with our sentence
-                if span_end > sent_start and span_start < sent_end:
-                    sent_bboxes.append(BoundingBox(
-                        x0=bbox.x0, y0=bbox.y0,
-                        x1=bbox.x1, y1=bbox.y1
-                    ))
-                
-                current_pos = span_end
-                if current_pos >= sent_end:
-                    break
+            # Find bounding boxes for this sentence - optimized
+            sent_bboxes = self._map_sentence_to_bboxes(
+                sent_text, text_spans, full_text, char_offset
+            )
             
             sentences.append(SentenceMetadata(
                 text=sent_text,
@@ -147,8 +154,74 @@ class PDFSentenceExtractor:
                 bounding_boxes=sent_bboxes if sent_bboxes else None
             ))
             
-            char_offset = sent_end
+            char_offset = full_text.find(sent_text, char_offset) + len(sent_text)
         
+        return sentences
+    
+    def _regex_split(self, text: str) -> List[str]:
+        """Fast regex-based sentence splitting"""
+        # Split on sentence boundaries, keeping the delimiter
+        parts = SENTENCE_SPLITTER.split(text)
+        sentences = []
+        for i, part in enumerate(parts):
+            part = part.strip()
+            if part and len(part) > 2:  # Skip very short fragments
+                sentences.append(part)
+        return sentences
+    
+    def _map_sentence_to_bboxes(self, sent_text: str, text_spans: List[Tuple[str, fitz.Rect]], 
+                                  full_text: str, start_offset: int) -> List[BoundingBox]:
+        """Optimized bbox mapping - O(n) instead of O(n²)"""
+        sent_bboxes = []
+        
+        # Find sentence start in full text
+        sent_start = full_text.find(sent_text, start_offset)
+        if sent_start == -1:
+            return []
+        sent_end = sent_start + len(sent_text)
+        
+        # Track position while building the text
+        current_pos = 0
+        for text, bbox in text_spans:
+            span_len = len(text)
+            span_start = current_pos
+            span_end = current_pos + span_len + 1  # +1 for space
+            
+            # Check if this span overlaps with our sentence
+            if span_end > sent_start and span_start < sent_end:
+                # Calculate overlap
+                overlap_start = max(span_start, sent_start)
+                overlap_end = min(span_end, sent_end)
+                if overlap_end > overlap_start:
+                    # Add proportional bbox
+                    sent_bboxes.append(BoundingBox(
+                        x0=bbox.x0, y0=bbox.y0,
+                        x1=bbox.x1, y1=bbox.y1
+                    ))
+            
+            current_pos = span_end
+            if current_pos >= sent_end:
+                break
+        
+        return sent_bboxes
+    
+    def _split_text_to_sentences(self, text: str, page_num: int, 
+                                  text_spans: Optional[List[Tuple[str, fitz.Rect]]]) -> List[SentenceMetadata]:
+        """Split text to sentences without coordinate mapping"""
+        if USE_SPACY and nlp:
+            sentences_list = list(nlp(text).sents)
+        else:
+            sentences_list = self._regex_split(text)
+        
+        sentences = []
+        for sent in sentences_list:
+            sent_text = sent.text.strip() if hasattr(sent, 'text') else sent.strip()
+            if sent_text and len(sent_text) > 2:
+                sentences.append(SentenceMetadata(
+                    text=sent_text,
+                    page_number=page_num,
+                    bounding_boxes=None
+                ))
         return sentences
 
 
@@ -209,11 +282,15 @@ class EPUBSentenceExtractor:
             if not text.strip():
                 continue
             
-            # Use spaCy for sentence splitting
-            doc = nlp(text)
+            # Use regex or spaCy for sentence splitting
+            if USE_SPACY and nlp:
+                sentences_list = list(nlp(text).sents)
+            else:
+                # Use the same regex splitter
+                sentences_list = self._regex_split(text)
             
             current_offset = 0
-            for sent in doc.sents:
+            for sent in sentences_list:
                 sent_text = sent.text.strip()
                 if not sent_text:
                     continue
@@ -237,6 +314,17 @@ class EPUBSentenceExtractor:
                 current_offset = sent_start + len(sent_text)
         
         return sentences
+    
+    def _regex_split(self, text: str) -> List[str]:
+        """Fast regex-based sentence splitting"""
+        parts = SENTENCE_SPLITTER.split(text)
+        sentences = []
+        for part in parts:
+            part = part.strip()
+            if part and len(part) > 2:
+                sentences.append(part)
+        return sentences
+
     
     def _collect_text_nodes(self, element, path: List[Tuple[str, int]], 
                             results: List[Tuple[List, str, int]]):

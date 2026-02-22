@@ -4,7 +4,7 @@ image_url  = "asia-south2-docker.pkg.dev/project-884dde1a-255d-4d73-af1/gnoril/a
 
 frontend_url             = "https://staging-app.gnoril.com"
 kratos_public_url        = "https://staging-auth.gnoril.com"
-data_layer_addr          = "https://gnoril-data-layer-staging-jtfyr3iq7q-el.a.run.app"
+data_layer_addr          = "gnoril-data-layer-staging-jtfyr3iq7q-el.a.run.app:443"
 kratos_admin_url         = "https://gnoril-kratos-admin-staging-jtfyr3iq7q-el.a.run.app"
 ingestion_layer_url      = "https://gnoril-ingestion-layer-staging-jtfyr3iq7q-el.a.run.app"
 orchestration_layer_addr = "https://gnoril-orchestration-layer-staging-jtfyr3iq7q-el.a.run.app"
