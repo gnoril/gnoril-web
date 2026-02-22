@@ -832,7 +832,6 @@ Respond in this exact JSON format:
                     summary=result.get("summary", ""),
                     key_characters=result.get("key_characters", []),
                     key_events=result.get("key_events", []),
-                    id=chapter_id,
                 )
             )
 
@@ -851,7 +850,6 @@ Respond in this exact JSON format:
                     summary=f"Chapter {chapter_name}",
                     key_characters=[],
                     key_events=[],
-                    id=chapter_id,
                 )
             )
 
