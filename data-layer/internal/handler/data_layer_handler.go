@@ -83,6 +83,23 @@ func (h *DataLayerHandler) CreateUser(ctx context.Context, req *pb.CreateUserReq
 		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
 	}
 
+	// Check if a user with this email already exists before attempting to insert.
+	// This handles the case where a social login provider (e.g. Google) creates a
+	// new Kratos identity for an email that was previously registered via password.
+	// Returning the existing user avoids the duplicate key constraint violation and
+	// lets the session resolve cleanly without any error surfaced to the user.
+	if req.Email != "" {
+		existing, err := h.userRepo.GetByEmail(ctx, req.Email)
+		if err == nil {
+			// A user with this email already exists — return them.
+			return userToProto(existing), nil
+		}
+		if !errors.Is(err, repository.ErrNotFound) {
+			return nil, status.Errorf(codes.Internal, "failed to check existing email: %v", err)
+		}
+		// ErrNotFound: no existing user with this email, proceed to create.
+	}
+
 	user := &model.User{
 		ID:            id,
 		Email:         req.Email,
