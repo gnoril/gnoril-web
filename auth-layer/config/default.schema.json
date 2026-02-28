@@ -16,10 +16,6 @@
             "credentials": {
               "password": {
                 "identifier": true
-              },
-              "code": {
-                "identifier": true,
-                "via": "email"
               }
             },
             "verification": {

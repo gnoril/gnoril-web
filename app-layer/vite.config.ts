@@ -25,12 +25,12 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: '/i_need_a_very_minimal_naturally_abnormal_spiral_logo__1_-removebg-preview.png',
+            src: '/gnoril.png',
             sizes: '192x192',
             type: 'image/png',
           },
           {
-            src: '/i_need_a_very_minimal_naturally_abnormal_spiral_logo__1_-removebg-preview.png',
+            src: '/gnoril.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable',
