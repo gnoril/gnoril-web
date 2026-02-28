@@ -5,19 +5,30 @@ from typing import List, Dict, Any
 
 from .state import AgentState
 from .tools import tools_schema, get_book_toc, get_chapter_summaries
-# Vector search logic needs to be integrated or imported
-# Since we removed vector_retriever_adapter, we need a way to call vector search.
-# We can import `OrchestrationLayer`?? No, circular dependency.
-# We should move the `_vector_retriever_adapter` logic to a helper or tool function.
-
-# Circular dependency issue: tools.py imports grpc_utils? No.
-# But vector search needs `GraphClient`.
-# Let's import GraphClient in the tool function or in the node.
 
 from llm_client import LLMClient
 from graph_client import GraphClient
 
 logger = logging.getLogger(__name__)
+
+# Module-level singletons — initialised once at server startup via init_singletons().
+_llm_client: LLMClient = None
+_graph_client: GraphClient = None
+
+def init_singletons():
+    """Call this once during server startup to pre-load the embedding model
+    and open the gRPC channel before the first request arrives."""
+    global _llm_client, _graph_client
+    logger.info("Pre-loading LLMClient (embedding model) and GraphClient...")
+    _llm_client = LLMClient()
+    _graph_client = GraphClient()
+    logger.info("Singletons ready.")
+
+def _get_llm_client() -> LLMClient:
+    return _llm_client
+
+def _get_graph_client() -> GraphClient:
+    return _graph_client
 
 async def agent_node(state: AgentState) -> AgentState:
     """
@@ -25,7 +36,7 @@ async def agent_node(state: AgentState) -> AgentState:
     """
     logger.info("--- Agent Node ---")
     
-    llm = LLMClient()
+    llm = _get_llm_client()
     
     # System prompt that instructs the agent to use tools
     system_prompt = """You are a reading assistant helping users with questions about a book they are reading.
@@ -104,10 +115,8 @@ The user is currently reading a book's content. Always search before answering."
         if not book_id:
              book_id = state["book_id"] # Implicitly use current book if not provided
         
-        # We need to instantiate GraphClient here
-        graph_client = GraphClient()
-        # And embedder? LLMClient has one.
-        embed_client = LLMClient() 
+        graph_client = _get_graph_client()
+        embed_client = _get_llm_client()
         embedding = await embed_client.get_embedding(query)
         
         resp = await graph_client.search(book_id, state["user_id"], embedding, top_k=5)
@@ -175,8 +184,8 @@ async def tool_executor_node(state: AgentState) -> AgentState:
             book_id = args.get("book_id", state["book_id"])
             
             # Ad-hoc execution of search (since we can't easily serialize the local func)
-            graph_client = GraphClient()
-            llm_client = LLMClient()
+            graph_client = _get_graph_client()
+            llm_client = _get_llm_client()
             embedding = await llm_client.get_embedding(query)
             resp = await graph_client.search(book_id, state["user_id"], embedding, top_k=5)
             
