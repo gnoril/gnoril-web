@@ -4,7 +4,9 @@ selfservice:
   default_browser_return_url: ${KRATOS_URLS_BROWSER}
   allowed_return_urls:
     - ${KRATOS_URLS_BROWSER}
-    - ${KRATOS_URLS_BROWSER?redirect_to=true}
+    - ${KRATOS_URLS_BROWSER}auth/token
+    - ${KRATOS_URLS_BROWSER}auth/callback
+    - ${KRATOS_URLS_BROWSER}dashboard
   
   flows:
     registration:
@@ -69,10 +71,11 @@ selfservice:
       cors:
         enabled: true
         allowed_origins:
-          - ${KRATOS_URLS_BROWSER}
+          - ${KRATOS_CORS_ALLOWED_ORIGINS}
         allowed_headers:
           - Content-Type
           - Authorization
+          - Cookie
         allow_credentials: true
     
     admin:
@@ -87,5 +90,7 @@ selfservice:
   session:
     lifespan: 720h
     cookie:
+      domain: ${KRATOS_SESSION_COOKIE_DOMAIN}
       same_site: Lax
       persistent: true
+
