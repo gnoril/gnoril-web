@@ -86,18 +86,36 @@ func (h *DataLayerHandler) CreateUser(ctx context.Context, req *pb.CreateUserReq
 	// Check if a user with this email already exists before attempting to insert.
 	// This handles the case where a social login provider (e.g. Google) creates a
 	// new Kratos identity for an email that was previously registered via password.
-	// Returning the existing user avoids the duplicate key constraint violation and
-	// lets the session resolve cleanly without any error surfaced to the user.
 	if req.Email != "" {
 		existing, err := h.userRepo.GetByEmail(ctx, req.Email)
 		if err == nil {
-			// A user with this email already exists — return them.
-			return userToProto(existing), nil
+			// A user with this email already exists under a different Kratos identity.
+			// We must still insert a real row for the new Kratos ID, because all other
+			// tables (books, notes, annotations, etc.) have FK constraints on users.id.
+			// We copy the existing user's tier and quota, and use a synthetic alias email
+			// so the unique+not-null constraint on email is satisfied.
+			aliasEmail := id + "@kratos-alias.internal"
+			aliasUser := &model.User{
+				ID:            id,
+				Email:         aliasEmail,
+				HomeShard:     existing.HomeShard,
+				AllowedTokens: existing.AllowedTokens,
+				Tier:          existing.Tier,
+			}
+			if createErr := h.userRepo.Create(ctx, aliasUser); createErr != nil {
+				// Alias row already exists (user is logging in again via social).
+				// Fetch the current row from DB so we return live data (e.g. used_tokens).
+				if fetched, fetchErr := h.userRepo.Get(ctx, id); fetchErr == nil {
+					return userToProto(fetched), nil
+				}
+				return userToProto(aliasUser), nil
+			}
+			return userToProto(aliasUser), nil
 		}
 		if !errors.Is(err, repository.ErrNotFound) {
 			return nil, status.Errorf(codes.Internal, "failed to check existing email: %v", err)
 		}
-		// ErrNotFound: no existing user with this email, proceed to create.
+		// ErrNotFound: no existing user with this email, proceed to create normally.
 	}
 
 	user := &model.User{
