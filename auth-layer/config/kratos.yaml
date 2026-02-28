@@ -13,12 +13,6 @@ selfservice:
       enabled: true
       lifespan: 10m
       ui_url: ${KRATOS_URLS_REGISTRATION_UI}
-      after:
-        oidc:
-          # After a successful OIDC registration, create a session immediately.
-          # This also enables Kratos to detect duplicate emails and link accounts.
-          hooks:
-            - hook: session
 
     login:
       lifespan: 10m

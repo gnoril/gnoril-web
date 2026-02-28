@@ -11,10 +11,7 @@ selfservice:
       enabled: true
       lifespan: 15m
       ui_url: ${KRATOS_URLS_REGISTRATION}
-      after:
-        oidc:
-          hooks:
-            - hook: session
+
     
     login:
       lifespan: 15m
