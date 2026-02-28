@@ -4,7 +4,7 @@ import { LoginForm, useAuthStore } from '@/components/auth';
 
 export function LoginPage() {
     const navigate = useNavigate();
-    const { user, isInitialized, checkAuth } = useAuthStore();
+    const { user, isInitialized } = useAuthStore();
 
     // Clear logout intent flag when login page loads - user wants to log in again
     useEffect(() => {
