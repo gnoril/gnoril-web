@@ -38,6 +38,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Allow large bundles in the precache manifest (default limit is 2 MiB).
+        // The main bundle is ~3.1 MB — raise the limit to unblock the build.
+        // TODO: code-split Mermaid/Cytoscape heavy deps to reduce bundle size.
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MiB
         // Cache API responses with NetworkFirst (fresh data preferred)
         runtimeCaching: [
           {
