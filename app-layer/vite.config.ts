@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
+import { VitePWA } from 'vite-plugin-pwa'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -10,7 +11,52 @@ export default defineConfig({
         plugins: [['babel-plugin-react-compiler']],
       },
     }),
-    tailwindcss()
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      devOptions: { enabled: true },
+      manifest: {
+        name: 'Gnoril',
+        short_name: 'Gnoril',
+        description: 'Gnoril — your intelligent reading companion',
+        theme_color: '#0a0a0a',
+        background_color: '#0a0a0a',
+        display: 'standalone',
+        start_url: '/',
+        icons: [
+          {
+            src: '/i_need_a_very_minimal_naturally_abnormal_spiral_logo__1_-removebg-preview.png',
+            sizes: '192x192',
+            type: 'image/png',
+          },
+          {
+            src: '/i_need_a_very_minimal_naturally_abnormal_spiral_logo__1_-removebg-preview.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
+        ],
+      },
+      workbox: {
+        // Cache API responses with NetworkFirst (fresh data preferred)
+        runtimeCaching: [
+          {
+            urlPattern: /^\/(?:auth|users|books|settings|oauth|upload|uploads|notes|annotations|chat)\//,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'api-cache',
+              networkTimeoutSeconds: 10,
+              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 },
+            },
+          },
+          {
+            urlPattern: /\.(?:js|css|woff2?|png|svg|jpg|ico)$/,
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'static-assets' },
+          },
+        ],
+      },
+    }),
   ],
   resolve: {
     alias: {
