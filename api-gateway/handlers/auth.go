@@ -415,19 +415,20 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(userInfo)
 }
 
-// Logout invalidates the Kratos session and clears the session cookie.
-// It uses the Kratos browser logout flow so that Kratos clears its own session
-// cookie with exactly the right domain/path settings, regardless of what the
-// api-gateway's COOKIE_DOMAIN env var is set to.
+// Logout invalidates the Kratos session and clears auth cookies.
+//
+// The frontend calls this via fetch() POST, then navigates to /login itself.
+// So for POST requests we just invalidate the session server-side and return 200 OK.
+// GET requests (direct browser visits / legacy links) get a redirect instead.
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
-	sessionCookie, err := r.Cookie(SessionCookieName)
-	if err == nil && sessionCookie.Value != "" {
-		// 1. Ask Kratos for a browser logout token. Kratos validates the session
-		//    and returns a one-time logout URL that we redirect the browser to.
+	sessionCookie, cookieErr := r.Cookie(SessionCookieName)
+
+	if cookieErr == nil && sessionCookie.Value != "" {
+		// Try the Kratos browser logout flow first — it gives us a server-side
+		// logout token that properly invalidates the session in Kratos's DB.
 		logoutURL := fmt.Sprintf("%s/self-service/logout/browser", h.PublicURL)
 		req, reqErr := http.NewRequestWithContext(r.Context(), http.MethodGet, logoutURL, nil)
 		if reqErr == nil {
-			// Forward the session cookie so Kratos recognises the session.
 			req.Header.Set("Cookie", SessionCookieName+"="+sessionCookie.Value)
 			resp, doErr := http.DefaultClient.Do(req)
 			if doErr == nil && resp.StatusCode == http.StatusOK {
@@ -437,21 +438,31 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 					LogoutToken string `json:"logout_token"`
 				}
 				if jsonErr := json.NewDecoder(resp.Body).Decode(&body); jsonErr == nil && body.LogoutURL != "" {
-					// Clear helpers cookies locally first, then let Kratos handle the session.
-					h.clearLocalCookies(w)
-					http.Redirect(w, r, body.LogoutURL, http.StatusFound)
-					return
+					// Perform the actual session deletion via the token URL server-side.
+					// We do NOT redirect the browser there — the frontend handles navigation.
+					tokenReq, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, body.LogoutURL, nil)
+					http.DefaultClient.Do(tokenReq) //nolint:errcheck
 				}
 			}
 		}
-		// Fallback: call the native logout API directly.
+
+		// Fallback: native logout API (works for session-token based sessions).
 		if logErr := h.kratosClient.Logout(r.Context(), sessionCookie.Value); logErr != nil {
-			slog.Debug("Kratos native logout failed, clearing cookies anyway", "error", logErr)
+			slog.Debug("Kratos native logout failed", "error", logErr)
 		}
 	}
 
+	// Always clear local cookies regardless of whether Kratos call succeeded.
 	h.clearLocalCookies(w)
-	http.Redirect(w, r, h.PostLogoutRedirect, http.StatusFound)
+
+	// For fetch()-based POST calls (the frontend's logout action), return 200 OK.
+	// The frontend does window.location.replace('/login') after this resolves.
+	// For GET requests (direct browser visit), redirect to the login page.
+	if r.Method == http.MethodPost {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	http.Redirect(w, r, h.PostLogoutRedirect+"/login", http.StatusFound)
 }
 
 // clearLocalCookies clears all auth-related cookies set by the api-gateway.
