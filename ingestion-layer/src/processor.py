@@ -129,7 +129,7 @@ def process_job(job_id):
         try:
             logger.info(f"Checking token quota for user {job.user_id}...")
             user = client.GetUser(gnoril_pb2.GetUserRequest(id=job.user_id))
-            
+
             if user.used_tokens + token_count > user.allowed_tokens:
                 error_msg = f"Token quota exceeded. Used: {user.used_tokens}, Request: {token_count}, Allowed: {user.allowed_tokens}"
                 logger.error(error_msg)
@@ -143,8 +143,20 @@ def process_job(job_id):
                 id=job.user_id, tokens=token_count
             ))
         except grpc.RpcError as e:
-            logger.error(f"Failed to verify token quota: {e}")
-            raise e
+            if e.code() == grpc.StatusCode.NOT_FOUND:
+                # User record not found for this Kratos identity ID. This can happen
+                # when a social login (e.g. Google) creates a new Kratos identity for
+                # an email that was previously registered with a password — the new ID
+                # has no row in the data-layer yet. Log a warning and skip quota
+                # enforcement so the job can complete. The Kratos account-linking
+                # config change will prevent this from happening for new logins.
+                logger.warning(
+                    f"User record not found for id={job.user_id} during quota check "
+                    f"(likely a social-login identity mismatch). Skipping quota enforcement."
+                )
+            else:
+                logger.error(f"Failed to verify token quota: {e}")
+                raise e
         
         # --- Enrichment & Chunking ---
         cost_tracker = CostTracker()
