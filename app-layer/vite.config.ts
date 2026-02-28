@@ -42,6 +42,9 @@ export default defineConfig({
         // The main bundle is ~3.1 MB — raise the limit to unblock the build.
         // TODO: code-split Mermaid/Cytoscape heavy deps to reduce bundle size.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MiB
+        // Don't intercept navigations to /auth/social/ — these must reach the
+        // backend (API gateway → Kratos) for OAuth redirects to work.
+        navigateFallbackDenylist: [/^\/auth\/social\//],
         // Cache API responses with NetworkFirst (fresh data preferred)
         runtimeCaching: [
           {
@@ -49,7 +52,7 @@ export default defineConfig({
             handler: 'NetworkOnly',
             options: {
               cacheName: 'api-cache',
-              
+
               expiration: { maxEntries: 0, maxAgeSeconds: 0 },
             },
           },
