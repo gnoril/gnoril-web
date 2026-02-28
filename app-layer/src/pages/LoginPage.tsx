@@ -25,24 +25,7 @@ export function LoginPage() {
         }
     }, [isInitialized, user, navigate]);
 
-    // Check if we just logged in (recent login) - need to verify session
-    const justLoggedInStr = sessionStorage.getItem('gnoril_just_logged_in');
-    const loginTimestamp = justLoggedInStr ? parseInt(justLoggedInStr, 10) : 0;
-    const isRecentLogin = loginTimestamp > 0 && (Date.now() - loginTimestamp < 10000);
-
-    // If not initialized or recent login, trigger auth check
-    useEffect(() => {
-        if (!isInitialized || (isRecentLogin && !user)) {
-            console.log('[LoginPage] Checking auth state...');
-            checkAuth();
-        }
-    }, [isInitialized, user, checkAuth, isRecentLogin]);
-
-    const handleSuccess = () => {
-        console.log('[LoginPage] Login success, navigating to dashboard');
-        navigate('/', { replace: true });
-    };
-
+    // Handle social login click - redirects to API gateway which redirects to Kratos
     const handleSocialLogin = async (provider: 'google' | 'microsoft' | 'github') => {
         console.log('[LoginPage] Social login clicked:', provider);
         try {
@@ -52,7 +35,7 @@ export function LoginPage() {
         }
     };
 
-    // Show loading while checking auth
+    // Show loading while checking auth (only on initial app load, not here)
     if (!isInitialized) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 px-4">
@@ -67,7 +50,7 @@ export function LoginPage() {
     return (
         <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 px-4">
             <LoginForm
-                onSuccess={handleSuccess}
+                onSuccess={() => navigate('/', { replace: true })}
                 onSocialLoginClick={handleSocialLogin}
             />
         </div>
