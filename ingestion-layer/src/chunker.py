@@ -108,18 +108,24 @@ class LateChunker:
         
         return chunks
     
-    def embed_chunks(self, chunks: List[Chunk]) -> np.ndarray:
-        """Embed all chunks using late chunking model."""
+    def embed_chunks(self, chunks: List[Chunk], batch_size: int = 8) -> np.ndarray:
+        """Embed chunks in small batches to cap peak memory usage."""
         if not chunks:
             return np.array([])
-        
+
         model = self._load_model()
         texts = [c.text for c in chunks]
-        
-        logger.info(f"Embedding {len(texts)} chunks...")
-        embeddings = list(model.embed(texts))
-        
-        return np.array(embeddings, dtype=np.float32)
+
+        logger.info(f"Embedding {len(texts)} chunks in batches of {batch_size}...")
+        all_embeddings = []
+        for i in range(0, len(texts), batch_size):
+            batch = texts[i:i + batch_size]
+            batch_embeddings = list(model.embed(batch))
+            all_embeddings.extend(batch_embeddings)
+            logger.info(f"  Embedded batch {i // batch_size + 1}/{(len(texts) + batch_size - 1) // batch_size}")
+
+        return np.array(all_embeddings, dtype=np.float32)
+
     
     def _aggregate_coordinates(self, sentences: List[Dict]) -> ChunkCoordinates:
         pdf_bboxes = []
@@ -183,6 +189,12 @@ def chunk_document(enriched_json_path: str,
     # Embed chunks
     embeddings = chunker.embed_chunks(chunks)
     logger.info(f"Generated embeddings with shape {embeddings.shape}")
+
+    # Free the embedding model from RAM immediately after use — it occupies
+    # ~2-3 GB and is not needed for the rest of the pipeline.
+    chunker._model = None
+    import gc; gc.collect()
+
     
     # Determine output paths
     base_path = enriched_json_path.rsplit('.', 1)[0].replace('_enriched', '')
