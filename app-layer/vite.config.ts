@@ -46,11 +46,11 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: /^\/(?:auth|users|books|settings|oauth|upload|uploads|notes|annotations|chat)\//,
-            handler: 'NetworkFirst',
+            handler: 'NetworkOnly',
             options: {
               cacheName: 'api-cache',
-              networkTimeoutSeconds: 10,
-              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 },
+              
+              expiration: { maxEntries: 0, maxAgeSeconds: 0 },
             },
           },
           {
