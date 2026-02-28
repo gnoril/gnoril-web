@@ -46,7 +46,7 @@ server {
     }
 
     # Handle frontend auth callback route (SPA) - must come before general /auth/ proxy
-    location /auth/token {
+    location = /auth/token {
         try_files $uri $uri/ /index.html;
     }
 
