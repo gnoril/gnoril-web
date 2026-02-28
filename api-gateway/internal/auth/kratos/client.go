@@ -634,7 +634,17 @@ func (c *Client) Logout(ctx context.Context, sessionToken string) error {
 		return fmt.Errorf("session token is required for logout")
 	}
 
-	slog.Debug("Logout request received", "hasToken", sessionToken != "")
+	slog.Debug("Performing Kratos logout", "hasToken", sessionToken != "")
+
+	body := kratos.PerformNativeLogoutBody{
+		SessionToken: sessionToken,
+	}
+
+	_, err := c.frontendAPI.FrontendAPI.PerformNativeLogout(ctx).PerformNativeLogoutBody(body).Execute()
+	if err != nil {
+		return fmt.Errorf("failed to logout from Kratos: %w", err)
+	}
+
 	return nil
 }
 

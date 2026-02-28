@@ -415,57 +415,66 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(userInfo)
 }
 
-// Logout clears the session cookies and logs out from Kratos
+// Logout invalidates the Kratos session and clears the session cookie.
+// It uses the Kratos browser logout flow so that Kratos clears its own session
+// cookie with exactly the right domain/path settings, regardless of what the
+// api-gateway's COOKIE_DOMAIN env var is set to.
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	sessionCookie, err := r.Cookie(SessionCookieName)
 	if err == nil && sessionCookie.Value != "" {
-		// Try to logout from Kratos - sessionToken parameter might not work with this SDK
-		// but we try anyway
-		logErr := h.kratosClient.Logout(r.Context(), sessionCookie.Value)
-		if logErr != nil {
-			slog.Debug("Kratos logout failed, session may still be valid server-side", "error", logErr)
+		// 1. Ask Kratos for a browser logout token. Kratos validates the session
+		//    and returns a one-time logout URL that we redirect the browser to.
+		logoutURL := fmt.Sprintf("%s/self-service/logout/browser", h.PublicURL)
+		req, reqErr := http.NewRequestWithContext(r.Context(), http.MethodGet, logoutURL, nil)
+		if reqErr == nil {
+			// Forward the session cookie so Kratos recognises the session.
+			req.Header.Set("Cookie", SessionCookieName+"="+sessionCookie.Value)
+			resp, doErr := http.DefaultClient.Do(req)
+			if doErr == nil && resp.StatusCode == http.StatusOK {
+				defer resp.Body.Close()
+				var body struct {
+					LogoutURL   string `json:"logout_url"`
+					LogoutToken string `json:"logout_token"`
+				}
+				if jsonErr := json.NewDecoder(resp.Body).Decode(&body); jsonErr == nil && body.LogoutURL != "" {
+					// Clear helpers cookies locally first, then let Kratos handle the session.
+					h.clearLocalCookies(w)
+					http.Redirect(w, r, body.LogoutURL, http.StatusFound)
+					return
+				}
+			}
+		}
+		// Fallback: call the native logout API directly.
+		if logErr := h.kratosClient.Logout(r.Context(), sessionCookie.Value); logErr != nil {
+			slog.Debug("Kratos native logout failed, clearing cookies anyway", "error", logErr)
 		}
 	}
 
-	// Clear the session cookie
-	http.SetCookie(w, &http.Cookie{
-		Name:     SessionCookieName,
-		Value:    "",
-		Path:     "/",
-		Domain:   h.CookieDomain, // Ensure domain matches for clearing
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   h.CookieSameSite == http.SameSiteNoneMode,
-		SameSite: h.CookieSameSite,
-	})
+	h.clearLocalCookies(w)
+	http.Redirect(w, r, h.PostLogoutRedirect, http.StatusFound)
+}
 
-	// Clear the Kratos continuity cookie (prevents old flows from interfering)
-	http.SetCookie(w, &http.Cookie{
-		Name:     "ory_kratos_continuity",
-		Value:    "",
-		Path:     "/",
-		Domain:   h.CookieDomain, // Ensure domain matches for clearing
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   h.CookieSameSite == http.SameSiteNoneMode,
-		SameSite: h.CookieSameSite,
-	})
-
-	// Clear any other auth-related cookies
-	for _, cookieName := range []string{RefreshCookieName, StateCookieName, PKCECookieName} {
+// clearLocalCookies clears all auth-related cookies set by the api-gateway.
+func (h *AuthHandler) clearLocalCookies(w http.ResponseWriter) {
+	cookiesToClear := []string{
+		SessionCookieName,
+		"ory_kratos_continuity",
+		RefreshCookieName,
+		StateCookieName,
+		PKCECookieName,
+	}
+	for _, name := range cookiesToClear {
 		http.SetCookie(w, &http.Cookie{
-			Name:     cookieName,
+			Name:     name,
 			Value:    "",
 			Path:     "/",
-			Domain:   h.CookieDomain, // Ensure domain matches for clearing
+			Domain:   h.CookieDomain,
 			MaxAge:   -1,
 			HttpOnly: true,
 			Secure:   h.CookieSameSite == http.SameSiteNoneMode,
 			SameSite: h.CookieSameSite,
 		})
 	}
-
-	http.Redirect(w, r, h.PostLogoutRedirect, http.StatusFound)
 }
 
 // VerificationRequest defines the payload for email verification
