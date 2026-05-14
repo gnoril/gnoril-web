@@ -9,7 +9,6 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
-	"gorm.io/datatypes"
 
 	"gnoril/data-layer/internal/model"
 	"gnoril/data-layer/internal/repository"
@@ -23,7 +22,6 @@ type DataLayerHandler struct {
 	bookRepo         repository.BookRepository
 	progressRepo     repository.ReadingProgressRepository
 	annotationRepo   repository.AnnotationRepository
-	noteRepo         repository.NoteRepository
 	chatSessionRepo  repository.ChatSessionRepository
 	chatMessageRepo  repository.ChatMessageRepository
 	tagUsageRepo     repository.TagUsageRepository
@@ -37,7 +35,6 @@ func NewDataLayerHandler(
 	bookRepo repository.BookRepository,
 	progressRepo repository.ReadingProgressRepository,
 	annotationRepo repository.AnnotationRepository,
-	noteRepo repository.NoteRepository,
 	chatSessionRepo repository.ChatSessionRepository,
 	chatMessageRepo repository.ChatMessageRepository,
 	tagUsageRepo repository.TagUsageRepository,
@@ -49,7 +46,6 @@ func NewDataLayerHandler(
 		bookRepo:         bookRepo,
 		progressRepo:     progressRepo,
 		annotationRepo:   annotationRepo,
-		noteRepo:         noteRepo,
 		chatSessionRepo:  chatSessionRepo,
 		chatMessageRepo:  chatMessageRepo,
 		tagUsageRepo:     tagUsageRepo,
@@ -341,10 +337,6 @@ func (h *DataLayerHandler) UpdateReadingProgress(ctx context.Context, req *pb.Up
 		Scale:           req.Scale,
 	}
 
-	if req.RsvpProgressJson != nil {
-		progress.RsvpProgress = datatypes.JSON(*req.RsvpProgressJson)
-	}
-
 	if err := h.progressRepo.Upsert(ctx, progress); err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to update reading progress: %v", err)
 	}
@@ -431,120 +423,6 @@ func (h *DataLayerHandler) DeleteAnnotation(ctx context.Context, req *pb.DeleteA
 
 	if err := h.annotationRepo.Delete(ctx, id); err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to delete annotation: %v", err)
-	}
-
-	return &emptypb.Empty{}, nil
-}
-
-// --- Notes ---
-
-func (h *DataLayerHandler) CreateNote(ctx context.Context, req *pb.CreateNoteRequest) (*pb.Note, error) {
-	bookID, err := uuid.Parse(req.BookId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
-	}
-	userID := req.UserId
-	if userID == "" {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
-	}
-
-	note := &model.Note{
-		BookID:  bookID,
-		UserID:  userID,
-		Title:   req.Title,
-		Content: req.Content,
-	}
-
-	if err := h.noteRepo.Create(ctx, note); err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to create note: %v", err)
-	}
-
-	return noteToProto(note), nil
-}
-
-func (h *DataLayerHandler) GetNote(ctx context.Context, req *pb.GetNoteRequest) (*pb.Note, error) {
-	id, err := uuid.Parse(req.Id)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid note ID: %v", err)
-	}
-
-	note, err := h.noteRepo.Get(ctx, id)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, status.Errorf(codes.NotFound, "note not found")
-		}
-		return nil, status.Errorf(codes.Internal, "failed to get note: %v", err)
-	}
-
-	return noteToProto(note), nil
-}
-
-func (h *DataLayerHandler) ListNotes(ctx context.Context, req *pb.ListNotesRequest) (*pb.ListNotesResponse, error) {
-	bookID, err := uuid.Parse(req.BookId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid book ID: %v", err)
-	}
-	userID := req.UserId
-	if userID == "" {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: empty")
-	}
-
-	filter := repository.NoteFilter{
-		BookID:        bookID,
-		UserID:        userID,
-		TitleContains: req.TitleContains,
-		PageSize:      int(req.PageSize),
-		PageToken:     req.PageToken,
-	}
-
-	notes, nextToken, err := h.noteRepo.List(ctx, filter)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to list notes: %v", err)
-	}
-
-	pbNotes := make([]*pb.Note, len(notes))
-	for i, n := range notes {
-		pbNotes[i] = noteToProto(n)
-	}
-
-	return &pb.ListNotesResponse{
-		Notes:         pbNotes,
-		NextPageToken: nextToken,
-	}, nil
-}
-
-func (h *DataLayerHandler) UpdateNote(ctx context.Context, req *pb.UpdateNoteRequest) (*pb.Note, error) {
-	id, err := uuid.Parse(req.Id)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid note ID: %v", err)
-	}
-
-	note, err := h.noteRepo.Get(ctx, id)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, status.Errorf(codes.NotFound, "note not found")
-		}
-		return nil, status.Errorf(codes.Internal, "failed to get note: %v", err)
-	}
-
-	note.Title = req.Title
-	note.Content = req.Content
-
-	if err := h.noteRepo.Update(ctx, note); err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to update note: %v", err)
-	}
-
-	return noteToProto(note), nil
-}
-
-func (h *DataLayerHandler) DeleteNote(ctx context.Context, req *pb.DeleteNoteRequest) (*emptypb.Empty, error) {
-	id, err := uuid.Parse(req.Id)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid note ID: %v", err)
-	}
-
-	if err := h.noteRepo.Delete(ctx, id); err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to delete note: %v", err)
 	}
 
 	return &emptypb.Empty{}, nil
@@ -919,7 +797,6 @@ func progressToProto(p *model.ReadingProgress) *pb.ReadingProgress {
 		Version:          int32(p.Version),
 		CreatedAt:        timestamppb.New(p.CreatedAt),
 		UpdatedAt:        timestamppb.New(p.UpdatedAt),
-		RsvpProgressJson: p.RsvpProgress.String(),
 	}
 }
 
@@ -939,19 +816,6 @@ func annotationToProto(a *model.Annotation) *pb.Annotation {
 		Version:      int32(a.Version),
 		CreatedAt:    timestamppb.New(a.CreatedAt),
 		UpdatedAt:    timestamppb.New(a.UpdatedAt),
-	}
-}
-
-func noteToProto(n *model.Note) *pb.Note {
-	return &pb.Note{
-		Id:        n.ID.String(),
-		BookId:    n.BookID.String(),
-		UserId:    n.UserID,
-		Title:     n.Title,
-		Content:   n.Content,
-		Version:   int32(n.Version),
-		CreatedAt: timestamppb.New(n.CreatedAt),
-		UpdatedAt: timestamppb.New(n.UpdatedAt),
 	}
 }
 

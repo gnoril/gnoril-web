@@ -21,7 +21,17 @@ yarn-error.log*
 # Terraform sensitive files - never commit these
 terraform.tfvars
 **/terraform.tfvars
-terraform.tfstate
-terraform.tfstate.backup
-**/terraform.tfstate
-**/terraform.tfstate.backup
+*.tfstate
+*.tfstate.*
+**/*.tfstate
+**/*.tfstate.*
+
+# Secrets, certs, cookies & binaries
+*.pem
+*.key
+cookies.txt
+mailpit-certs/
+**/__pycache__/
+*.pyc
+api-gateway/cmd/server/server
+api-gateway/api-gateway-new

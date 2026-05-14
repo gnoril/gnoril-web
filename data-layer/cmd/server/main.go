@@ -42,7 +42,6 @@ func main() {
 		&model.Book{},
 		&model.ReadingProgress{},
 		&model.Annotation{},
-		&model.Note{},
 		&model.ChatSession{},
 		&model.ChatMessage{},
 		&model.TagUsage{},
@@ -64,7 +63,6 @@ func main() {
 	bookRepo := repository.NewPostgresBookRepository(db)
 	progressRepo := repository.NewPostgresReadingProgressRepository(db)
 	annotationRepo := repository.NewPostgresAnnotationRepository(db)
-	noteRepo := repository.NewPostgresNoteRepository(db)
 	chatSessionRepo := repository.NewPostgresChatSessionRepository(db)
 	chatMessageRepo := repository.NewPostgresChatMessageRepository(db)
 	tagUsageRepo := repository.NewPostgresTagUsageRepository(db)
@@ -77,7 +75,6 @@ func main() {
 		bookRepo,
 		progressRepo,
 		annotationRepo,
-		noteRepo,
 		chatSessionRepo,
 		chatMessageRepo,
 		tagUsageRepo,

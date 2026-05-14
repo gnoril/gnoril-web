@@ -1,7 +1,0 @@
-project_id = "project-884dde1a-255d-4d73-af1"
-region     = "asia-south1"
-domain     = "gnoril.com"
-landing_layer_service_name = "gnoril-landing-layer-prod"
-api_gateway_service_name   = "gnoril-api-gateway-staging"
-app_layer_service_name     = "gnoril-app-layer-staging"
-auth_layer_service_name    = "gnoril-kratos-public-staging"

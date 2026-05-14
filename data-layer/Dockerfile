@@ -7,8 +7,8 @@ WORKDIR /app
 RUN apk add --no-cache git protobuf protobuf-dev
 
 # Install Go protobuf plugins
-RUN go install google.golang.org/protobuf/cmd/protoc-gen-go@latest && \
-    go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+RUN go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.5 && \
+    go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1
 
 # Copy module files first for caching
 COPY go.mod go.sum* ./

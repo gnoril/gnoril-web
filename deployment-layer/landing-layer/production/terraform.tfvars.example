@@ -1,4 +1,0 @@
-project_id = "YOUR_PROJECT_ID"
-region     = "asia-southeast1"
-image_url  = "asia-southeast1-docker.pkg.dev/YOUR_PROJECT_ID/gnoril/landing-layer:latest"
-domain     = "gnoril.com"

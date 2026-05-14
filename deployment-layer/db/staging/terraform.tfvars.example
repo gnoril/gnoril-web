@@ -1,5 +1,0 @@
-project_id         = "YOUR_PROJECT_ID"
-region             = "asia-south1"
-db_user            = "gnoril_user"
-db_password        = "YOUR_SECURE_PASSWORD"
-kratos_db_password = "YOUR_KRATOS_DB_PASSWORD"

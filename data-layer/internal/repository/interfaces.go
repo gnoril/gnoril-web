@@ -30,15 +30,6 @@ type AnnotationFilter struct {
 	PageToken string
 }
 
-// NoteFilter defines filters for listing notes
-type NoteFilter struct {
-	BookID        uuid.UUID
-	UserID        string
-	TitleContains *string
-	PageSize      int
-	PageToken     string
-}
-
 // ChatSessionFilter defines filters for listing chat sessions
 type ChatSessionFilter struct {
 	BookID        uuid.UUID
@@ -88,15 +79,6 @@ type AnnotationRepository interface {
 	List(ctx context.Context, filter AnnotationFilter) ([]*model.Annotation, string, error)
 	Create(ctx context.Context, annotation *model.Annotation) error
 	Update(ctx context.Context, annotation *model.Annotation) error
-	Delete(ctx context.Context, id uuid.UUID) error
-}
-
-// NoteRepository defines the interface for note data access
-type NoteRepository interface {
-	Get(ctx context.Context, id uuid.UUID) (*model.Note, error)
-	List(ctx context.Context, filter NoteFilter) ([]*model.Note, string, error)
-	Create(ctx context.Context, note *model.Note) error
-	Update(ctx context.Context, note *model.Note) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }
 

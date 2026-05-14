@@ -1,6 +1,4 @@
-
-# Stage 1: Build
-FROM node:20-alpine AS builder
+FROM node:20-alpine
 WORKDIR /app
 
 # Install dependencies
@@ -11,13 +9,6 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Stage 2: Serve
-FROM nginx:alpine
-COPY --from=builder /app/dist /usr/share/nginx/html
-COPY default.conf.template /etc/nginx/templates/default.conf.template
-COPY env.sh /env.sh
-RUN chmod +x /env.sh
 EXPOSE 8080
 
-# Run env.sh which handles config substitution and starts nginx
-CMD ["/env.sh"]
+CMD ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "8080"]
