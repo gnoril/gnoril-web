@@ -510,6 +510,18 @@ service GraphSearchService {
 
   // Retrieve Chapter Summaries (from LMDB)
   rpc GetChapterSummaries(GetChapterSummariesRequest) returns (GetChapterSummariesResponse);
+
+  // Retrieve sequential chunks by chunk_id range [start_chunk_id, end_chunk_id]
+  rpc GetChunksByRange(GetChunksByRangeRequest) returns (GetChunksResponse);
+
+  // Retrieve sequential chunks belonging to a chapter (paginated)
+  rpc GetChapterChunks(GetChapterChunksRequest) returns (GetChapterChunksResponse);
+
+  // Exact / BM25 keyword search across chunks
+  rpc SearchExactText(SearchExactTextRequest) returns (SearchGraphResponse);
+
+  // Locate chunk(s) around the user's current reading position (CFI or progress %)
+  rpc GetPassageByProgress(GetPassageByProgressRequest) returns (GetChunksResponse);
 }
 
 // Request to index a graph from file
@@ -541,6 +553,9 @@ message SearchGraphRequest {
   int32 top_k = 3;                  // Number of initial vector matches (e.g., 5)
   int32 graph_hops = 4;             // Depth of graph traversal (e.g., 1)
   string user_id = 5;               // User ID for user-specific GCS paths
+  string chapter_name = 6;          // Optional chapter filter
+  int32 max_chunk_id = 7;           // Optional spoiler guard (0 = no limit)
+  string query_text = 8;            // Optional raw query text for BM25
 }
 
 // Response with matched nodes and their connections
@@ -574,4 +589,50 @@ message ChapterSummary {
   repeated string key_characters = 5;
   repeated string key_events = 6;
   int32 id = 7; // Chapter index (0-based or 1-based, consistent with TOC)
+}
+
+message GetChunksByRangeRequest {
+  string book_id = 1;
+  string user_id = 2;
+  int32 start_chunk_id = 3;
+  int32 end_chunk_id = 4;
+}
+
+message GetChunksResponse {
+  repeated NodeResult nodes = 1;
+  int32 total_book_chunks = 2;
+  int32 matched_chunk_id = 3;
+}
+
+message GetChapterChunksRequest {
+  string book_id = 1;
+  string user_id = 2;
+  string chapter_name = 3;
+  int32 offset = 4;
+  int32 limit = 5;
+}
+
+message GetChapterChunksResponse {
+  repeated NodeResult nodes = 1;
+  int32 total_chunks = 2;
+  int32 start_chunk_id = 3;
+  int32 end_chunk_id = 4;
+  string matched_chapter_name = 5;
+}
+
+message SearchExactTextRequest {
+  string book_id = 1;
+  string user_id = 2;
+  string query_text = 3;
+  int32 top_k = 4;
+  string chapter_name = 5;
+  int32 max_chunk_id = 6;
+}
+
+message GetPassageByProgressRequest {
+  string book_id = 1;
+  string user_id = 2;
+  string current_cfi = 3;
+  int32 progress_percent = 4;
+  int32 window = 5;
 }

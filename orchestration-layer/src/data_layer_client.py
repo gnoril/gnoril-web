@@ -77,5 +77,72 @@ class DataLayerClient:
                 logger.error(f"GetReadingProgress failed: {e}")
             return None
 
+    async def list_annotations(self, book_id: str, user_id: str, annotation_type: str = None, page_size: int = 50):
+        """Fetch user's highlights and inline notes for a book."""
+        try:
+            kwargs = {
+                "book_id": book_id,
+                "user_id": user_id,
+                "page_size": page_size,
+            }
+            if annotation_type:
+                kwargs["type"] = annotation_type
+            request = gnoril_pb2.ListAnnotationsRequest(**kwargs)
+            response = await self.stub.ListAnnotations(request)
+            return list(response.annotations)
+        except grpc.RpcError as e:
+            logger.error(f"ListAnnotations failed: {e}")
+            return []
+
+    async def list_notes(self, book_id: str, user_id: str, page_size: int = 50):
+        """Fetch user's standalone notes for a book."""
+        try:
+            request = gnoril_pb2.ListNotesRequest(
+                book_id=book_id,
+                user_id=user_id,
+                page_size=page_size,
+            )
+            response = await self.stub.ListNotes(request)
+            return list(response.notes)
+        except grpc.RpcError as e:
+            logger.error(f"ListNotes failed: {e}")
+            return []
+
+    async def create_note(self, book_id: str, user_id: str, title: str, content: str):
+        """Create a standalone note for the user on a book."""
+        try:
+            request = gnoril_pb2.CreateNoteRequest(
+                book_id=book_id,
+                user_id=user_id,
+                title=title,
+                content=content,
+            )
+            return await self.stub.CreateNote(request)
+        except grpc.RpcError as e:
+            logger.error(f"CreateNote failed: {e}")
+            return None
+
+    async def list_books(self, user_id: str, page_size: int = 50):
+        """List books in the user's library."""
+        try:
+            request = gnoril_pb2.ListBooksRequest(
+                user_id=user_id,
+                page_size=page_size,
+            )
+            response = await self.stub.ListBooks(request)
+            return list(response.books)
+        except grpc.RpcError as e:
+            logger.error(f"ListBooks failed: {e}")
+            return []
+
+    async def get_user_settings(self, user_id: str):
+        """Fetch user settings (including reader_config_json with optional LLM config)."""
+        try:
+            request = gnoril_pb2.GetUserSettingsRequest(user_id=user_id)
+            return await self.stub.GetUserSettings(request)
+        except grpc.RpcError as e:
+            logger.error(f"GetUserSettings failed: {e}")
+            return None
+
     async def close(self):
         await self.channel.close()

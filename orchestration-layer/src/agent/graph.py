@@ -29,7 +29,7 @@ class StateGraph:
     def add_conditional_edges(self, start: str, router: Callable[[AgentState], str]):
         self.conditional_edges[start] = router
 
-    async def invoke(self, state: AgentState) -> AgentState:
+    async def invoke(self, state: AgentState, max_steps: int = 6) -> AgentState:
         """Run the graph until completion."""
         current_node = self.entry_point
         if not current_node:
@@ -38,6 +38,9 @@ class StateGraph:
         steps_trace = []
         
         while current_node != self.end_point:
+            if len(steps_trace) >= max_steps:
+                logger.warning(f"Agent reached max_steps ({max_steps}), stopping loop.")
+                break
             logger.info(f"Executing Agent Node: {current_node}")
             steps_trace.append(current_node)
             
