@@ -90,10 +90,25 @@ class OrchestrationLayer(gnoril_pb2_grpc.AIServiceServicer):
             else:
                 history = list(request.history)
             
-            # 2. Fetch context metadata
+            # 2. Fetch context metadata & per-user LLM settings
             book_info = None
             reading_progress = None
             current_chapter_summary = None
+            llm_config = None
+
+            if request.user_id:
+                try:
+                    user_settings = await self.data_layer.get_user_settings(request.user_id)
+                    if user_settings and user_settings.reader_config_json:
+                        cfg = json.loads(user_settings.reader_config_json)
+                        if isinstance(cfg, dict) and isinstance(cfg.get("llm"), dict):
+                            llm_config = cfg["llm"]
+                            logger.info(
+                                f"Using user LLM settings: base_url={llm_config.get('baseUrl') or llm_config.get('base_url') or '(default)'}, "
+                                f"model={llm_config.get('model') or '(default)'}"
+                            )
+                except Exception as e:
+                    logger.warning(f"Failed to parse user LLM settings: {e}")
             
             if request.book_id:
                 book_info = await self.data_layer.get_book(request.book_id)
@@ -131,12 +146,23 @@ class OrchestrationLayer(gnoril_pb2_grpc.AIServiceServicer):
             if request.book_id and request.user_id:
                 # ... (Agent Workflow execution remains same) ...
                 # Initialize State
+                rp_dict = None
+                if reading_progress:
+                    rp_dict = {
+                        "current_cfi": reading_progress.current_cfi,
+                        "progress_percent": reading_progress.progress_percent,
+                    }
+
                 initial_state: AgentState = {
                     "user_query": request.user_query,
                     "chat_history": [{"role": m.role, "content": m.content} for m in history],
                     "book_id": request.book_id,
                     "user_id": request.user_id,
+                    "reading_progress": rp_dict,
+                    "llm_config": llm_config,
                     "classification": None,
+                    "agent_messages": [],
+                    "tool_turns": 0,
                     "retrieved_docs": [],
                     "generation": None,
                     "steps": []
@@ -153,9 +179,9 @@ class OrchestrationLayer(gnoril_pb2_grpc.AIServiceServicer):
                 workflow.add_conditional_edges("agent", should_continue)
                 workflow.add_edge("tool_executor", "agent")
                 
-                # Execute
+                # Execute (allow up to 12 tool-calling loops = 25 node executions)
                 logger.info("Executing Agent Workflow...")
-                final_state = await workflow.invoke(initial_state)
+                final_state = await workflow.invoke(initial_state, max_steps=25)
                 logger.info(f"Agent finished. Steps: {final_state.get('steps', [])}")
                 
                 # Process Results
@@ -198,7 +224,7 @@ class OrchestrationLayer(gnoril_pb2_grpc.AIServiceServicer):
             
             # 6. Stream Generation & Accumulate & Track Citations
             cited_indices = set()
-            async for delta in self.llm.stream_chat(messages):
+            async for delta in self.llm.stream_chat(messages, llm_config=llm_config):
                 full_response += delta
                 yield gnoril_pb2.StreamChatResponse(content_delta=delta)
             
@@ -248,7 +274,7 @@ Title (3-5 words only, no quotes):"""
                         
                         title_messages = [{"role": "user", "content": title_prompt}]
                         generated_title = ""
-                        async for delta in self.llm.stream_chat(title_messages):
+                        async for delta in self.llm.stream_chat(title_messages, llm_config=llm_config):
                             generated_title += delta
                         
                         # Clean and limit title
