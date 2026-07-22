@@ -208,22 +208,28 @@ class EPUBStructureAnalyzer:
 
         logger.info(f"Final mapping has {len(xhtml_to_chapter)} entries")
 
-        # Enrich sentences with chapter names
+        # Enrich sentences with chapter names (forward-filling across unlabeled continuation files)
         matched_count = 0
+        forward_filled_count = 0
+        last_chapter_info = None
         for sent in sentences:
             xhtml_path = getattr(sent, "xhtml_path", None)
-            if not xhtml_path:
-                continue
-
-            chapter_info = xhtml_to_chapter.get(xhtml_path)
+            chapter_info = xhtml_to_chapter.get(xhtml_path) if xhtml_path else None
             if chapter_info:
                 title, level = chapter_info
                 sent.chapter_name = title
                 sent.hierarchy_level = level
+                last_chapter_info = chapter_info
                 matched_count += 1
+            elif last_chapter_info:
+                title, level = last_chapter_info
+                sent.chapter_name = title
+                sent.hierarchy_level = level
+                forward_filled_count += 1
 
         logger.info(
-            f"Enriched {matched_count}/{len(sentences)} sentences with chapter names"
+            f"Enriched {matched_count}/{len(sentences)} sentences directly "
+            f"(+{forward_filled_count} forward-filled) with chapter names"
         )
 
         # Build headers list for TOC (find first sentence of each chapter)

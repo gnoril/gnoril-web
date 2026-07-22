@@ -3,21 +3,24 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
+	"net/http"
 	"sync"
 	"time"
 
+	"gnoril/api-gateway/internal/auth"
 	"gnoril/api-gateway/internal/client"
-	"gnoril/api-gateway/internal/ws"
 	pb "gnoril/data-layer/pkg/api/v1"
 )
 
-// JobProgressTracker tracks active jobs and broadcasts progress updates via WebSocket
+// JobProgressTracker tracks active jobs and streams progress updates via SSE
 type JobProgressTracker struct {
-	hub       *ws.Hub
-	dataLayer *client.DataLayerClient
-	mu        sync.Mutex
-	tracking  map[string]*trackedJob // jobID -> tracked job info
+	dataLayer   *client.DataLayerClient
+	mu          sync.Mutex
+	tracking    map[string]*trackedJob // jobID -> tracked job info
+	subMu       sync.RWMutex
+	subscribers map[string]map[chan []byte]struct{} // userID -> set of SSE channels
 }
 
 type trackedJob struct {
@@ -29,11 +32,77 @@ type trackedJob struct {
 }
 
 // NewJobProgressTracker creates a new job progress tracker
-func NewJobProgressTracker(hub *ws.Hub, dataLayer *client.DataLayerClient) *JobProgressTracker {
+func NewJobProgressTracker(dataLayer *client.DataLayerClient) *JobProgressTracker {
 	return &JobProgressTracker{
-		hub:       hub,
-		dataLayer: dataLayer,
-		tracking:  make(map[string]*trackedJob),
+		dataLayer:   dataLayer,
+		tracking:    make(map[string]*trackedJob),
+		subscribers: make(map[string]map[chan []byte]struct{}),
+	}
+}
+
+// Subscribe registers an SSE listener for a user's job progress updates
+func (t *JobProgressTracker) Subscribe(userID string) (chan []byte, func()) {
+	ch := make(chan []byte, 32)
+	t.subMu.Lock()
+	if t.subscribers[userID] == nil {
+		t.subscribers[userID] = make(map[chan []byte]struct{})
+	}
+	t.subscribers[userID][ch] = struct{}{}
+	t.subMu.Unlock()
+
+	unsubscribe := func() {
+		t.subMu.Lock()
+		if subs, ok := t.subscribers[userID]; ok {
+			delete(subs, ch)
+			if len(subs) == 0 {
+				delete(t.subscribers, userID)
+			}
+		}
+		t.subMu.Unlock()
+	}
+	return ch, unsubscribe
+}
+
+// StreamProgress serves Server-Sent Events (SSE) for processing job updates
+func (t *JobProgressTracker) StreamProgress(w http.ResponseWriter, r *http.Request) {
+	userID := auth.GetUserID(r.Context())
+	if userID == "" {
+		http.Error(w, `{"error": "unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+
+	ch, unsubscribe := t.Subscribe(userID)
+	defer unsubscribe()
+
+	// Send initial comment so client EventSource opens immediately
+	fmt.Fprintf(w, ": connected\n\n")
+	flusher.Flush()
+
+	keepalive := time.NewTicker(20 * time.Second)
+	defer keepalive.Stop()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case data := <-ch:
+			fmt.Fprintf(w, "event: job_progress\ndata: %s\n\n", data)
+			flusher.Flush()
+		case <-keepalive.C:
+			fmt.Fprintf(w, ": keepalive\n\n")
+			flusher.Flush()
+		}
 	}
 }
 
@@ -42,7 +111,6 @@ func (t *JobProgressTracker) TrackJob(jobID, userID string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	// Already tracking?
 	if _, exists := t.tracking[jobID]; exists {
 		return
 	}
@@ -72,7 +140,7 @@ func (t *JobProgressTracker) StopTracking(jobID string) {
 }
 
 func (t *JobProgressTracker) pollJob(ctx context.Context, tracked *trackedJob) {
-	ticker := time.NewTicker(1500 * time.Millisecond) // Poll every 1.5 seconds
+	ticker := time.NewTicker(1500 * time.Millisecond)
 	defer ticker.Stop()
 
 	dlClient := pb.NewDataLayerServiceClient(t.dataLayer.GetConnection())
@@ -89,16 +157,12 @@ func (t *JobProgressTracker) pollJob(ctx context.Context, tracked *trackedJob) {
 				continue
 			}
 
-			// Check for changes
-			if job.CurrentStage != tracked.LastStage || job.ProgressPercent != tracked.LastPercent {
+			if job.CurrentStage != tracked.LastStage || job.ProgressPercent != tracked.LastPercent || job.Status == "completed" || job.Status == "failed" {
 				tracked.LastStage = job.CurrentStage
 				tracked.LastPercent = job.ProgressPercent
-
-				// Broadcast progress update
 				t.broadcastProgress(tracked.UserID, job)
 			}
 
-			// Stop tracking if job is complete or failed
 			if job.Status == "completed" || job.Status == "failed" {
 				log.Printf("[JobTracker] Job %s finished with status: %s", tracked.JobID, job.Status)
 				t.StopTracking(tracked.JobID)
@@ -115,21 +179,16 @@ func (t *JobProgressTracker) broadcastProgress(userID string, job *pb.Processing
 		return
 	}
 
-	msg := struct {
-		Type   string          `json:"type"`
-		Entity string          `json:"entity"`
-		Action string          `json:"action"`
-		Data   json.RawMessage `json:"data"`
-	}{
-		Type:   "sync",
-		Entity: "job_progress",
-		Action: "update",
-		Data:   data,
+	t.subMu.RLock()
+	subs := t.subscribers[userID]
+	for ch := range subs {
+		select {
+		case ch <- data:
+		default:
+			// Drop if client is slow
+		}
 	}
+	t.subMu.RUnlock()
 
-	msgBytes, _ := json.Marshal(msg)
-
-	// Broadcast to all of user's WebSocket connections
-	t.hub.Broadcast(userID, "", msgBytes, nil)
-	log.Printf("[JobTracker] Broadcast progress for job %s: %s %d%%", job.Id, job.CurrentStage, job.ProgressPercent)
+	log.Printf("[JobTracker] SSE progress for job %s: %s %d%%", job.Id, job.CurrentStage, job.ProgressPercent)
 }

@@ -118,45 +118,13 @@ def process_job(job_id):
             logger.warning(f"Unsupported file type: {job.file_type}")
             extracted_text = "Unsupported file type"
 
-        # Count tokens and check quota
-        update_progress("counting_tokens", 15, "Counting tokens and checking quota...")
+        # Count tokens
+        update_progress("counting_tokens", 15, "Counting tokens...")
         token_count = 0
         if extracted_text and extracted_text != "Unsupported file type":
             logger.info(f"Extracted text length: {len(extracted_text)} chars")
             token_count = count_tokens(extracted_text)
             logger.info(f"Token Count: {token_count}")
-        
-        try:
-            logger.info(f"Checking token quota for user {job.user_id}...")
-            user = client.GetUser(gnoril_pb2.GetUserRequest(id=job.user_id))
-
-            if user.used_tokens + token_count > user.allowed_tokens:
-                error_msg = f"Token quota exceeded. Used: {user.used_tokens}, Request: {token_count}, Allowed: {user.allowed_tokens}"
-                logger.error(error_msg)
-                client.UpdateProcessingJobStatus(gnoril_pb2.UpdateProcessingJobStatusRequest(
-                    id=job_id, status="failed", error_message=error_msg
-                ))
-                return
-
-            logger.info(f"Quota valid. Adding {token_count} tokens...")
-            client.AddUserTokens(gnoril_pb2.AddUserTokensRequest(
-                id=job.user_id, tokens=token_count
-            ))
-        except grpc.RpcError as e:
-            if e.code() == grpc.StatusCode.NOT_FOUND:
-                # User record not found for this Kratos identity ID. This can happen
-                # when a social login (e.g. Google) creates a new Kratos identity for
-                # an email that was previously registered with a password — the new ID
-                # has no row in the data-layer yet. Log a warning and skip quota
-                # enforcement so the job can complete. The Kratos account-linking
-                # config change will prevent this from happening for new logins.
-                logger.warning(
-                    f"User record not found for id={job.user_id} during quota check "
-                    f"(likely a social-login identity mismatch). Skipping quota enforcement."
-                )
-            else:
-                logger.error(f"Failed to verify token quota: {e}")
-                raise e
         
         # --- Enrichment & Chunking ---
         cost_tracker = CostTracker()
@@ -176,13 +144,30 @@ def process_job(job_id):
             skeleton = generate_structure(sentences, file_path, use_llm_fallback=True)
             logger.info(f"Generated TOC with {len(skeleton.toc)} entries")
             
-            # 3. Generate chapter summaries
-            update_progress("summarizing", 55, "Generating chapter summaries...")
-            logger.info("Generating chapter summaries...")
-            chapter_summaries = generate_chapter_summaries(
-                sentences, skeleton.toc, cost_tracker=cost_tracker
-            )
-            logger.info(f"Generated {len(chapter_summaries)} chapter summaries")
+            # 3. Generate chapter summaries (controlled by user settings checkbox or ENABLE_SUMMARIZING env)
+            enable_summarizing = os.environ.get("ENABLE_SUMMARIZING", "false").lower() == "true"
+            try:
+                user_settings = client.GetUserSettings(
+                    gnoril_pb2.GetUserSettingsRequest(user_id=job.user_id)
+                )
+                if user_settings and user_settings.reader_config_json:
+                    import json as _json
+                    cfg = _json.loads(user_settings.reader_config_json)
+                    if isinstance(cfg, dict) and isinstance(cfg.get("indexing"), dict):
+                        enable_summarizing = bool(cfg["indexing"].get("summarizeChapters", False))
+            except Exception as settings_err:
+                logger.warning(f"Failed to fetch user indexing settings (using default): {settings_err}")
+
+            chapter_summaries = []
+            if enable_summarizing:
+                update_progress("summarizing", 55, "Generating chapter summaries...")
+                logger.info("Generating chapter summaries...")
+                chapter_summaries = generate_chapter_summaries(
+                    sentences, skeleton.toc, cost_tracker=cost_tracker
+                )
+                logger.info(f"Generated {len(chapter_summaries)} chapter summaries")
+            else:
+                logger.info("Skipping chapter summaries (disabled in user settings)")
             
             # 4. Save enriched data
             enriched_path = file_path.rsplit('.', 1)[0] + '_enriched.json'

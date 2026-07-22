@@ -18,130 +18,6 @@ services:
       retries: 5
     restart: always
 
-  # PostgreSQL Database for Kratos
-  kratos-postgres:
-    image: postgres:15-alpine
-    container_name: kratos-postgres
-    environment:
-      POSTGRES_USER: kratos
-      POSTGRES_PASSWORD: kratos
-      POSTGRES_DB: kratos
-    ports:
-      - "5433:5432"
-    volumes:
-      - kratos_postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U kratos" ]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    restart: always
-
-  # Ory Kratos Identity Management (Public API)
-  kratos-public:
-    build:
-      context: ./auth-layer
-      dockerfile: Dockerfile
-    image: oryd/kratos:v1.2.0
-    command: serve -c /etc/config/kratos/kratos.yaml --dev --watch-courier
-    container_name: kratos-public
-    ports:
-      - "4433:4433" # Public API
-      - "4434:4434" # Admin API
-    volumes:
-      - ./auth-layer/config:/etc/config/kratos
-    environment:
-      DSN: postgres://kratos:kratos@kratos-postgres:5432/kratos?sslmode=disable
-      # Point UI URLs to the App Layer (Port 8091)
-      KRATOS_URLS_SELF_ISSUER: http://localhost:4433/
-      KRATOS_URLS_ADMIN: http://localhost:4434/
-      KRATOS_URLS_LOGIN_UI: http://localhost:8091/login
-      KRATOS_URLS_REGISTRATION_UI: http://localhost:8091/registration
-      KRATOS_URLS_ERROR_UI: http://localhost:8091/error
-      KRATOS_URLS_SETTINGS_UI: http://localhost:8091/settings
-      KRATOS_URLS_VERIFICATION_UI: http://localhost:8091/verification
-      KRATOS_URLS_RECOVERY_UI: http://localhost:8091/recovery
-
-      # Additional Kratos Config
-      KRATOS_DEFAULT_BROWSER_RETURN_URL: http://localhost:8091/
-      KRATOS_URLS_ADMIN_BASE_URL: http://kratos-public:4434/
-      KRATOS_COURIER_SMTP_CONNECTION_URI: smtp://mailpit:1025
-      KRATOS_COURIER_FROM_ADDRESS: no-reply@gnoril.com
-      KRATOS_COURIER_FROM_NAME: "Gnoril Identity"
-      KRATOS_COURIER_USERNAME: ""
-      KRATOS_COURIER_PASSWORD: ""
-      KRATOS_SECRETS_COOKIE: "super-secret-secret-that-is-32-bytes-long"
-      KRATOS_CORS_ALLOWED_ORIGINS: http://localhost:8091,http://localhost:8085,http://localhost:50053,http://localhost:4433
-      KRATOS_SELFSERVICE_METHODS_LINK_ENABLED: "true"
-      KRATOS_SELFSERVICE_FLOWS_VERIFICATION_ENABLED: "true"
-
-      # OIDC Provider Credentials
-      KRATOS_OIDC_GOOGLE_CLIENT_ID: "543540158764-cdk7jpifre6hkctet92o35731kk902g9.apps.googleusercontent.com"
-      KRATOS_OIDC_GOOGLE_CLIENT_SECRET: "REDACTED"
-
-      KRATOS_OIDC_GITHUB_CLIENT_ID: "Ov23liYyibdTDfHt23Bj"
-      KRATOS_OIDC_GITHUB_CLIENT_SECRET: "REDACTED"
-
-      KRATOS_OIDC_MICROSOFT_CLIENT_ID: "03ab2c40-de4c-468b-87c8-4bd8f570a9f0"
-      KRATOS_OIDC_MICROSOFT_CLIENT_SECRET: "REDACTED"
-      KRATOS_OIDC_MICROSOFT_TENANT_ID: "common"
-    depends_on:
-      - kratos-postgres
-    restart: always
-
-  # Ory Kratos Admin Instance (Internal API Only)
-  kratos-admin:
-    image: oryd/kratos:v1.2.0
-    command: serve -c /etc/config/kratos/kratos.yaml --dev
-    container_name: kratos-admin
-    ports:
-      - "7443:4433" # Public API (Internal port 4433)
-      - "7444:4434" # Admin API (Internal port 4434)
-    volumes:
-      - ./auth-layer/config:/etc/config/kratos:ro
-    environment:
-      # Point to same database
-      DSN: postgres://kratos:kratos@kratos-postgres:5432/kratos?sslmode=disable
-      # Use shared cookie secret for session compatibility
-      KRATOS_SECRETS_COOKIE: "super-secret-secret-that-is-32-bytes-long"
-      # URLs for admin instance
-      KRATOS_URLS_SELF_ISSUER: http://localhost:7443/
-      KRATOS_URLS_ADMIN: http://localhost:7444/
-      KRATOS_DEFAULT_BROWSER_RETURN_URL: http://localhost:7443/
-      KRATOS_URLS_ADMIN_BASE_URL: http://kratos-admin:4434/
-      KRATOS_URLS_LOGIN_UI: http://localhost:8091/login
-      KRATOS_URLS_REGISTRATION_UI: http://localhost:8091/registration
-      KRATOS_URLS_ERROR_UI: http://localhost:8091/error
-      KRATOS_URLS_SETTINGS_UI: http://localhost:8091/settings
-      KRATOS_URLS_VERIFICATION_UI: http://localhost:8091/verification
-      KRATOS_URLS_RECOVERY_UI: http://localhost:8091/recovery
-      KRATOS_COURIER_SMTP_CONNECTION_URI: smtp://mailpit:1025
-      KRATOS_COURIER_FROM_ADDRESS: no-reply@gnoril.com
-      KRATOS_COURIER_FROM_NAME: "Gnoril Identity"
-      # Disable self-service flows for admin instance (users should use main kratos on port 4433)
-      KRATOS_SELFSERVICE_FLOWS_REGISTRATION_ENABLED: "false"
-      KRATOS_SELFSERVICE_FLOWS_LOGIN_ENABLED: "false"
-      KRATOS_SELFSERVICE_FLOWS_SETTINGS_ENABLED: "false"
-      KRATOS_SELFSERVICE_FLOWS_RECOVERY_ENABLED: "false"
-      KRATOS_SELFSERVICE_FLOWS_VERIFICATION_ENABLED: "false"
-      # Keep OIDC enabled for callback handling
-      KRATOS_SELFSERVICE_METHODS_OIDC_ENABLED: "true"
-      KRATOS_SELFSERVICE_METHODS_PASSWORD_ENABLED: "false"
-      KRATOS_SELFSERVICE_METHODS_LINK_ENABLED: "false"
-      # OIDC Provider Credentials (needed for callback validation)
-      KRATOS_OIDC_GOOGLE_CLIENT_ID: "543540158764-cdk7jpifre6hkctet92o35731kk902g9.apps.googleusercontent.com"
-      KRATOS_OIDC_GOOGLE_CLIENT_SECRET: "REDACTED"
-      KRATOS_OIDC_GITHUB_CLIENT_ID: "Ov23liYyibdTDfHt23Bj"
-      KRATOS_OIDC_GITHUB_CLIENT_SECRET: "REDACTED"
-      KRATOS_OIDC_MICROSOFT_CLIENT_ID: "03ab2c40-de4c-468b-87c8-4bd8f570a9f0"
-      KRATOS_OIDC_MICROSOFT_CLIENT_SECRET: "REDACTED"
-      KRATOS_OIDC_MICROSOFT_TENANT_ID: "common"
-      # CORS for internal services
-      KRATOS_CORS_ALLOWED_ORIGINS: http://localhost:8085,http://localhost:50053
-    depends_on:
-      - kratos-postgres
-    restart: always
-
   # Data Layer (Go gRPC Service)
   data-layer:
     build: ./data-layer
@@ -181,7 +57,18 @@ services:
 
   # Note: retrieval-layer is now merged into index-layer above
 
-  # Ingestion Layer (Python Hybrid Service)
+  # Redis Broker for Celery Ingestion Queue
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: always
+
+  # Ingestion Layer (Python HTTP API - enqueues onto Celery/Redis + metadata extraction)
   ingestion-layer:
     build:
       context: ./ingestion-layer
@@ -189,17 +76,47 @@ services:
     ports:
       - "8086:8080"
     env_file:
-      - ./ingestion-layer/.env
+      - ./ingestion-layer/ingestion.conf
     environment:
       DATA_LAYER_ADDR: data-layer:50051
       INDEX_LAYER_ADDR: index-layer:50052
+      REDIS_URL: redis://redis:6379/0
+      USE_CELERY: "true"
       PORT: 8080
       PYTHONUNBUFFERED: "1"
     volumes:
       - ./uploads:/app/uploads
     depends_on:
-      - data-layer
-      - index-layer
+      redis:
+        condition: service_healthy
+      data-layer:
+        condition: service_started
+      index-layer:
+        condition: service_started
+    restart: always
+
+  # Ingestion Worker (Celery worker for async book parsing, chunking & embedding)
+  ingestion-worker:
+    build:
+      context: ./ingestion-layer
+      dockerfile: Dockerfile
+    command: ["celery", "-A", "src.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    env_file:
+      - ./ingestion-layer/ingestion.conf
+    environment:
+      DATA_LAYER_ADDR: data-layer:50051
+      INDEX_LAYER_ADDR: index-layer:50052
+      REDIS_URL: redis://redis:6379/0
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./uploads:/app/uploads
+    depends_on:
+      redis:
+        condition: service_healthy
+      data-layer:
+        condition: service_started
+      index-layer:
+        condition: service_started
     restart: always
 
   # Orchestration Layer (Python gRPC - RAG & Chat)
@@ -209,7 +126,7 @@ services:
     ports:
       - "50053:50053"
     env_file:
-      - ./orchestration-layer/.env
+      - ./orchestration-layer/orchestration.conf
     environment:
       PORT: "50053"
       INDEX_LAYER_ADDR: index-layer:50052
@@ -217,7 +134,7 @@ services:
       RETRIEVAL_LAYER_INSECURE: "true"
       DATA_LAYER_ADDR: data-layer:50051
       DATA_LAYER_INSECURE: "true"
-      # GEMINI_API_KEY loaded from .env file via env_file directive
+      # LLM API key, Base URL, and Model are configured via the app's Settings UI
       FASTEMBED_CACHE_PATH: "/app/fastembed_cache"
       PYTHONUNBUFFERED: "1"
     volumes:
@@ -227,7 +144,7 @@ services:
       - data-layer
     restart: always
 
-  # API Gateway (Go REST Service with Auth)
+  # API Gateway (Go REST Service)
   api-gateway:
     build:
       context: .
@@ -238,21 +155,16 @@ services:
       PORT: 8085
       DATA_LAYER_ADDR: data-layer:50051
       DATA_LAYER_INSECURE: "true"
-      # Kratos Configuration
-      KRATOS_ADMIN_URL: http://kratos-admin:4434
-      KRATOS_PUBLIC_URL: http://kratos-public:4433
-      KRATOS_INSECURE: "true"
+      DEFAULT_USER_ID: "11111111-1111-1111-1111-111111111111"
       # Layer Connections
       INGESTION_LAYER_URL: "http://ingestion-layer:8080"
       ORCHESTRATION_LAYER_ADDR: "orchestration-layer:50053"
       ORCHESTRATION_LAYER_INSECURE: "true"
       FRONTEND_URL: "http://localhost:8091"
-      KRATOS_SESSION_COOKIE_SAME_SITE: "Lax"
     volumes:
       - ./uploads:/app/uploads
     depends_on:
       - data-layer
-      - kratos-public
       - orchestration-layer
       - ingestion-layer
     restart: always
@@ -261,25 +173,12 @@ services:
   app-layer:
     build: ./app-layer
     ports:
-      - "8091:80"
+      - "8091:8080"
     volumes:
       - ./uploads:/app/uploads:ro
     environment:
       - VITE_API_BASE_URL=/api
       - API_GATEWAY_HOST=api-gateway
-    depends_on:
-      - api-gateway
-    restart: always
-
-  # Landing Layer (Landing/Docs Site)
-  landing-layer:
-    build: ./landing-layer
-    ports:
-      - "8090:80"
-    volumes:
-      - ./uploads:/app/uploads:ro
-    environment:
-      - VITE_API_BASE_URL=/api
     depends_on:
       - api-gateway
     restart: always
@@ -293,23 +192,7 @@ services:
       - ./walkthrough:/docs
     restart: always
 
-  # Mailpit (Local SMTP for development)
-  mailpit:
-    image: axllent/mailpit:latest
-    ports:
-      - "8025:8025" # Web UI
-      - "1025:1025" # SMTP
-    environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: 1
-      MP_SMTP_AUTH_ALLOW_INSECURE: 1
-      # Disable TLS for local development
-      MP_SMTP_REQUIRE_STARTTLS: "false"
-    volumes:
-      - ./mailpit-certs:/certs:ro
-    restart: always
-
 volumes:
   postgres_data:
-  kratos_postgres_data:
   index_data:
   ai_model_cache:

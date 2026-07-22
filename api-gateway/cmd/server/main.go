@@ -13,13 +13,11 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 
-	"gnoril/api-gateway/handlers"
 	"gnoril/api-gateway/internal/auth"
 	"gnoril/api-gateway/internal/client"
 	"gnoril/api-gateway/internal/handler"
 	"gnoril/api-gateway/internal/job"
 	"gnoril/api-gateway/internal/storage"
-	"gnoril/api-gateway/internal/ws"
 )
 
 func main() {
@@ -34,14 +32,6 @@ func main() {
 	defer dlClient.Close()
 	log.Println("Data Layer Client initialized successfully")
 
-	// Initialize Auth Handler
-	log.Println("Initializing Auth Handler...")
-	authHandler, err := handlers.NewAuthHandler()
-	if err != nil {
-		log.Fatalf("Critical: Failed to initialize auth handler: %v", err)
-	}
-	log.Println("Auth Handler initialized successfully")
-
 	// Initialize Orchestration Layer Client
 	log.Println("Initializing Orchestration Layer Client...")
 	orchestrationClient, err := client.NewOrchestrationLayerClient()
@@ -52,25 +42,14 @@ func main() {
 		log.Println("Orchestration Layer Client initialized successfully")
 	}
 
-	// Initialize Job Scheduler
-	var jobScheduler job.Scheduler
-	if os.Getenv("APP_ENV") == "production" {
-		log.Println("Initializing Cloud Task Scheduler...")
-		cloudTaskScheduler, err := job.NewCloudTaskScheduler()
-		if err != nil {
-			log.Fatalf("Critical: Failed to initialize Cloud Task Scheduler: %v", err)
-		}
-		jobScheduler = cloudTaskScheduler
-		log.Println("Cloud Task Scheduler initialized successfully")
-	} else {
-		log.Println("Initializing HTTP Ingestion Layer Scheduler (development mode)...")
-		bookProcessorURL := os.Getenv("INGESTION_LAYER_URL")
-		if bookProcessorURL == "" {
-			bookProcessorURL = "http://ingestion-layer:8080"
-		}
-		jobScheduler = job.NewHTTPJobScheduler(bookProcessorURL)
-		log.Println("HTTP Ingestion Layer Scheduler initialized successfully")
+	// Initialize Job Scheduler (enqueues onto ingestion-layer -> Celery/Redis)
+	log.Println("Initializing HTTP Ingestion Layer Scheduler...")
+	bookProcessorURL := os.Getenv("INGESTION_LAYER_URL")
+	if bookProcessorURL == "" {
+		bookProcessorURL = "http://ingestion-layer:8080"
 	}
+	jobScheduler := job.NewHTTPJobScheduler(bookProcessorURL)
+	log.Println("HTTP Ingestion Layer Scheduler initialized successfully")
 
 	// Initialize Storage (moved before handlers since BookHandler needs it)
 	var storageProvider storage.Provider
@@ -92,21 +71,14 @@ func main() {
 
 	// Initialize Handlers
 	userHandler := handler.NewUserHandler(dlClient)
-	// Initialize WebSocket Hub and Handler before NoteHandler
-	wsHub := ws.NewHub()
-	// NoteHandler gets Hub injected
-	noteHandler := handler.NewNoteHandler(dlClient, wsHub)
-	// Job Progress Tracker for real-time progress updates
-	progressTracker := handler.NewJobProgressTracker(wsHub, dlClient)
+	// Job Progress Tracker for real-time SSE progress updates
+	progressTracker := handler.NewJobProgressTracker(dlClient)
 	bookHandler := handler.NewBookHandler(dlClient, jobScheduler, storageProvider, progressTracker)
 	annotationHandler := handler.NewAnnotationHandler(dlClient)
 	chatHandler := handler.NewChatHandler(dlClient, orchestrationClient)
 	settingsHandler := handler.NewSettingsHandler(dlClient)
 
 	fileHandler := handler.NewFileHandler(storageProvider)
-
-	// Unified WS Handler
-	unifiedWSHandler := handler.NewUnifiedWSHandler(wsHub, dlClient)
 
 	// Setup Router
 	r := chi.NewRouter()
@@ -132,13 +104,8 @@ func main() {
 
 	r.Use(cors.Handler(corsConfig))
 
-	slog.Info("Initializing auth system")
-
-	// Initialize auth middleware
-	authMiddleware, err := auth.NewKratosMiddleware()
-	if err != nil {
-		log.Fatalf("Critical: Failed to initialize auth middleware: %v", err)
-	}
+	slog.Info("Initializing local no-auth middleware")
+	authMiddleware := auth.NewLocalMiddleware()
 
 	// Public Routes
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -146,10 +113,7 @@ func main() {
 		w.Write([]byte("OK"))
 	})
 
-	// Auth Routes
-	authHandler.RegisterRoutes(r)
-
-	// Authenticated Routes
+	// API Routes (no authentication required; local user injected via middleware)
 	r.Group(func(r chi.Router) {
 		r.Use(authMiddleware.Authenticate)
 
@@ -167,14 +131,6 @@ func main() {
 		r.Route("/annotations", func(r chi.Router) {
 			annotationHandler.RegisterRoutes(r)
 		})
-
-		// Note Routes
-		r.Route("/notes", func(r chi.Router) {
-			noteHandler.RegisterRoutes(r)
-		})
-
-		// WebSocket Routes for real-time sync
-		r.Get("/ws/sync", unifiedWSHandler.HandleConnection)
 
 		// Chat Routes
 		r.Route("/chat", func(r chi.Router) {

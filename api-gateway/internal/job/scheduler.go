@@ -53,7 +53,7 @@ func (s *HTTPJobScheduler) TriggerJob(jobID string) error {
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
 		return fmt.Errorf("job trigger failed with status: %d", resp.StatusCode)
 	}
 

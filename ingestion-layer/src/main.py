@@ -2,6 +2,8 @@ import os
 import logging
 from flask import Flask, request, jsonify
 from src.processor import process_job
+from src.celery_app import process_book_task
+from src.metadata_extractor import extract_book_metadata
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -12,23 +14,24 @@ app = Flask(__name__)
 @app.route("/process", methods=["POST"])
 def process():
     """
-    Endpoint to trigger processing job.
-    Expects JSON: {"job_id": "..."}
-
-    NOTE: Runs synchronously to keep the HTTP request alive for the full job duration.
-    On Cloud Run, CPU is only allocated while a request is active — using a background
-    daemon thread causes CPU to be throttled to near-zero after the response is sent,
-    which makes enriching/chunking appear to hang indefinitely.
-
-    The caller (API Gateway) must use a long HTTP timeout (e.g. 3600s).
-    Cloud Run's own request timeout must also be set to 3600s in the service config.
+    Enqueue a book processing job onto Celery/Redis (returns 202 immediately).
+    Set USE_CELERY=false to fall back to synchronous in-process execution.
     """
-    data = request.json
+    data = request.json or {}
     job_id = data.get("job_id")
     if not job_id:
         return jsonify({"error": "job_id is required"}), 400
 
     logger.info(f"Received trigger for job ID: {job_id}")
+
+    if os.environ.get("USE_CELERY", "true").lower() == "true":
+        try:
+            task = process_book_task.delay(job_id)
+            logger.info(f"Enqueued job {job_id} to Celery (task_id={task.id})")
+            return jsonify({"status": "queued", "job_id": job_id, "task_id": task.id}), 202
+        except Exception as e:
+            logger.error(f"Failed to enqueue job {job_id} to Celery: {e}")
+            return jsonify({"status": "failed", "job_id": job_id, "error": str(e)}), 500
 
     try:
         process_job(job_id)
@@ -36,6 +39,23 @@ def process():
     except Exception as e:
         logger.error(f"Job {job_id} failed: {e}")
         return jsonify({"status": "failed", "job_id": job_id, "error": str(e)}), 500
+
+
+@app.route("/extract-metadata", methods=["POST"])
+def extract_metadata():
+    """Extract title, author, and cover image from an uploaded PDF or EPUB."""
+    data = request.json or {}
+    file_url = data.get("file_url", "")
+    user_id = data.get("user_id", "default")
+    if not file_url:
+        return jsonify({"error": "file_url is required"}), 400
+
+    try:
+        meta = extract_book_metadata(file_url, user_id)
+        return jsonify(meta), 200
+    except Exception as e:
+        logger.warning(f"Metadata extraction failed for {file_url}: {e}")
+        return jsonify({"title": "", "author": "", "cover_url": ""}), 200
 
 
 @app.route('/health', methods=['GET'])

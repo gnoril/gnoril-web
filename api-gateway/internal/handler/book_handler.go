@@ -337,6 +337,9 @@ func (h *BookHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/", h.ListBooks)
 	r.Post("/", h.CreateBook)
 	r.Get("/jobs", h.ListProcessingJobs)
+	if h.progressTracker != nil {
+		r.Get("/jobs/stream", h.progressTracker.StreamProgress)
+	}
 	r.Get("/{id}", h.GetBook)
 	r.Get("/{id}/download", h.DownloadBook)
 	r.Get("/{id}/progress", h.GetReadingProgress)
