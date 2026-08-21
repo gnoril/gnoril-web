@@ -1,12 +1,8 @@
 import React from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
-import { FiAlignLeft, FiAlignCenter, FiAlignRight, FiAlignJustify } from 'react-icons/fi';
-import { Button } from "@/components/ui/button";
+import { FiAlignLeft, FiAlignCenter, FiAlignRight, FiAlignJustify, FiRotateCcw } from 'react-icons/fi';
 
 export interface ReaderStyle {
     fontSize: number;
@@ -29,229 +25,218 @@ interface ReaderSettingsProps {
     onOpenChange: (open: boolean) => void;
 }
 
-export const ReaderSettings: React.FC<ReaderSettingsProps> = ({ settings, onSettingsChange, isOpen, onOpenChange }) => {
-    // Local state for immediate UI feedback without triggering heavy operations
+const DEFAULT_STYLE: ReaderStyle = {
+    fontSize: 100,
+    fontFamily: 'Inter, sans-serif',
+    margin: 40,
+    flow: 'paginated',
+    spread: 'none',
+    lineHeight: 1.6,
+    wordSpacing: 0,
+    textAlign: 'left',
+    layoutLocked: false,
+    highlightRounded: false,
+    invertColors: true,
+};
+
+const FONT_OPTIONS = [
+    { label: 'Sans', value: 'Inter, sans-serif', style: { fontFamily: 'Inter, sans-serif' } },
+    { label: 'Serif', value: 'Merriweather, serif', style: { fontFamily: 'Merriweather, serif' } },
+    { label: 'Mono', value: 'Fira Code, monospace', style: { fontFamily: 'Fira Code, monospace' } },
+];
+
+const ALIGN_OPTIONS: { value: ReaderStyle['textAlign']; label: string; icon: React.ReactNode }[] = [
+    { value: 'left', label: 'Left', icon: <FiAlignLeft size={14} /> },
+    { value: 'center', label: 'Center', icon: <FiAlignCenter size={14} /> },
+    { value: 'right', label: 'Right', icon: <FiAlignRight size={14} /> },
+    { value: 'justify', label: 'Justify', icon: <FiAlignJustify size={14} /> },
+];
+
+function ToggleSwitch({ checked, onChange, label }: { checked: boolean; onChange: (next: boolean) => void; label: string }) {
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            aria-label={label}
+            onClick={() => onChange(!checked)}
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 ${
+                checked ? 'bg-primary' : 'bg-muted-foreground/25'
+            }`}
+        >
+            <span
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-background shadow-xs transition-transform ${
+                    checked ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                }`}
+            />
+        </button>
+    );
+}
+
+export const ReaderSettings: React.FC<ReaderSettingsProps> = ({
+    settings,
+    onSettingsChange,
+    isOpen,
+    onOpenChange,
+}) => {
     const [localSettings, setLocalSettings] = React.useState<ReaderStyle>(settings);
 
-    // Sync local state when external settings change (e.g. initial load)
     React.useEffect(() => {
         setLocalSettings(settings);
     }, [settings]);
 
-    const handleLocalChange = (key: keyof ReaderStyle, value: any) => {
-        setLocalSettings(prev => ({ ...prev, [key]: value }));
+    const handleLocalChange = <K extends keyof ReaderStyle>(key: K, value: ReaderStyle[K]) => {
+        setLocalSettings((prev) => ({ ...prev, [key]: value }));
     };
 
-    const handleCommit = (key: keyof ReaderStyle, value: any) => {
-        onSettingsChange({ ...localSettings, [key]: value });
+    const handleCommit = <K extends keyof ReaderStyle>(key: K, value: ReaderStyle[K]) => {
+        const next = { ...localSettings, [key]: value };
+        setLocalSettings(next);
+        onSettingsChange(next);
+    };
+
+    const stepFontSize = (delta: number) => {
+        const next = Math.min(200, Math.max(50, localSettings.fontSize + delta));
+        handleCommit('fontSize', next);
+    };
+
+    const handleReset = () => {
+        setLocalSettings(DEFAULT_STYLE);
+        onSettingsChange(DEFAULT_STYLE);
     };
 
     return (
         <Sheet open={isOpen} onOpenChange={onOpenChange}>
-            <SheetContent side="right" className="w-80 bg-background border-l border-white/10 text-foreground shadow-2xl">
-                <SheetHeader>
-                    <SheetTitle className="text-foreground/90">Appearance Settings</SheetTitle>
+            <SheetContent
+                side="right"
+                className="p-0 w-80 bg-background border-l border-border text-foreground shadow-xl flex flex-col"
+            >
+                <SheetHeader className="px-5 pt-4 pb-3 border-b border-border/60">
+                    <div className="flex items-center justify-between pr-6">
+                        <SheetTitle className="text-sm font-semibold tracking-tight text-foreground">
+                            Appearance
+                        </SheetTitle>
+                        <button
+                            type="button"
+                            onClick={handleReset}
+                            title="Reset to defaults"
+                            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                            <FiRotateCcw size={11} />
+                            Reset
+                        </button>
+                    </div>
                     <SheetDescription className="sr-only">
-                        Customize the reading experience, including font size, layout, and theme.
+                        Customize font, spacing, and reading layout.
                     </SheetDescription>
                 </SheetHeader>
-                <ScrollArea className="h-[calc(100vh-5rem)] pr-4">
-                    <div className="space-y-6 py-6">
-                        {/* Display Mode */}
-                        <div className="space-y-3">
-                            <Label className="text-foreground/80">Display Options</Label>
 
-                            {/* Invert Colors Toggle */}
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs text-foreground/50">Dark Mode (Invert PDF)</span>
-                                <Button
-                                    variant={localSettings.invertColors !== false ? 'default' : 'outline'}
-                                    size="sm"
-                                    onClick={() => handleCommit('invertColors', localSettings.invertColors === undefined ? false : !localSettings.invertColors)}
-                                    className={`h-6 text-xs px-2 border-white/10 ${localSettings.invertColors !== false ? 'bg-white/20 hover:bg-white/30' : 'bg-transparent text-foreground/50 hover:bg-white/10'}`}
-                                >
-                                    {localSettings.invertColors !== false ? 'On' : 'Off'}
-                                </Button>
+                <ScrollArea className="flex-1 min-h-0">
+                    <div className="px-5 py-5 space-y-6">
+                        {/* Typography */}
+                        <section className="space-y-4">
+                            <h3 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                                Typography
+                            </h3>
+
+                            {/* Font Family segmented control */}
+                            <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-muted/60">
+                                {FONT_OPTIONS.map((opt) => {
+                                    const active = localSettings.fontFamily === opt.value;
+                                    return (
+                                        <button
+                                            key={opt.value}
+                                            type="button"
+                                            onClick={() => handleCommit('fontFamily', opt.value)}
+                                            style={opt.style}
+                                            className={`py-1.5 text-xs rounded-md transition-all ${
+                                                active
+                                                    ? 'bg-background text-foreground font-medium shadow-xs'
+                                                    : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            {opt.label}
+                                        </button>
+                                    );
+                                })}
                             </div>
-                        </div>
 
-                        <Separator className="bg-white/10" />
-
-                        {/* Font Size */}
-                        <div className="space-y-3">
-                            <div className="flex justify-between">
-                                <Label className="text-foreground/80">Font Size</Label>
-                                <span className="text-sm text-muted-foreground">{localSettings.fontSize}%</span>
-                            </div>
-                            <Slider
-                                min={50}
-                                max={200}
-                                step={10}
-                                value={[localSettings.fontSize]}
-                                onValueChange={(vals) => handleLocalChange('fontSize', vals[0])}
-                                onValueCommit={(vals) => handleCommit('fontSize', vals[0])}
-                            />
-                        </div>
-
-                        <Separator className="bg-white/10" />
-
-                        {/* Layout Lock */}
-                        <div className="flex items-center justify-between">
-                            <Label className="text-foreground/80">Lock Sidebar Width</Label>
-                            <Button
-                                variant={localSettings.layoutLocked ? 'default' : 'outline'}
-                                size="sm"
-                                onClick={() => handleCommit('layoutLocked', !localSettings.layoutLocked)}
-                                className={`h-8 border-white/10 ${localSettings.layoutLocked ? 'bg-white/20 hover:bg-white/30' : 'bg-transparent text-foreground/50 hover:bg-white/10'}`}
-                            >
-                                {localSettings.layoutLocked ? 'Locked' : 'Unlocked'}
-                            </Button>
-                        </div>
-
-                        <Separator className="bg-white/10" />
-
-                        {/* Text Alignment */}
-                        <div className="space-y-3">
-                            <Label className="text-foreground/80">Text Alignment</Label>
-                            <div className="flex gap-2">
-                                <Button
-                                    variant={localSettings.textAlign === 'left' ? 'default' : 'outline'}
-                                    size="icon"
-                                    onClick={() => handleCommit('textAlign', 'left')}
-                                    className="h-8 w-8 border-white/10 bg-transparent hover:bg-white/10"
-                                    title="Left Align"
-                                >
-                                    <FiAlignLeft />
-                                </Button>
-                                <Button
-                                    variant={localSettings.textAlign === 'center' ? 'default' : 'outline'}
-                                    size="icon"
-                                    onClick={() => handleCommit('textAlign', 'center')}
-                                    className="h-8 w-8 border-white/10 bg-transparent hover:bg-white/10"
-                                    title="Center Align"
-                                >
-                                    <FiAlignCenter />
-                                </Button>
-                                <Button
-                                    variant={localSettings.textAlign === 'right' ? 'default' : 'outline'}
-                                    size="icon"
-                                    onClick={() => handleCommit('textAlign', 'right')}
-                                    className="h-8 w-8 border-white/10 bg-transparent hover:bg-white/10"
-                                    title="Right Align"
-                                >
-                                    <FiAlignRight />
-                                </Button>
-                                <Button
-                                    variant={localSettings.textAlign === 'justify' ? 'default' : 'outline'}
-                                    size="icon"
-                                    onClick={() => handleCommit('textAlign', 'justify')}
-                                    className="h-8 w-8 border-white/10 bg-transparent hover:bg-white/10"
-                                    title="Justify"
-                                >
-                                    <FiAlignJustify />
-                                </Button>
-                            </div>
-                        </div>
-
-                        <Separator className="bg-white/10" />
-
-                        {/* Highlight Settings */}
-                        <div className="space-y-3">
-                            <Label className="text-foreground/80">Highlight Style</Label>
-                            <div className="flex items-center justify-between mb-2">
-                                <span className="text-xs text-foreground/50">Artistic Rounding</span>
-                                <Button
-                                    variant={localSettings.highlightRounded ? 'default' : 'outline'}
-                                    size="sm"
-                                    onClick={() => handleCommit('highlightRounded', !localSettings.highlightRounded)}
-                                    className={`h-6 text-xs px-2 border-white/10 ${localSettings.highlightRounded ? 'bg-white/20 hover:bg-white/30' : 'bg-transparent text-foreground/50 hover:bg-white/10'}`}
-                                >
-                                    {localSettings.highlightRounded ? 'On' : 'Off'}
-                                </Button>
-                            </div>
-                        </div>
-
-                        <Separator className="bg-white/10" />
-
-                        {/* Font Family */}
-                        <div className="space-y-3">
-                            <Label className="text-foreground/80">Font Family</Label>
-                            <Select
-                                value={localSettings.fontFamily}
-                                onValueChange={(val) => handleCommit('fontFamily', val)}
-                            >
-                                <SelectTrigger className="bg-transparent border-white/10 text-foreground/90">
-                                    <SelectValue placeholder="Select font" />
-                                </SelectTrigger>
-                                <SelectContent className="bg-background border-white/10 text-foreground">
-                                    <SelectItem value="Inter, sans-serif">Sans Serif</SelectItem>
-                                    <SelectItem value="Merriweather, serif">Serif</SelectItem>
-                                    <SelectItem value="Fira Code, monospace">Monospace</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <Separator className="bg-white/10" />
-
-                        {/* View Mode & Spread */}
-                        <div className="space-y-3">
-                            <Label className="text-foreground/80">View Mode</Label>
-                            <Select
-                                value={localSettings.flow}
-                                onValueChange={(val) => handleCommit('flow', val)}
-                            >
-                                <SelectTrigger className="bg-transparent border-white/10 text-foreground/90">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent className="bg-background border-white/10 text-foreground">
-                                    <SelectItem value="paginated">Paged</SelectItem>
-                                    <SelectItem value="scrolled">Scrolled</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        {localSettings.flow === 'paginated' && (
-                            <div className="space-y-3">
-                                <Label className="text-foreground/80">Spread</Label>
-                                <Select
-                                    value={localSettings.spread}
-                                    onValueChange={(val) => handleCommit('spread', val)}
-                                >
-                                    <SelectTrigger className="bg-transparent border-white/10 text-foreground/90">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-background border-white/10 text-foreground">
-                                        <SelectItem value="auto">Auto</SelectItem>
-                                        <SelectItem value="none">Single Column</SelectItem>
-                                        <SelectItem value="always">Double Column</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        )}
-
-                        <Separator className="bg-white/10" />
-
-                        {/* Advanced Spacing */}
-                        <div className="space-y-4">
-                            <div className="space-y-3">
-                                <div className="flex justify-between">
-                                    <Label className="text-foreground/80">Side Margins</Label>
-                                    <span className="text-sm text-muted-foreground">{localSettings.margin}px</span>
+                            {/* Font Size stepper + slider */}
+                            <div className="space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs text-foreground/80">Size</span>
+                                    <div className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/30 p-0.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => stepFontSize(-10)}
+                                            disabled={localSettings.fontSize <= 50}
+                                            className="px-2 py-0.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-30 transition-colors"
+                                            aria-label="Decrease font size"
+                                        >
+                                            A−
+                                        </button>
+                                        <span className="text-[11px] tabular-nums text-foreground/80 min-w-[36px] text-center">
+                                            {localSettings.fontSize}%
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => stepFontSize(10)}
+                                            disabled={localSettings.fontSize >= 200}
+                                            className="px-2 py-0.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-30 transition-colors"
+                                            aria-label="Increase font size"
+                                        >
+                                            A+
+                                        </button>
+                                    </div>
                                 </div>
                                 <Slider
-                                    min={0}
-                                    max={100}
-                                    step={5}
-                                    value={[localSettings.margin]}
-                                    onValueChange={(vals) => handleLocalChange('margin', vals[0])}
-                                    onValueCommit={(vals) => handleCommit('margin', vals[0])}
+                                    min={50}
+                                    max={200}
+                                    step={10}
+                                    value={[localSettings.fontSize]}
+                                    onValueChange={(vals) => handleLocalChange('fontSize', vals[0])}
+                                    onValueCommit={(vals) => handleCommit('fontSize', vals[0])}
                                 />
                             </div>
 
-                            <div className="space-y-3">
-                                <div className="flex justify-between">
-                                    <Label className="text-foreground/80">Line Height</Label>
-                                    <span className="text-sm text-muted-foreground">{localSettings.lineHeight}</span>
+                            {/* Text Alignment */}
+                            <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-muted/60">
+                                {ALIGN_OPTIONS.map((opt) => {
+                                    const active = localSettings.textAlign === opt.value;
+                                    return (
+                                        <button
+                                            key={opt.value}
+                                            type="button"
+                                            title={opt.label}
+                                            aria-label={opt.label}
+                                            onClick={() => handleCommit('textAlign', opt.value)}
+                                            className={`py-1.5 flex items-center justify-center rounded-md transition-all ${
+                                                active
+                                                    ? 'bg-background text-foreground shadow-xs'
+                                                    : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            {opt.icon}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </section>
+
+                        <div className="h-px bg-border/60" />
+
+                        {/* Spacing */}
+                        <section className="space-y-4">
+                            <h3 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                                Spacing
+                            </h3>
+
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs text-foreground/80">Line Height</span>
+                                    <span className="text-xs text-muted-foreground tabular-nums">
+                                        {localSettings.lineHeight.toFixed(1)}
+                                    </span>
                                 </div>
                                 <Slider
                                     min={1}
@@ -263,10 +248,29 @@ export const ReaderSettings: React.FC<ReaderSettingsProps> = ({ settings, onSett
                                 />
                             </div>
 
-                            <div className="space-y-3">
-                                <div className="flex justify-between">
-                                    <Label className="text-foreground/80">Word Spacing</Label>
-                                    <span className="text-sm text-muted-foreground">{localSettings.wordSpacing}px</span>
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs text-foreground/80">Side Margins</span>
+                                    <span className="text-xs text-muted-foreground tabular-nums">
+                                        {localSettings.margin}px
+                                    </span>
+                                </div>
+                                <Slider
+                                    min={0}
+                                    max={100}
+                                    step={5}
+                                    value={[localSettings.margin]}
+                                    onValueChange={(vals) => handleLocalChange('margin', vals[0])}
+                                    onValueCommit={(vals) => handleCommit('margin', vals[0])}
+                                />
+                            </div>
+
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs text-foreground/80">Word Spacing</span>
+                                    <span className="text-xs text-muted-foreground tabular-nums">
+                                        {localSettings.wordSpacing}px
+                                    </span>
                                 </div>
                                 <Slider
                                     min={0}
@@ -277,7 +281,101 @@ export const ReaderSettings: React.FC<ReaderSettingsProps> = ({ settings, onSett
                                     onValueCommit={(vals) => handleCommit('wordSpacing', vals[0])}
                                 />
                             </div>
-                        </div>
+                        </section>
+
+                        <div className="h-px bg-border/60" />
+
+                        {/* Layout */}
+                        <section className="space-y-3.5">
+                            <h3 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                                Layout
+                            </h3>
+
+                            {/* Flow */}
+                            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-muted/60">
+                                {(
+                                    [
+                                        { label: 'Paged', value: 'paginated' },
+                                        { label: 'Scrolled', value: 'scrolled' },
+                                    ] as const
+                                ).map((opt) => {
+                                    const active = localSettings.flow === opt.value;
+                                    return (
+                                        <button
+                                            key={opt.value}
+                                            type="button"
+                                            onClick={() => handleCommit('flow', opt.value)}
+                                            className={`py-1.5 text-xs rounded-md transition-all ${
+                                                active
+                                                    ? 'bg-background text-foreground font-medium shadow-xs'
+                                                    : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            {opt.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Columns (when paged) */}
+                            {localSettings.flow === 'paginated' && (
+                                <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-muted/60">
+                                    {(
+                                        [
+                                            { label: 'Single', value: 'none' },
+                                            { label: 'Auto', value: 'auto' },
+                                            { label: 'Double', value: 'always' },
+                                        ] as const
+                                    ).map((opt) => {
+                                        const active = localSettings.spread === opt.value;
+                                        return (
+                                            <button
+                                                key={opt.value}
+                                                type="button"
+                                                onClick={() => handleCommit('spread', opt.value)}
+                                                className={`py-1.5 text-xs rounded-md transition-all ${
+                                                    active
+                                                        ? 'bg-background text-foreground font-medium shadow-xs'
+                                                        : 'text-muted-foreground hover:text-foreground'
+                                                }`}
+                                            >
+                                                {opt.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+
+                            {/* Minimal toggle rows */}
+                            <div className="space-y-3 pt-1">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs text-foreground/80">Invert PDF Colors</span>
+                                    <ToggleSwitch
+                                        label="Invert PDF Colors"
+                                        checked={localSettings.invertColors !== false}
+                                        onChange={(val) => handleCommit('invertColors', val)}
+                                    />
+                                </div>
+
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs text-foreground/80">Lock Sidebar Width</span>
+                                    <ToggleSwitch
+                                        label="Lock Sidebar Width"
+                                        checked={Boolean(localSettings.layoutLocked)}
+                                        onChange={(val) => handleCommit('layoutLocked', val)}
+                                    />
+                                </div>
+
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs text-foreground/80">Rounded Highlights</span>
+                                    <ToggleSwitch
+                                        label="Rounded Highlights"
+                                        checked={Boolean(localSettings.highlightRounded)}
+                                        onChange={(val) => handleCommit('highlightRounded', val)}
+                                    />
+                                </div>
+                            </div>
+                        </section>
                     </div>
                 </ScrollArea>
             </SheetContent>

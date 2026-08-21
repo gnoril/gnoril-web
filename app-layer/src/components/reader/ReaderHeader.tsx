@@ -2,7 +2,6 @@
 import React from 'react';
 import { Button } from "@/components/ui/button";
 import { FiX, FiSettings, FiMessageSquare, FiBook } from 'react-icons/fi';
-import { Zap } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface ReaderHeaderProps {
@@ -16,7 +15,6 @@ interface ReaderHeaderProps {
     onToggleSettings?: () => void;
     onToggleChat: () => void;
     onToggleTOC?: () => void;
-    onToggleRSVP?: () => void;
     onTitleClick?: () => void;
 
     // State
@@ -38,7 +36,6 @@ export const ReaderHeader: React.FC<ReaderHeaderProps> = ({
     onToggleSettings,
     onToggleChat,
     onToggleTOC,
-    onToggleRSVP,
     onTitleClick,
     isChatOpen,
     isTocOpen,
@@ -118,19 +115,6 @@ export const ReaderHeader: React.FC<ReaderHeaderProps> = ({
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent><p>Appearance Settings</p></TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                )}
-
-                {onToggleRSVP && (
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" onClick={onToggleRSVP} className="bg-background border border-border hover:bg-accent text-primary">
-                                    <Zap size={20} />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent><p>Speed Read</p></TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
                 )}

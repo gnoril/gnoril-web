@@ -39,15 +39,15 @@ export const SessionList: React.FC<SessionListProps> = ({
                             key={session.id}
                             onClick={() => onSelect(session.id)}
                             className={`w-full text-left px-2 py-1.5 text-xs rounded truncate transition-colors ${session.id === currentSessionId
-                                ? 'bg-blue-500/20 text-blue-200'
-                                : 'text-foreground/60 hover:bg-white/5 hover:text-foreground/90'
+                                ? 'bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-200 font-medium'
+                                : 'text-foreground/70 hover:bg-foreground/5 hover:text-foreground'
                                 }`}
                         >
                             {session.title}
                         </button>
                     ))}
                 </div>
-                <div className="mt-3 pt-3 border-t border-white/5">
+                <div className="mt-3 pt-3 border-t border-border">
                     <button
                         onClick={() => {
                             if (window.confirm('Are you sure you want to clear all chat history? This cannot be undone.')) {
@@ -55,7 +55,7 @@ export const SessionList: React.FC<SessionListProps> = ({
                                 onNew();
                             }
                         }}
-                        className="w-full text-left px-2 py-1.5 text-xs rounded text-red-400 hover:bg-red-500/10 transition-colors"
+                        className="w-full text-left px-2 py-1.5 text-xs rounded text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors"
                     >
                         Clear All Sessions
                     </button>
@@ -69,7 +69,7 @@ export const SessionList: React.FC<SessionListProps> = ({
             {/* New Chat Button */}
             <button
                 onClick={onNew}
-                className="flex-shrink-0 px-3 py-1.5 text-xs bg-blue-500/20 text-blue-200 rounded-lg border border-blue-500/30 hover:bg-blue-500/30 transition-colors"
+                className="flex-shrink-0 px-3 py-1.5 text-xs font-medium bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-200 rounded-lg border border-blue-500/30 hover:bg-blue-500/25 dark:hover:bg-blue-500/30 transition-colors"
             >
                 + New
             </button>
@@ -83,8 +83,8 @@ export const SessionList: React.FC<SessionListProps> = ({
                         key={session.id}
                         onClick={() => onSelect(session.id)}
                         className={`flex-shrink-0 px-3 py-1.5 text-xs rounded-lg overflow-hidden text-ellipsis whitespace-nowrap max-w-[100px] transition-colors ${session.id === currentSessionId
-                            ? 'bg-white/10 text-foreground border border-white/20'
-                            : 'bg-white/5 text-foreground/60 border border-white/5 hover:bg-white/10 hover:text-foreground/80'
+                            ? 'bg-foreground/10 text-foreground border border-border font-medium'
+                            : 'bg-foreground/5 text-foreground/70 border border-border/50 hover:bg-foreground/10 hover:text-foreground'
                             }`}
                     >
                         {session.title.length > 15 ? session.title.substring(0, 15) + '...' : session.title}

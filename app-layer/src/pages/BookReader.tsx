@@ -74,21 +74,13 @@ export function BookReader() {
     const sidebarState = useMemo(() => {
         const path = location.pathname;
 
-        // Extract session/note IDs from URL
+        // Extract session ID from URL
         const chatMatch = path.match(/\/book\/[^/]+\/chat(?:\/([^/]+))?/);
-        const notesMatch = path.match(/\/book\/[^/]+\/notes(?:\/([^/]+))?/);
 
         if (chatMatch) {
             return {
                 type: 'chat' as const,
                 sessionId: chatMatch[1] || null,
-            };
-        }
-
-        if (notesMatch) {
-            return {
-                type: 'notes' as const,
-                noteId: notesMatch[1] || null,
             };
         }
 
@@ -113,11 +105,9 @@ export function BookReader() {
     };
 
     const handleSwitchBook = (newBookId: string, context?: { type: 'note' | 'highlight'; id?: string }) => {
-        if (context?.type === 'note' && context.id) {
-            navigate(`/ book / ${newBookId} /notes/${context.id} `);
-        } else if (context?.type === 'highlight') {
+        if (context?.type === 'highlight') {
             // For highlights, open highlights view (CFI navigation happens via EpubReader's reading progress)
-            navigate(`/ book / ${newBookId}/highlights`);
+            navigate(`/book/${newBookId}/highlights`);
         } else {
             navigate(`/book/${newBookId}`);
         }
@@ -129,14 +119,6 @@ export function BookReader() {
             navigate(`/book/${bookId}/chat/${sessionId}`);
         } else {
             navigate(`/book/${bookId}/chat`);
-        }
-    };
-
-    const handleOpenNotes = (noteId?: string) => {
-        if (noteId) {
-            navigate(`/book/${bookId}/notes/${noteId}`);
-        } else {
-            navigate(`/book/${bookId}/notes`);
         }
     };
 
@@ -155,11 +137,6 @@ export function BookReader() {
     // Handle chat session changes
     const handleChatSessionChange = (sessionId: string) => {
         navigate(`/book/${bookId}/chat/${sessionId}`, { replace: true });
-    };
-
-    // Handle note selection
-    const handleNoteChange = (noteId: string) => {
-        navigate(`/book/${bookId}/notes/${noteId}`, { replace: true });
     };
 
     // Handle progress updates
@@ -192,12 +169,10 @@ export function BookReader() {
                     onSwitchBook={handleSwitchBook}
                     sidebarState={sidebarState}
                     onOpenChat={handleOpenChat}
-                    onOpenNotes={handleOpenNotes}
                     onOpenToc={handleOpenToc}
                     onOpenHighlights={handleOpenHighlights}
                     onCloseSidebar={handleCloseSidebar}
                     onChatSessionChange={handleChatSessionChange}
-                    onNoteChange={handleNoteChange}
                     onProgressChange={handleProgressChange}
                 />
             ) : (
@@ -209,12 +184,10 @@ export function BookReader() {
                     onSwitchBook={handleSwitchBook}
                     sidebarState={sidebarState}
                     onOpenChat={handleOpenChat}
-                    onOpenNotes={handleOpenNotes}
                     onOpenToc={handleOpenToc}
                     onOpenHighlights={handleOpenHighlights}
                     onCloseSidebar={handleCloseSidebar}
                     onChatSessionChange={handleChatSessionChange}
-                    onNoteChange={handleNoteChange}
                     onProgressChange={handleProgressChange}
                 />
             )}

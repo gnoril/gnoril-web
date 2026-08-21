@@ -7,10 +7,18 @@ export { fetchWithAuth };
 // Books
 // ============================================================================
 
+export interface UploadResponse {
+    url: string;
+    filename: string;
+    title?: string;
+    author?: string;
+    cover_url?: string;
+}
+
 /**
  * Upload a file to the server
  */
-export async function uploadFile(file: File) {
+export async function uploadFile(file: File): Promise<UploadResponse> {
     const formData = new FormData();
     formData.append('file', file);
 
@@ -23,7 +31,29 @@ export async function uploadFile(file: File) {
     if (!response.ok) {
         throw new Error('Failed to upload file');
     }
-    return response.json(); // { url: string, filename: string }
+    return response.json();
+}
+
+/**
+ * Import a book file from an HTTP/HTTPS URL via the backend
+ */
+export async function uploadFromUrl(url: string): Promise<UploadResponse> {
+    const response = await fetchWithAuth('/upload/from-url', {
+        method: 'POST',
+        body: JSON.stringify({ url }),
+    });
+
+    if (!response.ok) {
+        let errorMessage = 'Failed to import from URL';
+        try {
+            const errorData = await response.json();
+            if (errorData.error) errorMessage = errorData.error;
+        } catch {
+            errorMessage += ` (${response.status})`;
+        }
+        throw new Error(errorMessage);
+    }
+    return response.json();
 }
 
 /**
@@ -75,7 +105,6 @@ export async function updateReadingProgress(bookId: string, progress: {
     current_cfi: string;
     progress_percent: number;
     scale: number;
-    rsvp_progress_json?: string;
 }) {
     const response = await fetchWithAuth(`/books/${bookId}/progress`, {
         method: 'PUT',
@@ -146,50 +175,6 @@ export async function fetchProcessingJobs(): Promise<{ jobs: ProcessingJob[] }> 
         throw new Error('Failed to fetch processing jobs');
     }
     return response.json();
-}
-
-// ============================================================================
-// Notes
-// ============================================================================
-
-export async function createNote(bookId: string, content: string, title?: string) {
-    const response = await fetchWithAuth('/notes', {
-        method: 'POST',
-        body: JSON.stringify({ book_id: bookId, content, title })
-    });
-    if (!response.ok) {
-        throw new Error('Failed to create note');
-    }
-    return response.json();
-}
-
-export async function fetchNotes(bookId: string) {
-    const response = await fetchWithAuth(`/notes?book_id=${bookId}`);
-    if (!response.ok) {
-        throw new Error('Failed to fetch notes');
-    }
-    return response.json();
-}
-
-export async function updateNote(noteId: string, content: string, title?: string) {
-    const response = await fetchWithAuth(`/notes/${noteId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ content, title })
-    });
-    if (!response.ok) {
-        throw new Error('Failed to update note');
-    }
-    return response.json();
-}
-
-export async function deleteNote(noteId: string) {
-    const response = await fetchWithAuth(`/notes/${noteId}`, {
-        method: 'DELETE'
-    });
-    if (!response.ok) {
-        throw new Error('Failed to delete note');
-    }
-    return response.ok;
 }
 
 // ============================================================================

@@ -15,10 +15,8 @@ import type { SidebarState } from '@/types/reader';
 
 import { useBookStore } from '@/stores';
 import type { Annotation } from '@/stores';
-import { useUnifiedSyncContext } from '@/contexts/UnifiedSyncContext';
 import { SelectionMenu } from './reader/SelectionMenu';
 import { NotePopup } from './reader/NotePopup';
-import { RSVPReader } from './reader/RSVPReader';
 import { LinkConfirmDialog } from './reader/LinkConfirmDialog';
 
 // Configure PDF Worker
@@ -31,12 +29,10 @@ interface PdfReaderProps {
     onSwitchBook?: (bookId: string) => void;
     sidebarState?: SidebarState;
     onOpenChat?: (sessionId?: string) => void;
-    onOpenNotes?: (noteId?: string) => void;
     onOpenToc?: () => void;
     onOpenHighlights?: () => void;
     onCloseSidebar?: () => void;
     onChatSessionChange?: (sessionId: string) => void;
-    onNoteChange?: (noteId: string) => void;
     onProgressChange?: (progress: number) => void;
 }
 
@@ -48,12 +44,10 @@ export default function PdfReader({
     onSwitchBook,
     sidebarState,
     onOpenChat,
-    onOpenNotes,
     onOpenToc,
     onOpenHighlights,
     onCloseSidebar,
     onChatSessionChange,
-    onNoteChange,
     onProgressChange
 }: PdfReaderProps) {
     // State initialization
@@ -72,17 +66,10 @@ export default function PdfReader({
     const [pendingLink, setPendingLink] = useState<string | null>(null);
     const [containerWidth, setContainerWidth] = useState<number>(800);
 
-    // RSVP State
-    const [pdfDocument, setPdfDocument] = useState<any>(null);
-    const [showRSVP, setShowRSVP] = useState(false);
-    const [initialRSVPText, setInitialRSVPText] = useState("");
-
     const containerRef = useRef<HTMLDivElement>(null);
-    const isChatOpen = sidebarState?.type === 'chat' || sidebarState?.type === 'notes' || sidebarState?.type === 'highlights';
+    const isChatOpen = sidebarState?.type === 'chat' || sidebarState?.type === 'highlights';
 
-    // Unified Sync Context
-    const { send, connected } = useUnifiedSyncContext();
-    const { addAnnotation, updateAnnotation, getRsvpProgress, updateRsvpProgress, updateReadingProgress, initializeBook } = useBookStore();
+    const { addAnnotation, updateAnnotation, deleteAnnotation, updateReadingProgress, initializeBook } = useBookStore();
 
     // Initialize book in store on mount/bookId change
     useEffect(() => {
@@ -185,13 +172,7 @@ export default function PdfReader({
         };
 
         if (bookId) {
-            // Always add to store first for optimistic update
             addAnnotation(bookId, annot);
-
-            // Then sync to server via WebSocket if connected
-            if (connected) {
-                send({ type: 'create', entity: 'annotation', bookId, data: { ...annot, rectsJson: JSON.stringify(annot.rects) } });
-            }
         }
         setSelectionMenu(null);
     };
@@ -210,65 +191,27 @@ export default function PdfReader({
         };
 
         if (bookId) {
-            // Always add to store first for optimistic update
             addAnnotation(bookId, annot);
-
-            // Then sync to server via WebSocket if connected
-            if (connected) {
-                send({ type: 'create', entity: 'annotation', bookId, data: { ...annot, rectsJson: JSON.stringify(annot.rects) } });
-            }
         }
         setSelectionMenu(null);
     };
 
     const handleDeleteAnnotation = () => {
         if (!activeAnnotation) return;
-        if (connected && activeAnnotation.data.id && bookId) {
-            send({ type: 'delete', entity: 'annotation', bookId, entityId: activeAnnotation.data.id });
-        } else {
-            console.warn("WS disconnected");
+        if (bookId) {
+            deleteAnnotation(bookId, activeAnnotation.data.cfiRange);
         }
         setActiveAnnotation(null);
     };
 
     const handleEditAnnotation = (note: string) => {
         if (!activeAnnotation) return;
-
-        // Optimistic local update
         updateAnnotation(bookId || 'temp', activeAnnotation.data.cfiRange, { note });
-
-        // Lookup fresh ID from store since activeAnnotation state might be stale
-        const freshAnnotation = annotations.find(a => a.cfiRange === activeAnnotation.data.cfiRange);
-        const realId = freshAnnotation?.id || activeAnnotation.data.id;
-
-        // Send to server if connected and check for ID to ensure it's not a temp/offline one
-        if (connected && realId && bookId) {
-            send({
-                type: 'update',
-                entity: 'annotation',
-                bookId,
-                entityId: realId,
-                data: { note }
-            });
-        }
     };
 
     const handleColorChange = (color: string) => {
         if (!activeAnnotation) return;
         updateAnnotation(bookId || 'temp', activeAnnotation.data.cfiRange, { color });
-
-        const freshAnnotation = annotations.find(a => a.cfiRange === activeAnnotation.data.cfiRange);
-        const realId = freshAnnotation?.id || activeAnnotation.data.id;
-
-        if (connected && realId && bookId) {
-            send({
-                type: 'update',
-                entity: 'annotation',
-                bookId,
-                entityId: realId,
-                data: { color }
-            });
-        }
     };
 
     const handleAddToChat = () => {
@@ -297,7 +240,6 @@ export default function PdfReader({
 
     const handleViewModeChange = (mode: string) => {
         if (mode === 'chat' && onOpenChat) onOpenChat();
-        if (mode === 'notes' && onOpenNotes) onOpenNotes();
         if (mode === 'highlights' && onOpenHighlights) onOpenHighlights();
     };
 
@@ -346,51 +288,8 @@ export default function PdfReader({
         return () => document.removeEventListener('mouseup', handleMouseUp);
     }, [currentPage]);
 
-    // Helper to get text from a page
-    const getPageText = async (pageArg: number): Promise<string | null> => {
-        if (!pdfDocument || pageArg < 1 || pageArg > numPages) return null;
-        try {
-            const page = await pdfDocument.getPage(pageArg);
-            const content = await page.getTextContent();
-            return content.items.map((item: any) => item.str).join(' ');
-        } catch (e) {
-            console.error("Failed to extract text", e);
-            return null;
-        }
-    };
-
-    const handleRSVPNext = async () => {
-        const nextPageNum = currentPage + 1;
-        if (nextPageNum > numPages) return null;
-
-        setCurrentPage(nextPageNum);
-        return await getPageText(nextPageNum);
-    };
-
-    const handleRSVPPrev = async () => {
-        const prevPageNum = currentPage - 1;
-        if (prevPageNum < 1) return null;
-
-        setCurrentPage(prevPageNum);
-        return await getPageText(prevPageNum);
-    };
-
-    const handleToggleRSVP = async () => {
-        if (!showRSVP) {
-            // Open: Fetch current page text first
-            const text = await getPageText(currentPage);
-            if (text) {
-                setInitialRSVPText(text);
-                setShowRSVP(true);
-            }
-        } else {
-            setShowRSVP(false);
-        }
-    };
-
     // Load PDF Metadata & TOC
     const onDocumentLoadSuccess = useCallback(async (pdf: any) => {
-        setPdfDocument(pdf);
         setNumPages(pdf.numPages);
         console.log('PDF Loaded. Pages:', pdf.numPages);
 
@@ -513,42 +412,13 @@ export default function PdfReader({
     const progress = numPages > 0 ? Math.round((currentPage / numPages) * 100) : 0;
 
 
-    // Report progress changes
+    // Report progress changes via REST store
     useEffect(() => {
         if (progress > 0 && hasRestored && bookId) {
-            // Update local store immediately to prevent "sync revert"
             updateReadingProgress(bookId, currentPage.toString(), scale, progress);
-
             onProgressChange?.(progress);
-
-            const cfi = currentPage.toString();
-            // Only send if this is NOT a reflection of the last synced remote state
-            if (cfi !== lastSyncedCfi.current) {
-                if (connected) {
-                    send({
-                        type: 'update',
-                        entity: 'progress',
-                        bookId,
-                        data: {
-                            progressPercent: progress,
-                            currentCfi: cfi,
-                            scale: scale
-                        }
-                    });
-                    // Mark this as our "last synced" state so we don't echo back our own echo (if server echoed)
-                    lastSyncedCfi.current = cfi;
-                    // Also mark as pending confirmation to block stale incoming messages
-                    pendingUpdateCfi.current = cfi;
-                    // Timeout safety
-                    setTimeout(() => {
-                        if (pendingUpdateCfi.current === cfi) {
-                            pendingUpdateCfi.current = null;
-                        }
-                    }, 5000);
-                }
-            }
         }
-    }, [progress, onProgressChange, connected, send, hasRestored, currentPage, bookId, scale, updateReadingProgress]);
+    }, [progress, onProgressChange, hasRestored, currentPage, bookId, scale, updateReadingProgress]);
     return (
         <>
             <style>{`
@@ -614,7 +484,6 @@ export default function PdfReader({
                         onClose={onClose}
                         onToggleChat={() => isChatOpen ? onCloseSidebar?.() : onOpenChat?.()}
                         onToggleTOC={() => sidebarState?.type === 'toc' ? onCloseSidebar?.() : onOpenToc?.()}
-                        onToggleRSVP={handleToggleRSVP}
                         isChatOpen={!!isChatOpen}
                         isTocOpen={sidebarState?.type === 'toc'}
                         leftControls={
@@ -754,12 +623,8 @@ export default function PdfReader({
                         currentSessionId={sidebarState?.sessionId || null}
                         onSessionChange={onChatSessionChange}
 
-                        // Note Props
-                        currentNoteId={sidebarState?.noteId || null}
-                        onNoteChange={onNoteChange}
-
                         // View Mode
-                        viewMode={sidebarState?.type === 'chat' || sidebarState?.type === 'notes' || sidebarState?.type === 'highlights' ? sidebarState.type : 'chat'}
+                        viewMode={sidebarState?.type === 'chat' || sidebarState?.type === 'highlights' ? sidebarState.type : 'chat'}
                         onViewModeChange={handleViewModeChange}
 
                         // Data
@@ -799,29 +664,6 @@ export default function PdfReader({
                     />
                 }
             />
-
-            {/* RSVP Reader Overlay */}
-            {showRSVP && bookId && (() => {
-                const savedProgress = getRsvpProgress(bookId);
-                return (
-                    <RSVPReader
-                        initialText={initialRSVPText}
-                        title={`Page ${currentPage}`}
-                        onClose={() => setShowRSVP(false)}
-                        onNextChunk={handleRSVPNext}
-                        onPrevChunk={handleRSVPPrev}
-                        initialWordIndex={savedProgress?.chunkIndex === currentPage ? savedProgress.wordIndex : 0}
-                        initialWpm={savedProgress?.wpm}
-                        initialFontSize={savedProgress?.fontSize}
-                        onPositionChange={(pos) => updateRsvpProgress(bookId, {
-                            chunkIndex: currentPage,
-                            wordIndex: pos.wordIndex,
-                            wpm: pos.wpm,
-                            fontSize: pos.fontSize
-                        })}
-                    />
-                );
-            })()}
         </>
     );
 }

@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import {
-    fetchNotes, createNote, updateNote, deleteNote,
     fetchAnnotations, createAnnotation,
     fetchChatHistory, createChatSession, fetchChatMessages,
     updateReadingProgress as updateReadingProgressApi,
@@ -218,8 +217,7 @@ export const useBookStore = create<BookStore>((set, get) => ({
 
         try {
             // Parallel fetch
-            const [notesRes, annotationsRes, chatRes, progressRes] = await Promise.all([
-                fetchNotes(bookId).catch(() => ({ notes: [] })),
+            const [annotationsRes, chatRes, progressRes] = await Promise.all([
                 fetchAnnotations(bookId).catch(() => ({ annotations: [] })),
                 fetchChatHistory(bookId).catch(() => ({ sessions: [] })),
                 fetchReadingProgress(bookId).catch(() => null)
@@ -230,8 +228,6 @@ export const useBookStore = create<BookStore>((set, get) => ({
                     ...state.books,
                     [bookId]: {
                         ...state.books[bookId],
-                        // Correctly map notes using standard helper
-                        notes: (notesRes.notes || []).map(mapBackendNote),
                         annotations: (annotationsRes.annotations || []).map((a: any) => ({
                             ...a,
                             // Handle both snake_case (legacy/DB?) and camelCase (proto JSON default)
@@ -268,9 +264,6 @@ export const useBookStore = create<BookStore>((set, get) => ({
                             scale: progressRes.scale,
                             progressPercent: progressRes.progress_percent
                         } : state.books[bookId].readingProgress,
-                        rsvpProgress: (progressRes && progressRes.rsvp_progress_json)
-                            ? JSON.parse(progressRes.rsvp_progress_json)
-                            : undefined
                     }
                 }
             }));
@@ -299,42 +292,9 @@ export const useBookStore = create<BookStore>((set, get) => ({
         });
 
         if (skipApi) return;
-
-        try {
-            // Sync with backend (REST)
-            const newNote = await createNote(bookId, note.content, note.title);
-
-            // Update with server-assigned ID if different
-            if (newNote.id !== note.id) {
-                set((state) => {
-                    const bookData = state.books[bookId];
-                    if (!bookData) return state;
-                    return {
-                        books: {
-                            ...state.books,
-                            [bookId]: {
-                                ...bookData,
-                                notes: bookData.notes.map(n =>
-                                    n.id === note.id ? mapBackendNote(newNote) : n
-                                )
-                            }
-                        }
-                    };
-                });
-
-                // Update active note ID if needed
-                const { useUIStore } = await import('./uiStore');
-                if (useUIStore.getState().activeNoteId === note.id) {
-                    useUIStore.getState().setActiveNoteId(newNote.id);
-                }
-            }
-        } catch (e) {
-            console.error("Failed to create note in backend", e);
-            // TODO: Revert optimistic update or mark as error
-        }
     },
 
-    updateNote: async (bookId, noteId, updates, skipApi = false) => {
+    updateNote: async (bookId, noteId, updates, _skipApi = false) => {
         // Optimistic update
         set((state) => {
             const bookData = state.books[bookId];
@@ -351,17 +311,9 @@ export const useBookStore = create<BookStore>((set, get) => ({
                 }
             };
         });
-
-        if (skipApi) return;
-
-        try {
-            await updateNote(noteId, updates.content || '', updates.title);
-        } catch (e) {
-            console.error("Failed to update note", e);
-        }
     },
 
-    deleteNote: async (bookId, noteId, skipApi = false) => {
+    deleteNote: async (bookId, noteId, _skipApi = false) => {
         // Optimistic update
         set((state) => {
             const bookData = state.books[bookId];
@@ -376,15 +328,6 @@ export const useBookStore = create<BookStore>((set, get) => ({
                 }
             };
         });
-
-        if (skipApi) return;
-
-        try {
-            await deleteNote(noteId);
-        } catch (e) {
-            console.error("Failed to delete note", e);
-            // TODO: Revert
-        }
     },
 
     getNotes: (bookId) => {
@@ -1040,44 +983,6 @@ export const useBookStore = create<BookStore>((set, get) => ({
         return get().books[bookId]?.readingProgress || null;
     },
 
-    // ============ RSVP Progress ============
-    updateRsvpProgress: (bookId, progress) => {
-        set((state) => {
-            const bookData = state.books[bookId] || createDefaultBookData();
-            return {
-                books: {
-                    ...state.books,
-                    [bookId]: {
-                        ...bookData,
-                        rsvpProgress: {
-                            ...progress,
-                            lastUpdated: Date.now()
-                        }
-                    }
-                }
-            };
-        });
-
-        // Debounce API call
-        if (saveTimeouts[`rsvp_${bookId}`]) clearTimeout(saveTimeouts[`rsvp_${bookId}`]);
-        saveTimeouts[`rsvp_${bookId}`] = setTimeout(() => {
-            const state = get();
-            const book = state.books[bookId];
-            if (book && book.readingProgress) {
-                updateReadingProgressApi(bookId, {
-                    current_cfi: book.readingProgress.currentCfi,
-                    progress_percent: book.readingProgress.progressPercent || 0,
-                    scale: book.readingProgress.scale || 1,
-                    rsvp_progress_json: JSON.stringify({
-                        ...progress,
-                        lastUpdated: Date.now()
-                    })
-                });
-            }
-        }, 1000);
-    },
-
-    getRsvpProgress: (bookId) => {
-        return get().books[bookId]?.rsvpProgress || null;
-    }
+    updateRsvpProgress: () => {},
+    getRsvpProgress: () => null
 }));

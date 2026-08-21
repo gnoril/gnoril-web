@@ -13,9 +13,8 @@ import type { TOCItem } from '@/types';
 import { ChatSidebar } from './chat/ChatSidebar';
 import { BookInfo, type BookMetadata } from './BookInfo';
 import { LinkConfirmDialog } from './reader/LinkConfirmDialog';
-import { RSVPReader } from './reader/RSVPReader';
 import { useBookStore } from '@/stores';
-import { useUnifiedSyncContext } from '@/contexts/UnifiedSyncContext';
+import { fetchSettings, updateSettings } from '@/services/api';
 import './EpubReader.css';
 
 interface EpubReaderProps {
@@ -34,12 +33,10 @@ interface EpubReaderProps {
     // URL-based sidebar routing
     sidebarState?: SidebarState;
     onOpenChat?: (sessionId?: string) => void;
-    onOpenNotes?: (noteId?: string) => void;
     onOpenToc?: () => void;
     onOpenHighlights?: () => void;
     onCloseSidebar?: () => void;
     onChatSessionChange?: (sessionId: string) => void;
-    onNoteChange?: (noteId: string) => void;
     onProgressChange?: (progress: number) => void;
 }
 
@@ -58,12 +55,10 @@ export default function EpubReader({
     onSwitchBook,
     sidebarState,
     onOpenChat,
-    onOpenNotes: _onOpenNotes,
     onOpenToc,
     onOpenHighlights: _onOpenHighlights,
     onCloseSidebar,
     onChatSessionChange: _onChatSessionChange,
-    onNoteChange: _onNoteChange,
     onProgressChange
 }: EpubReaderProps) {
     const viewerRef = useRef<HTMLDivElement>(null);
@@ -75,9 +70,8 @@ export default function EpubReader({
     // Sidebar & Navigation States
     const [toc, setToc] = useState<TOCItem[]>([]);
     // View mode handler for keys/buttons inside ChatSidebar to update URL state
-    const _onViewModeChange = (mode: 'chat' | 'notes' | 'highlights') => {
+    const _onViewModeChange = (mode: 'chat' | 'highlights') => {
         if (mode === 'chat' && onOpenChat) onOpenChat();
-        else if (mode === 'notes' && _onOpenNotes) _onOpenNotes();
         else if (mode === 'highlights' && _onOpenHighlights) _onOpenHighlights();
     };
     const [currentSpineIndex, setCurrentSpineIndex] = useState<number>(-1);
@@ -141,14 +135,7 @@ export default function EpubReader({
         updateReadingProgress,
         getReadingProgress,
         initializeBook,
-        getRsvpProgress,
-        updateRsvpProgress,
     } = useBookStore();
-
-    const { send, connected } = useUnifiedSyncContext();
-    const connectedRef = useRef(connected);
-    const sendRef = useRef(send);
-    useEffect(() => { connectedRef.current = connected; sendRef.current = send; }, [connected, send]);
 
     // Effective book ID for store operations (prefer bookId prop, fallback to bookKey)
     const effectiveBookId = bookId || bookKey;
@@ -215,7 +202,7 @@ export default function EpubReader({
         }
     }, [rendition, hasRestored, storedProgress]);
 
-    const [settings, setSettings] = useState<ReaderStyle>({
+    const DEFAULT_READER_STYLE: ReaderStyle = {
         fontSize: 100,
         fontFamily: 'Inter, sans-serif',
         margin: 40,
@@ -224,7 +211,77 @@ export default function EpubReader({
         lineHeight: 1.6,
         wordSpacing: 0,
         textAlign: 'left',
+    };
+
+    const [settings, setSettings] = useState<ReaderStyle>(() => {
+        try {
+            const cached = localStorage.getItem('gnoril-reader-style');
+            if (cached) {
+                return { ...DEFAULT_READER_STYLE, ...JSON.parse(cached) };
+            }
+        } catch {
+            // ignore corrupt localStorage
+        }
+        return DEFAULT_READER_STYLE;
     });
+
+    // Hydrate reader formatting from backend user_settings.reader_config_json
+    useEffect(() => {
+        fetchSettings()
+            .then((userSettings: any) => {
+                if (!userSettings?.reader_config_json) return;
+                const parsed = JSON.parse(userSettings.reader_config_json);
+                if (parsed?.readerStyle && typeof parsed.readerStyle === 'object') {
+                    setSettings((prev) => {
+                        const merged = { ...prev, ...parsed.readerStyle };
+                        try {
+                            localStorage.setItem('gnoril-reader-style', JSON.stringify(merged));
+                        } catch {
+                            // ignore storage quota
+                        }
+                        return merged;
+                    });
+                }
+            })
+            .catch(() => {
+                // fallback to localStorage / defaults
+            });
+    }, []);
+
+    const saveSettingsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const handleSettingsChange = useCallback((newSettings: ReaderStyle) => {
+        setSettings(newSettings);
+        try {
+            localStorage.setItem('gnoril-reader-style', JSON.stringify(newSettings));
+        } catch {
+            // ignore storage quota
+        }
+
+        if (saveSettingsTimerRef.current) {
+            clearTimeout(saveSettingsTimerRef.current);
+        }
+        saveSettingsTimerRef.current = setTimeout(() => {
+            fetchSettings()
+                .then((existing: any) => {
+                    let cfg: Record<string, unknown> = {};
+                    if (existing?.reader_config_json) {
+                        try {
+                            cfg = JSON.parse(existing.reader_config_json);
+                        } catch {
+                            cfg = {};
+                        }
+                    }
+                    const nextCfg = { ...cfg, readerStyle: newSettings };
+                    return updateSettings({
+                        theme: existing?.theme || (document.documentElement.classList.contains('dark') ? 'dark' : 'light'),
+                        sidebar_collapsed: existing?.sidebar_collapsed ?? false,
+                        reader_config_json: JSON.stringify(nextCfg),
+                        current_version: existing?.version || 1,
+                    });
+                })
+                .catch((err) => console.warn('Failed to persist reader settings:', err));
+        }, 500);
+    }, []);
 
     // Chat State
     const [chatSegments, setChatSegments] = useState<{ text: string; cfiRange: string }[]>([]);
@@ -480,15 +537,9 @@ export default function EpubReader({
         const updated = [...annotations, newAnnotation];
         setAnnotations(updated);
 
-        // Save to Backend (WS or REST)
+        // Save to Backend via REST store
         if (effectiveBookId) {
-            // Always add to store first for optimistic update
             storeAddAnnotation(effectiveBookId, newAnnotation);
-
-            // Then sync to server via WebSocket if connected
-            if (connected && send) {
-                send({ type: 'create', entity: 'annotation', bookId: effectiveBookId, data: newAnnotation });
-            }
         }
 
         // Also save to localStorage for backward compatibility during migration
@@ -543,13 +594,9 @@ export default function EpubReader({
         const updated = annotations.filter(a => a.cfiRange !== activeAnnotation.data.cfiRange);
         setAnnotations(updated);
 
-        // Delete from Backend (WS or REST)
+        // Delete from Backend via REST store
         if (effectiveBookId) {
-            if (connected && send && activeAnnotation.data.id) {
-                send({ type: 'delete', entity: 'annotation', bookId: effectiveBookId, entityId: activeAnnotation.data.id });
-            } else {
-                storeDeleteAnnotation(effectiveBookId, activeAnnotation.data.cfiRange);
-            }
+            storeDeleteAnnotation(effectiveBookId, activeAnnotation.data.cfiRange);
         }
 
         // Also update localStorage for backward compatibility
@@ -685,94 +732,6 @@ export default function EpubReader({
         return item ? item.index : -1;
     };
 
-    // RSVP State & Logic
-    const [showRSVP, setShowRSVP] = useState(false);
-    const [initialRSVPText, setInitialRSVPText] = useState("");
-
-    const getChapterText = async (index: number): Promise<string | null> => {
-        if (!_book || index < 0) return null;
-        try {
-            // @ts-ignore - epubjs definitions might be strict on 'get'
-            const item = _book.spine.get(index);
-            if (!item) return null;
-
-            // Allow epubjs to load the document
-            // We use a temporary method or directly access the load hook if available
-            // Note: EpubJS doesn't expose a simple "get text" for arbitrary spine items easily without rendering or internal load.
-            // But we can use the `item.load()` method which returns a document.
-            // We need to bind it to the book object.
-
-            // @ts-ignore - 'load' might not be in the type def
-            const doc = await item.load(_book.load.bind(_book));
-            if (!doc) return null;
-
-            // Extract text from the document body
-            // This might include scripts/styles, so we should clean it
-            const text = doc instanceof Document ? doc.body.innerText : (doc as any).textContent;
-            return text || null;
-
-        } catch (e) {
-            console.error("Failed to load chapter text", e);
-            return null;
-        }
-    };
-
-    const handleRSVPNext = async () => {
-        if (!_book) return null;
-        const nextIndex = currentSpineIndex + 1;
-        // @ts-ignore
-        if (nextIndex >= _book.spine.length) return null;
-
-        // Navigate background reader
-        // @ts-ignore
-        const item = _book.spine.get(nextIndex);
-        if (item && rendition) {
-            await rendition.display(item.href);
-        }
-
-        return await getChapterText(nextIndex);
-    };
-
-    const handleRSVPPrev = async () => {
-        if (!_book) return null;
-        const prevIndex = currentSpineIndex - 1;
-        if (prevIndex < 0) return null;
-
-        // Navigate background reader
-        // @ts-ignore
-        const item = _book.spine.get(prevIndex);
-        if (item && rendition) {
-            await rendition.display(item.href);
-        }
-
-        return await getChapterText(prevIndex);
-    };
-
-    const handleToggleRSVP = async () => {
-        if (!showRSVP) {
-            // Check if we can get text from current rendition contents first (cheaper)
-            let text = "";
-            if (rendition) {
-                const contents = (rendition as any).getContents();
-                if (contents && contents.length > 0) {
-                    text = contents[0].document.body.innerText;
-                }
-            }
-
-            // Fallback to loading from spine if needed (e.g. if contents not ready)
-            if (!text && currentSpineIndex >= 0) {
-                text = await getChapterText(currentSpineIndex) || "";
-            }
-
-            if (text) {
-                setInitialRSVPText(text);
-                setShowRSVP(true);
-            }
-        } else {
-            setShowRSVP(false);
-        }
-    };
-
     const handleTOCNavigate = (href: string) => {
         if (rendition) {
             rendition.display(href);
@@ -902,14 +861,6 @@ export default function EpubReader({
             // 3. Update Local UI State
             setProgress(currentProgress);
             onProgressChange?.(currentProgress);
-            if (connectedRef.current) {
-                if (location.start.cfi !== lastSyncedCfi.current) {
-                    sendRef.current({ type: 'update', entity: 'progress', bookId: storeBookId, data: { progressPercent: currentProgress, currentCfi: location.start.cfi } });
-                    lastSyncedCfi.current = location.start.cfi;
-                    // Clear pending after 5 seconds (for remote echoes)
-                    setTimeout(() => { if (pendingUpdateCfi.current === location.start.cfi) pendingUpdateCfi.current = null; }, 5000);
-                }
-            }
 
             // 4. Update Chapter Info
             if (location.start.index !== undefined) {
@@ -1163,24 +1114,6 @@ export default function EpubReader({
                 note: note,
                 type: note ? 'note' : 'highlight'
             });
-
-            // Send to server
-            // Lookup fresh ID from store list
-            const freshAnnotation = annotations.find(a => a.cfiRange === activeAnnotation.data.cfiRange);
-            const realId = freshAnnotation?.id || activeAnnotation.data.id;
-
-            if (connectedRef.current && realId) {
-                sendRef.current({
-                    type: 'update',
-                    entity: 'annotation',
-                    bookId: effectiveBookId,
-                    entityId: realId,
-                    data: {
-                        note: note,
-                        type: note ? 'note' : 'highlight'
-                    }
-                });
-            }
         }
 
         // Also update localStorage for backward compatibility
@@ -1235,7 +1168,6 @@ export default function EpubReader({
                         onToggleSettings={() => setShowSettings(!showSettings)}
                         onToggleChat={() => setIsChatOpen(!isChatOpen)}
                         onToggleTOC={() => setIsSidebarOpen(!isSidebarOpen)}
-                        onToggleRSVP={handleToggleRSVP}
                         isChatOpen={isChatOpen}
                         isTocOpen={isSidebarOpen}
                     />
@@ -1307,10 +1239,8 @@ export default function EpubReader({
                         availableBooks={availableBooks}
                         onSwitchBook={onSwitchBook}
                         currentSessionId={sidebarState?.sessionId}
-                        currentNoteId={sidebarState?.noteId}
-                        viewMode={sidebarState?.type === 'chat' ? 'chat' : sidebarState?.type === 'notes' ? 'notes' : sidebarState?.type === 'highlights' ? 'highlights' : undefined}
+                        viewMode={sidebarState?.type === 'chat' ? 'chat' : sidebarState?.type === 'highlights' ? 'highlights' : undefined}
                         onSessionChange={_onChatSessionChange}
-                        onNoteChange={_onNoteChange}
                         onViewModeChange={_onViewModeChange}
                     />
                 }
@@ -1327,7 +1257,7 @@ export default function EpubReader({
                 settings={
                     <ReaderSettings
                         settings={settings}
-                        onSettingsChange={setSettings}
+                        onSettingsChange={handleSettingsChange}
                         isOpen={showSettings}
                         onOpenChange={setShowSettings}
                     />
@@ -1349,28 +1279,6 @@ export default function EpubReader({
                     </>
                 }
             />
-
-            {showRSVP && effectiveBookId && (() => {
-                const savedProgress = getRsvpProgress(effectiveBookId);
-                return (
-                    <RSVPReader
-                        initialText={initialRSVPText}
-                        title={chapterTitle || `Chapter ${currentSpineIndex + 1}`}
-                        onClose={() => setShowRSVP(false)}
-                        onNextChunk={handleRSVPNext}
-                        onPrevChunk={handleRSVPPrev}
-                        initialWordIndex={savedProgress?.chunkIndex === currentSpineIndex ? savedProgress.wordIndex : 0}
-                        initialWpm={savedProgress?.wpm}
-                        initialFontSize={savedProgress?.fontSize}
-                        onPositionChange={(pos) => updateRsvpProgress(effectiveBookId, {
-                            chunkIndex: currentSpineIndex,
-                            wordIndex: pos.wordIndex,
-                            wpm: pos.wpm,
-                            fontSize: pos.fontSize
-                        })}
-                    />
-                );
-            })()}
         </>
     );
 }

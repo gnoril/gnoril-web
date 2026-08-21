@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useBookStore, useUIStore } from '@/stores';
-import { useUnifiedSyncContext } from '@/contexts/UnifiedSyncContext';
 
 import type { TOCItem } from '@/types/book';
 import type { Annotation } from '@/types/annotation';
@@ -8,9 +7,8 @@ import type { Message } from '@/types/chat';
 import { generateUUID } from '@/lib/utils';
 import { fetchWithAuth } from '@/services/api';
 import { ChatView } from './ChatView';
-import { NotesView } from './NotesView';
 import { HighlightsView } from './HighlightsView';
-import { MessageSquare, Highlighter, NotebookPen } from 'lucide-react';
+import { MessageSquare, Highlighter } from 'lucide-react';
 
 interface ChatSidebarProps {
     isOpen: boolean;
@@ -40,13 +38,11 @@ interface ChatSidebarProps {
 
     // Routing Props (Controlled State)
     currentSessionId?: string | null;
-    currentNoteId?: string | null;
-    viewMode?: 'chat' | 'highlights' | 'notes';
+    viewMode?: 'chat' | 'highlights';
 
     // Route Change Callbacks
     onSessionChange?: (sessionId: string) => void;
-    onNoteChange?: (noteId: string) => void;
-    onViewModeChange?: (mode: 'chat' | 'highlights' | 'notes') => void;
+    onViewModeChange?: (mode: 'chat' | 'highlights') => void;
 }
 
 export const ChatSidebar: React.FC<ChatSidebarProps> = ({
@@ -61,10 +57,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     availableBooks = [],
     onSwitchBook,
     currentSessionId: urlSessionId,
-    currentNoteId: urlNoteId,
     viewMode: urlViewMode,
     onSessionChange,
-    onNoteChange,
     onViewModeChange
 }) => {
 
@@ -75,9 +69,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         addLocalMessage,
         updateChatSession,
         deleteChatSession,
-        addNote,
-        updateNote,
-        deleteNote,
         setCurrentSessionId,
         loadBookData,
     } = useBookStore();
@@ -85,17 +76,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     const {
         viewMode: storeViewMode,
         setViewMode,
-        activeNoteId: storeActiveNoteId,
-        setActiveNoteId: setActiveNoteIdUI
     } = useUIStore();
-
-    // Use WebSocket Sync from Context
-    const {
-        createNote: wsCreateNote,
-        updateNote: wsUpdateNote,
-        deleteNote: wsDeleteNote,
-        connected
-    } = useUnifiedSyncContext();
 
 
 
@@ -111,14 +92,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     }, [effectiveBookId, loadBookData]);
 
     // Priority: URL Prop > Store State > Default
-    const effectiveViewMode = urlViewMode || storeViewMode || 'chat';
-    const effectiveActiveNoteId = urlNoteId || storeActiveNoteId;
+    const effectiveViewMode = urlViewMode || (storeViewMode === 'highlights' ? 'highlights' : 'chat');
 
     const [currentSessionIdLocal, setCurrentSessionIdLocal] = useState<string | null>(null);
     const effectiveSessionId = urlSessionId || currentSessionIdLocal;
 
     // Data Selection - Subscribe directly to session messages for reactivity
-    const notes = useBookStore(state => state.books[effectiveBookId]?.notes) || [];
     const sessions = useBookStore(state => state.books[effectiveBookId]?.chatSessions) || [];
 
     // Direct subscription to current session's messages for reactive streaming updates
@@ -135,26 +114,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
     // --- Handlers ---
 
-    const handleSetViewMode = (mode: 'chat' | 'highlights' | 'notes') => {
-        if (mode !== 'notes') {
-            setActiveNoteIdUI(null);
-        }
+    const handleSetViewMode = (mode: 'chat' | 'highlights') => {
         setViewMode(mode);
         if (onViewModeChange) onViewModeChange(mode);
     };
-
-    const handleSetActiveNoteId = (id: string | null) => {
-        setActiveNoteIdUI(id);
-        if (id) {
-            if (onNoteChange) onNoteChange(id);
-            if (effectiveViewMode !== 'notes') {
-                handleSetViewMode('notes');
-            }
-        } else {
-            // Navigate back to notes list (clears URL parameter)
-            if (onViewModeChange) onViewModeChange('notes');
-        }
-    }
 
     const handleSetSessionId = (id: string | null) => {
         setCurrentSessionIdLocal(id);
@@ -269,12 +232,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         const chapter = findChapter(toc);
                         if (chapter) {
                             expandedRefs.push(`[Referenced Chapter: ${chapter.label}]`);
-                        }
-                    } else if (tagType === '%') {
-                        // Note - find by id
-                        const note = notes.find(n => n.id === refValue);
-                        if (note) {
-                            expandedRefs.push(`[Referenced Note: ${note.title}]\n${note.content}\n[End Note]`);
                         }
                     } else if (tagType === '&') {
                         // Book - find in availableBooks
@@ -435,13 +392,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                     <Highlighter size={14} />
                     Highlights
                 </button>
-                <button
-                    onClick={() => handleSetViewMode('notes')}
-                    className={`flex-1 flex items-center justify-center gap-2 py-1.5 px-2 rounded-md text-xs font-medium transition-colors ${effectiveViewMode === 'notes' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'}`}
-                >
-                    <NotebookPen size={14} />
-                    Notes
-                </button>
             </div>
 
             {/* Content Area */}
@@ -452,64 +402,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         toc={toc}
                         onNavigate={onNavigate}
                     />
-                ) : effectiveViewMode === 'notes' ? (
-                    <NotesView
-                        notes={notes}
-                        activeNoteId={effectiveActiveNoteId}
-                        onSetActiveNoteId={handleSetActiveNoteId}
-                        onUpdateNote={(id, updates) => {
-                            if (connected) {
-                                // Merge with current note state to ensure backend receives full payload
-                                // (Partial updates cause empty strings in backend proto handling)
-                                const currentNote = notes.find(n => n.id === id);
-                                const fullPayload = {
-                                    ...updates,
-                                    title: updates.title ?? currentNote?.title ?? '',
-                                    content: updates.content ?? currentNote?.content ?? ''
-                                };
-                                wsUpdateNote(bookKey, id, fullPayload);
-                                updateNote(effectiveBookId, id, updates, true);
-                            } else {
-                                console.warn("WS disconnected");
-                            }
-                        }}
-                        onDeleteNote={(id) => {
-                            if (connected) {
-                                wsDeleteNote(bookKey, id);
-                                deleteNote(effectiveBookId, id, true);
-                            } else {
-                                console.warn("WS disconnected");
-                            }
-                            if (effectiveActiveNoteId === id) handleSetActiveNoteId(null);
-                        }}
-                        onNewNote={() => {
-                            const newId = generateUUID();
-                            const note = {
-                                id: newId,
-                                title: 'Untitled Note',
-                                content: '',
-                                createdAt: Date.now(),
-                                updatedAt: Date.now()
-                            };
-
-                            if (connected) {
-                                wsCreateNote(bookKey, note);
-                                // Optimistic update
-                                addNote(effectiveBookId, note, true);
-                            } else {
-                                console.warn("WebSocket not connected. Note not saved.");
-                            }
-
-                            // Set active note ID immediately (synchronous with optimistic update)
-                            handleSetActiveNoteId(newId);
-                        }}
-                        bookId={effectiveBookId}
-                        toc={toc}
-                        annotations={annotations}
-                        availableBooks={availableBooks}
-                        onNavigate={onNavigate}
-                        onSwitchBook={onSwitchBook}
-                    />
                 ) : (
                     <ChatView
                         messages={messages}
@@ -519,7 +411,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         // Data
                         toc={toc}
                         annotations={annotations}
-                        notes={notes}
+                        notes={[]}
                         availableBooks={availableBooks}
                         bookId={effectiveBookId}
 
@@ -538,7 +430,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         // Navigation
                         onNavigate={onNavigate || (() => { })}
                         onSwitchBook={onSwitchBook || (() => { })}
-                        onOpenNote={handleSetActiveNoteId}
+                        onOpenNote={() => { }}
                     />
                 )}
             </div>

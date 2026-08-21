@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { fetchBooks, uploadFile, createBook, deleteBook, fetchProcessingJobs, type ProcessingJob } from '@/services/api';
-import { useBookStore, type Note, type Annotation } from '@/stores/bookStore';
-import { useAuthStore } from '@/stores/kratosAuthStore';
+import { fetchBooks, uploadFile, uploadFromUrl, createBook, deleteBook, fetchProcessingJobs, type ProcessingJob } from '@/services/api';
+import { useBookStore, type Annotation } from '@/stores/bookStore';
+import { useAuthStore, API_BASE_URL } from '@/stores/kratosAuthStore';
+import { LLMSettingsSection } from '@/components/settings/LLMSettingsModal';
 import {
     FiBook,
     FiTrash2,
@@ -12,34 +13,15 @@ import {
     FiUpload,
     FiX,
     FiBookmark,
-    FiEdit3,
     FiSettings,
     FiSun,
     FiMoon,
     FiChevronLeft,
     FiChevronRight,
     FiUser,
-    FiCpu
+    FiCpu,
+    FiLink
 } from 'react-icons/fi';
-
-
-import ePub from 'epubjs';
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
-
-// Helper to convert data URL to File
-function dataURLtoFile(dataurl: string, filename: string) {
-    const arr = dataurl.split(',');
-    const mimeMatch = arr[0].match(/:(.*?);/);
-    const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-    const bstr = atob(arr[1]);
-    let n = bstr.length;
-    const u8arr = new Uint8Array(n);
-    while (n--) {
-        u8arr[n] = bstr.charCodeAt(n);
-    }
-    return new File([u8arr], filename, { type: mime });
-}
 
 interface UIBook {
     id: string;
@@ -56,7 +38,7 @@ interface UIBook {
 
 type ViewMode = 'grid' | 'list';
 type FilterType = 'all' | 'epub' | 'pdf' | 'recent';
-type TabType = 'library' | 'notes' | 'highlights' | 'processing';
+type TabType = 'library' | 'highlights' | 'processing';
 
 export function Library() {
     const navigate = useNavigate();
@@ -70,7 +52,6 @@ export function Library() {
     // Derived active tab from URL path
     const activeTab: TabType = useMemo(() => {
         const path = location.pathname;
-        if (path.includes('/notes')) return 'notes';
         if (path.includes('/highlights')) return 'highlights';
         if (path.includes('/processing')) return 'processing';
         return 'library';
@@ -83,15 +64,12 @@ export function Library() {
         return saved ? JSON.parse(saved) : false;
     });
     const [isUploading, setIsUploading] = useState(false);
+    const [showUrlModal, setShowUrlModal] = useState(false);
+    const [importUrl, setImportUrl] = useState('');
     const [processingJobs, setProcessingJobs] = useState<ProcessingJob[]>([]);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Fix PDF worker import for Vite
-    useEffect(() => {
-        pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-    }, []);
-
-    const { getNotes, getAnnotations } = useBookStore();
+    const { getAnnotations } = useBookStore();
     const { user, isLoading, checkAuth, loginUrl, logout } = useAuthStore();
 
     useEffect(() => {
@@ -142,9 +120,18 @@ export function Library() {
             document.documentElement.classList.remove('dark');
         }
 
-        // Sync with backend
-        import('@/services/api').then(({ updateSettings }) => {
-            updateSettings({ theme: newTheme }).catch(err => console.error('Failed to update theme settings:', err));
+        // Sync with backend while preserving reader_config_json (e.g. LLM settings)
+        import('@/services/api').then(({ fetchSettings, updateSettings }) => {
+            fetchSettings()
+                .then((existing: any) =>
+                    updateSettings({
+                        theme: newTheme,
+                        sidebar_collapsed: existing?.sidebar_collapsed ?? false,
+                        reader_config_json: existing?.reader_config_json || '',
+                        current_version: existing?.version || 1,
+                    })
+                )
+                .catch(err => console.error('Failed to update theme settings:', err));
         });
     };
 
@@ -157,25 +144,38 @@ export function Library() {
         }
     }, []);
 
-    // Listen for job_progress WebSocket events
+    // Listen for job_progress SSE events
     useEffect(() => {
-        const handleJobProgress = (event: CustomEvent<any>) => {
-            const updatedJob = event.detail;
-            if (!updatedJob?.id) return;
+        if (activeTab !== 'processing') return;
 
-            console.log('[Library] Job progress update:', updatedJob);
-            setProcessingJobs(prev =>
-                prev.map(job =>
-                    job.id === updatedJob.id
-                        ? { ...job, ...updatedJob }
-                        : job
-                )
-            );
+        const streamUrl = `${API_BASE_URL}/books/jobs/stream`;
+        const eventSource = new EventSource(streamUrl, { withCredentials: true });
+
+        eventSource.addEventListener('job_progress', (event) => {
+            try {
+                const updatedJob = JSON.parse((event as MessageEvent).data);
+                if (!updatedJob?.id) return;
+
+                setProcessingJobs(prev =>
+                    prev.map(job =>
+                        job.id === updatedJob.id
+                            ? { ...job, ...updatedJob }
+                            : job
+                    )
+                );
+            } catch (err) {
+                console.error('[Library] Failed to parse job_progress SSE:', err);
+            }
+        });
+
+        eventSource.onerror = (err) => {
+            console.warn('[Library] Job progress SSE error (browser will auto-reconnect):', err);
         };
 
-        window.addEventListener('job_progress', handleJobProgress as EventListener);
-        return () => window.removeEventListener('job_progress', handleJobProgress as EventListener);
-    }, []);
+        return () => {
+            eventSource.close();
+        };
+    }, [activeTab]);
 
     useEffect(() => {
         loadBooks();
@@ -215,14 +215,6 @@ export function Library() {
         return matchesSearch && matchesFilter;
     });
 
-    // Get books with notes
-    const booksWithNotes = books
-        .map(book => ({
-            book,
-            notes: getNotes(book.id),
-        }))
-        .filter(({ notes }) => notes.length > 0);
-
     // Get books with highlights
     const booksWithHighlights = books
         .map(book => ({
@@ -237,124 +229,62 @@ export function Library() {
         const fileName = file.name;
         const isPdf = fileName.toLowerCase().endsWith('.pdf');
 
-        // Read file for metadata extraction (keep client-side parsing)
-        const arrayBuffer = await file.arrayBuffer();
-
-        let bookMeta: { author?: string, coverImage?: string, fileType: 'epub' | 'pdf' } = {
+        const bookMeta: { author?: string, coverImage?: string, fileType: 'epub' | 'pdf' } = {
             fileType: isPdf ? 'pdf' : 'epub'
         };
 
         try {
-
-            if (isPdf) {
-                const dataCopyForPdf = arrayBuffer.slice(0);
-                const loadingTask = pdfjsLib.getDocument({ data: dataCopyForPdf });
-                const pdfDoc = await loadingTask.promise;
-                const metadata = await pdfDoc.getMetadata();
-
-                let coverBase64: string | undefined;
-                try {
-                    const page = await pdfDoc.getPage(1);
-                    const viewport = page.getViewport({ scale: 0.5 });
-                    const canvas = document.createElement('canvas');
-                    const context = canvas.getContext('2d');
-                    if (context) {
-                        canvas.height = viewport.height;
-                        canvas.width = viewport.width;
-                        await page.render({
-                            canvasContext: context,
-                            viewport: viewport
-                        } as any).promise;
-                        coverBase64 = canvas.toDataURL('image/jpeg', 0.7);
-                    }
-                } catch (e) {
-                    console.warn('Failed to generate PDF cover', e);
-                }
-
-                bookMeta.author = (metadata.info as any)?.Author || undefined;
-                bookMeta.coverImage = coverBase64;
-
-            } else {
-                const book = ePub(arrayBuffer);
-                await (book as any).ready;
-                const metadata = await book.loaded.metadata;
-
-                let coverBase64: string | undefined;
-                try {
-                    const coverUrl = await (book as any).coverUrl();
-                    if (coverUrl) {
-                        const response = await fetch(coverUrl);
-                        const blob = await response.blob();
-                        coverBase64 = await new Promise((resolve) => {
-                            const reader = new FileReader();
-                            reader.onloadend = () => resolve(reader.result as string);
-                            reader.readAsDataURL(blob);
-                        });
-                    }
-                } catch (e) {
-                    console.warn('Failed to load cover', e);
-                }
-
-                bookMeta.author = metadata.creator;
-                bookMeta.coverImage = coverBase64;
-            }
-
-
-
-        } catch (e: any) {
-            console.error("Upload failed details:", e);
-            if (e?.message) console.error("Error message:", e.message);
-            if (e?.stack) console.error("Error stack:", e.stack);
-
-            // Allow upload to proceed even if metadata extraction fails
-            if (isPdf && !bookMeta.coverImage) {
-                console.warn("Processing PDF metadata failed, attempting upload without metadata");
-                // We already have bookMeta prepared with basic defaults
-            } else if (!isPdf) {
-                alert("Failed to process book file: " + (e.message || "Unknown error"));
-                return;
-            }
-        }
-
-        try {
-            // 1. Upload the book file
+            // 1. Upload the book file directly without loading into JS ArrayBuffer
             console.log("Uploading file...", fileName);
             const fileUploadRes = await uploadFile(file);
             console.log("File uploaded:", fileUploadRes);
             const fileUrl = fileUploadRes.url;
 
-            // 2. Upload cover if exists
-            let coverUrl: string | undefined;
-            if (bookMeta.coverImage) {
-                try {
-                    console.log("Uploading cover...");
-                    const coverFile = dataURLtoFile(bookMeta.coverImage, 'cover.jpg');
-                    const coverUploadRes = await uploadFile(coverFile);
-                    coverUrl = coverUploadRes.url;
-                    console.log("Cover uploaded:", coverUrl);
-                } catch (e) {
-                    console.warn("Failed to upload cover", e);
-                }
-            }
-
-            // 3. Create Book in Backend
+            // 2. Create Book in Backend
             console.log("Creating book entry...");
             const newBook = await createBook({
-                title: fileName.replace(/\.(epub|pdf)$/i, '').substring(0, 255),
-                author: (bookMeta.author || 'Unknown Author').substring(0, 255),
+                title: (fileUploadRes.title || fileName.replace(/\.(epub|pdf)$/i, '')).substring(0, 255),
+                author: (fileUploadRes.author || 'Unknown Author').substring(0, 255),
                 file_url: fileUrl,
                 file_type: bookMeta.fileType,
-                cover_image_url: coverUrl
+                cover_image_url: fileUploadRes.cover_url || undefined,
             });
             console.log("Book created:", newBook);
 
-            // 4. Refresh List and go to Processing page
+            // 3. Refresh List and go to Processing page
             await loadBooks();
             navigate('/processing');
 
         } catch (e: any) {
             console.error("Critical upload failure:", e);
             alert(`Failed to upload book: ${e.message || "Unknown error"}`);
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+    const handleUrlImport = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const trimmed = importUrl.trim();
+        if (!trimmed) return;
+        setShowUrlModal(false);
+        setIsUploading(true);
+        try {
+            const res = await uploadFromUrl(trimmed);
+            const isPdf = res.filename.toLowerCase().endsWith('.pdf');
+            await createBook({
+                title: (res.title || res.filename.replace(/\.(epub|pdf)$/i, '')).substring(0, 255),
+                author: (res.author || 'Unknown Author').substring(0, 255),
+                file_url: res.url,
+                file_type: isPdf ? 'pdf' : 'epub',
+                cover_image_url: res.cover_url || undefined,
+            });
+            setImportUrl('');
+            await loadBooks();
+            navigate('/processing');
+        } catch (err: any) {
+            console.error('URL import failed:', err);
+            alert(`Failed to import book: ${err?.message || 'Unknown error'}`);
         } finally {
             setIsUploading(false);
         }
@@ -429,7 +359,7 @@ export function Library() {
                     <img
                         src="/i_need_a_very_minimal_naturally_abnormal_spiral_logo__1_-removebg-preview.png"
                         alt="Gnoril Logo"
-                        className="h-6 w-auto cursor-pointer"
+                        className="h-6 w-auto cursor-pointer dark:invert"
                         onClick={toggleSidebar}
                     />
                     {!isSidebarCollapsed && (
@@ -455,14 +385,6 @@ export function Library() {
                         collapsed={isSidebarCollapsed}
                     >
                         Library
-                    </SidebarButton>
-                    <SidebarButton
-                        active={activeTab === 'notes'}
-                        onClick={() => navigate('/notes')}
-                        icon={<FiEdit3 className="w-4 h-4" />}
-                        collapsed={isSidebarCollapsed}
-                    >
-                        Notes
                     </SidebarButton>
                     <SidebarButton
                         active={activeTab === 'highlights'}
@@ -501,25 +423,6 @@ export function Library() {
                         {!isSidebarCollapsed && <span className="flex-1 text-left">Settings</span>}
                     </button>
                 </div>
-
-                {/* Token Usage Bar */}
-                {!isSidebarCollapsed && user && user.allowed_tokens && (
-                    <div className="px-4 py-3 border-t border-border">
-                        <div className="flex justify-between items-end mb-1">
-                            <span className="text-xs font-medium text-muted-foreground">Usage</span>
-                            <span className="text-xs font-mono text-foreground">
-                                {Math.round((user.used_tokens || 0) / 1000)}k / {Math.round(user.allowed_tokens / 1000)}k
-                            </span>
-                        </div>
-                        <div className="h-1.5 w-full bg-muted/50 rounded-full overflow-hidden">
-                            <div
-                                className={`h-full rounded-full transition-all duration-500 ${((user.used_tokens || 0) / user.allowed_tokens) > 0.9 ? 'bg-destructive' : 'bg-primary'
-                                    }`}
-                                style={{ width: `${Math.min(100, ((user.used_tokens || 0) / user.allowed_tokens) * 100)}%` }}
-                            />
-                        </div>
-                    </div>
-                )}
             </aside>
 
             {/* Main Content Area */}
@@ -560,6 +463,15 @@ export function Library() {
                                     <FilterButton active={filter === 'pdf'} onClick={() => setFilter('pdf')}>PDF</FilterButton>
                                 </div>
                                 <div className="w-px h-6 bg-border mx-1" />
+                                <button
+                                    onClick={() => setShowUrlModal(true)}
+                                    className="px-3 py-1.5 text-xs font-medium rounded-md border border-border hover:bg-muted/40 transition-colors flex items-center gap-1.5 text-foreground"
+                                    title="Import PDF or EPUB from URL"
+                                >
+                                    <FiLink className="w-3.5 h-3.5" />
+                                    Import URL
+                                </button>
+                                <div className="w-px h-6 bg-border mx-1" />
                                 <div className="flex gap-1">
                                     <button
                                         onClick={() => setViewMode('grid')}
@@ -574,6 +486,15 @@ export function Library() {
                                         <FiList className="w-4 h-4" />
                                     </button>
                                 </div>
+                                <div className="w-px h-6 bg-border mx-1" />
+                                <button
+                                    onClick={() => setShowUrlModal(true)}
+                                    className="px-3 py-1.5 text-xs font-medium rounded-md border border-border hover:bg-muted/40 transition-colors flex items-center gap-1.5 text-foreground"
+                                    title="Import PDF or EPUB from URL"
+                                >
+                                    <FiLink className="w-3.5 h-3.5" />
+                                    Import URL
+                                </button>
                                 <div className="w-px h-6 bg-border mx-1" />
                             </div>
                         )}
@@ -662,10 +583,6 @@ export function Library() {
                         </>
                     )}
 
-                    {activeTab === 'notes' && (
-                        <NotesView booksWithNotes={booksWithNotes} onOpenBook={handleOpenBook} />
-                    )}
-
                     {activeTab === 'highlights' && (
                         <HighlightsView booksWithHighlights={booksWithHighlights} onOpenBook={handleOpenBook} />
                     )}
@@ -695,6 +612,60 @@ export function Library() {
                 className="hidden"
             />
 
+            {/* Import from URL Dialog */}
+            {showUrlModal && (
+                <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-[100] flex items-center justify-center p-4 fade-in" onClick={() => setShowUrlModal(false)}>
+                    <div
+                        className="bg-background border border-border rounded-xl p-6 max-w-md w-full shadow-2xl scale-in"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="text-lg font-semibold flex items-center gap-2">
+                                <FiLink className="w-5 h-5" />
+                                Import Book from URL
+                            </h2>
+                            <button
+                                onClick={() => setShowUrlModal(false)}
+                                className="p-2 hover:bg-muted rounded-lg transition-colors"
+                            >
+                                <FiX className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <form onSubmit={handleUrlImport} className="space-y-4">
+                            <div>
+                                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                                    Direct PDF or EPUB URL
+                                </label>
+                                <input
+                                    type="url"
+                                    required
+                                    autoFocus
+                                    placeholder="https://example.com/book.epub"
+                                    value={importUrl}
+                                    onChange={(e) => setImportUrl(e.target.value)}
+                                    className="w-full px-3 py-2 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30"
+                                />
+                            </div>
+                            <div className="flex justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowUrlModal(false)}
+                                    className="px-4 py-2 text-sm rounded-lg border border-border hover:bg-muted transition-colors"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="px-4 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                                >
+                                    Import
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
             {/* Settings Dialog */}
             {
                 showSettings && (
@@ -716,7 +687,7 @@ export function Library() {
                                 </button>
                             </div>
 
-                            {/* Theme Toggle */}
+                            {/* Theme Toggle & AI Model Settings */}
                             <div className="space-y-4">
                                 <div className="flex items-center justify-between p-4 border border-border rounded-lg">
                                     <div>
@@ -738,6 +709,8 @@ export function Library() {
                                         </div>
                                     </button>
                                 </div>
+
+                                <LLMSettingsSection />
                             </div>
                         </div>
                     </div>
@@ -927,69 +900,6 @@ function BookCardList({
                     <FiTrash2 className="w-4 h-4" />
                 </button>
             </div>
-        </div>
-    );
-}
-
-// Notes View Component
-function NotesView({
-    booksWithNotes,
-    onOpenBook,
-}: {
-    booksWithNotes: Array<{ book: UIBook; notes: Note[] }>;
-    onOpenBook: (id: string) => void;
-}) {
-    const navigate = useNavigate();
-    if (booksWithNotes.length === 0) {
-        return (
-            <div className="text-center py-12">
-                <FiEdit3 className="w-8 h-8 mx-auto mb-2 text-gray-600" />
-                <p className="text-sm text-gray-500">No notes yet</p>
-            </div>
-        );
-    }
-
-    return (
-        <div className="space-y-6">
-            {booksWithNotes.map(({ book, notes }) => (
-                <div key={book.id} className="border border-border rounded-lg p-3">
-                    <div
-                        className="flex items-center gap-3 mb-3 cursor-pointer hover:opacity-70"
-                        onClick={() => onOpenBook(book.id)}
-                    >
-                        <div className="w-8 h-12 rounded bg-muted flex-shrink-0 overflow-hidden border border-border">
-                            {book.coverImage ? (
-                                <img src={book.coverImage} alt={book.title} className="w-full h-full object-cover" />
-                            ) : (
-                                <div className="w-full h-full flex items-center justify-center">
-                                    <FiBook className="w-4 h-4 text-muted-foreground" />
-                                </div>
-                            )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <h3 className="text-sm font-medium truncate text-foreground">{book.title}</h3>
-                            {book.author && <p className="text-xs text-muted-foreground truncate">{book.author}</p>}
-                            <p className="text-xs text-muted-foreground/70">{notes.length} {notes.length === 1 ? 'note' : 'notes'}</p>
-                        </div>
-                    </div>
-
-                    <div className="space-y-2 pl-11">
-                        {notes.map((note) => (
-                            <div
-                                key={note.id}
-                                className="border border-border rounded p-2 cursor-pointer hover:border-border/80 hover:bg-muted/10 transition-colors"
-                                onClick={() => navigate(`/book/${book.id}/notes/${note.id}`)}
-                            >
-                                <h4 className="text-xs font-medium mb-1 text-foreground">{note.title}</h4>
-                                <p className="text-xs text-muted-foreground line-clamp-2">{note.content}</p>
-                                <p className="text-xs text-muted-foreground/60 mt-1">
-                                    {new Date(note.updatedAt).toLocaleDateString()}
-                                </p>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            ))}
         </div>
     );
 }

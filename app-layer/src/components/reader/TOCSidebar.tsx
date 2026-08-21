@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { FiChevronRight, FiChevronDown, FiBook, FiCheckCircle } from 'react-icons/fi';
+import React, { useMemo, useState } from 'react';
+import { FiChevronRight, FiChevronDown, FiSearch, FiX, FiCheck } from 'react-icons/fi';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { TOCItem } from '@/types';
@@ -13,58 +13,97 @@ interface TOCSidebarProps {
     onToggle: () => void;
 }
 
+function containsCurrent(
+    item: TOCItem,
+    currentSpineIndex: number,
+    getSpineIndexByHref: (href: string) => number
+): boolean {
+    if (getSpineIndexByHref(item.href) === currentSpineIndex) return true;
+    if (!item.subitems) return false;
+    return item.subitems.some((sub) => containsCurrent(sub, currentSpineIndex, getSpineIndexByHref));
+}
+
+function filterTOC(items: TOCItem[], query: string): TOCItem[] {
+    if (!query) return items;
+    const q = query.toLowerCase();
+    const result: TOCItem[] = [];
+    for (const item of items) {
+        const filteredSubs = item.subitems ? filterTOC(item.subitems, query) : [];
+        if (item.label.toLowerCase().includes(q) || filteredSubs.length > 0) {
+            result.push({ ...item, subitems: filteredSubs });
+        }
+    }
+    return result;
+}
+
 const TOCItemView: React.FC<{
     item: TOCItem;
     depth: number;
     currentSpineIndex: number;
     getSpineIndexByHref: (href: string) => number;
     onNavigate: (href: string) => void;
-}> = ({ item, depth, currentSpineIndex, getSpineIndexByHref, onNavigate }) => {
-    const [isExpanded, setIsExpanded] = useState(false);
-    const hasSubitems = item.subitems && item.subitems.length > 0;
+    forceExpand?: boolean;
+}> = ({ item, depth, currentSpineIndex, getSpineIndexByHref, onNavigate, forceExpand }) => {
+    const hasSubitems = Boolean(item.subitems && item.subitems.length > 0);
+    const hasActiveChild = useMemo(
+        () => hasSubitems && containsCurrent(item, currentSpineIndex, getSpineIndexByHref),
+        [hasSubitems, item, currentSpineIndex, getSpineIndexByHref]
+    );
+    const [isExpanded, setIsExpanded] = useState(hasActiveChild);
 
-    // Check if item or any of its children is active/current to auto-expand
+    const expanded = forceExpand || isExpanded;
     const itemSpineIndex = getSpineIndexByHref(item.href);
-    const isFinished = currentSpineIndex > itemSpineIndex;
-    const isCurrent = currentSpineIndex === itemSpineIndex;
+    const isCurrent = itemSpineIndex >= 0 && currentSpineIndex === itemSpineIndex;
+    const isFinished = itemSpineIndex >= 0 && currentSpineIndex > itemSpineIndex;
 
     return (
         <div className="w-full">
             <div
-                className={`
-                    w-full flex items-center gap-1 py-1.5 text-sm transition-colors
-                    ${isCurrent
-                        ? 'bg-white/10 text-foreground font-medium'
+                className={`group relative flex items-center gap-1.5 mx-2 px-2.5 py-2 rounded-md text-[13px] leading-snug transition-colors ${
+                    isCurrent
+                        ? 'bg-muted text-foreground font-medium'
                         : isFinished
-                            ? 'text-foreground/40 hover:text-foreground/60'
-                            : 'text-foreground/70 hover:text-foreground hover:bg-white/5'
-                    }
-                `}
-                style={{ paddingLeft: `${depth * 12 + 16}px` }}
+                            ? 'text-muted-foreground/65 hover:text-foreground hover:bg-muted/50'
+                            : 'text-foreground/80 hover:text-foreground hover:bg-muted/50'
+                }`}
+                style={{ paddingLeft: `${depth * 14 + 10}px` }}
             >
+                {isCurrent && (
+                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-primary" />
+                )}
+
                 {hasSubitems ? (
                     <button
-                        className="h-5 w-5 flex items-center justify-center hover:bg-white/10 rounded text-foreground/60"
-                        onClick={(e) => { e.stopPropagation(); setIsExpanded(!isExpanded); }}
+                        type="button"
+                        className="h-4 w-4 shrink-0 flex items-center justify-center rounded text-muted-foreground hover:text-foreground transition-colors"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setIsExpanded(!expanded);
+                        }}
+                        aria-label={expanded ? 'Collapse section' : 'Expand section'}
                     >
-                        {isExpanded ? <FiChevronDown size={12} /> : <FiChevronRight size={12} />}
+                        {expanded ? <FiChevronDown size={12} /> : <FiChevronRight size={12} />}
                     </button>
                 ) : (
-                    <span className="w-5" />
+                    <span className="w-4 shrink-0" />
                 )}
 
                 <button
+                    type="button"
                     onClick={() => onNavigate(item.href)}
                     className="flex-1 text-left truncate min-w-0"
+                    title={item.label}
                 >
                     {item.label}
                 </button>
 
-                {isFinished && <FiCheckCircle className="text-green-400/60 mr-2" size={12} />}
+                {isFinished && (
+                    <FiCheck className="shrink-0 text-muted-foreground/50" size={12} />
+                )}
             </div>
 
-            {hasSubitems && isExpanded && (
-                <div>
+            {hasSubitems && expanded && (
+                <div className="mt-0.5 space-y-0.5">
                     {item.subitems!.map((sub) => (
                         <TOCItemView
                             key={sub.id}
@@ -73,6 +112,7 @@ const TOCItemView: React.FC<{
                             currentSpineIndex={currentSpineIndex}
                             getSpineIndexByHref={getSpineIndexByHref}
                             onNavigate={onNavigate}
+                            forceExpand={forceExpand}
                         />
                     ))}
                 </div>
@@ -81,28 +121,66 @@ const TOCItemView: React.FC<{
     );
 };
 
-
 export const TOCSidebar: React.FC<TOCSidebarProps> = ({
     toc,
     isOpen,
     onToggle,
     onNavigate,
     currentSpineIndex,
-    getSpineIndexByHref
+    getSpineIndexByHref,
 }) => {
+    const [query, setQuery] = useState('');
+    const filteredToc = useMemo(() => filterTOC(toc, query.trim()), [toc, query]);
+
     return (
         <Sheet open={isOpen} onOpenChange={onToggle}>
-            <SheetContent side="left" className="p-0 w-80 bg-background border-r border-white/10 text-foreground shadow-2xl">
-                <SheetHeader className="p-4 border-b border-white/10">
-                    <SheetTitle className="flex items-center gap-2 text-foreground/90">
-                        <FiBook className="text-foreground/80" />
-                        Contents
-                    </SheetTitle>
+            <SheetContent
+                side="left"
+                className="p-0 w-80 bg-background border-r border-border text-foreground shadow-xl flex flex-col"
+            >
+                <SheetHeader className="px-4 pt-4 pb-3 border-b border-border/60 space-y-3">
+                    <div className="flex items-center justify-between pr-6">
+                        <SheetTitle className="text-sm font-semibold tracking-tight text-foreground">
+                            Contents
+                        </SheetTitle>
+                        {toc.length > 0 && (
+                            <span className="text-[11px] text-muted-foreground tabular-nums">
+                                {toc.length}
+                            </span>
+                        )}
+                    </div>
+
+                    {toc.length > 6 && (
+                        <div className="relative">
+                            <FiSearch
+                                size={13}
+                                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+                            />
+                            <input
+                                type="text"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Filter chapters..."
+                                className="w-full pl-8 pr-7 py-1.5 text-xs rounded-md bg-muted/50 border border-transparent focus:border-border focus:bg-background text-foreground placeholder:text-muted-foreground focus:outline-none transition-colors"
+                            />
+                            {query && (
+                                <button
+                                    type="button"
+                                    onClick={() => setQuery('')}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                    aria-label="Clear filter"
+                                >
+                                    <FiX size={12} />
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </SheetHeader>
-                <ScrollArea className="h-[calc(100vh-5rem)]">
-                    <div className="py-2">
-                        {toc.length > 0 ? (
-                            toc.map((item) => (
+
+                <ScrollArea className="flex-1 min-h-0">
+                    <div className="py-2 space-y-0.5">
+                        {filteredToc.length > 0 ? (
+                            filteredToc.map((item) => (
                                 <TOCItemView
                                     key={item.id}
                                     item={item}
@@ -110,11 +188,12 @@ export const TOCSidebar: React.FC<TOCSidebarProps> = ({
                                     currentSpineIndex={currentSpineIndex}
                                     getSpineIndexByHref={getSpineIndexByHref}
                                     onNavigate={onNavigate}
+                                    forceExpand={Boolean(query.trim())}
                                 />
                             ))
                         ) : (
-                            <div className="p-4 text-sm text-muted-foreground text-center">
-                                No table of contents available.
+                            <div className="px-4 py-8 text-xs text-muted-foreground text-center">
+                                {query ? 'No matching chapters.' : 'No table of contents available.'}
                             </div>
                         )}
                     </div>
