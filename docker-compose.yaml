@@ -183,15 +183,6 @@ services:
       - api-gateway
     restart: always
 
-  # Walkthrough Service
-  walkthrough:
-    build: ./walkthrough
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./walkthrough:/docs
-    restart: always
-
 volumes:
   postgres_data:
   index_data:
