@@ -35,3 +35,8 @@ mailpit-certs/
 *.pyc
 api-gateway/cmd/server/server
 api-gateway/api-gateway-new
+
+# Editor / agent scratch folders
+.sisyphus/
+.vscode/
+.opencode/
