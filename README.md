@@ -1,8 +1,14 @@
 <p align="center">
-  <img src="app-layer/public/gnoril.png" alt="Gnoril Logo" width="96" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app-layer/public/gnoril-light.png" />
+    <source media="(prefers-color-scheme: light)" srcset="app-layer/public/gnoril.png" />
+    <img src="app-layer/public/gnoril-light.png" alt="Gnoril Logo" width="96" />
+  </picture>
 </p>
 
-<h1 align="center">Gnoril</h1>
+<p align="center">
+  <img src="assets/gnoril-demo.gif" alt="Gnoril Demo" width="100%" />
+</p>
 
 <p align="center">
   <strong>Read deeply. Converse with your books.</strong><br />
