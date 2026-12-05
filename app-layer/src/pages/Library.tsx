@@ -981,12 +981,6 @@ function ProcessingJobsView({
 }) {
     // getStatusBadge removed as status column is gone
 
-    const formatTokens = (tokens?: number) => {
-        if (!tokens || tokens === 0) return '-';
-        if (tokens >= 1000) return `${Math.round(tokens / 1000)}k`;
-        return tokens.toString();
-    };
-
     if (jobs.length === 0) {
         return (
             <div className="text-center py-12">
@@ -1013,9 +1007,8 @@ function ProcessingJobsView({
                 <table className="w-full">
                     <thead>
                         <tr className="border-b border-border/50">
-                            <th className="text-left text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/60 px-4 py-3 w-[45%]">Book</th>
-                            <th className="text-left text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/60 px-4 py-3 w-[40%]">Status</th>
-                            <th className="text-right text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/60 px-4 py-3 w-[15%]">Tokens</th>
+                            <th className="text-left text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/60 px-4 py-3 w-[55%]">Book</th>
+                            <th className="text-left text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/60 px-4 py-3 w-[45%]">Status</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-border/30">
@@ -1068,11 +1061,6 @@ function ProcessingJobsView({
                                     ) : (
                                         <span className="text-xs text-muted-foreground/50">Pending...</span>
                                     )}
-                                </td>
-                                <td className="px-4 py-4 text-right align-middle">
-                                    <span className="text-xs font-mono text-muted-foreground/60 group-hover:text-muted-foreground transition-colors">
-                                        {(job.tokens_used || 0) > 0 ? formatTokens(job.tokens_used || 0) : '-'}
-                                    </span>
                                 </td>
                             </tr>
                         ))}

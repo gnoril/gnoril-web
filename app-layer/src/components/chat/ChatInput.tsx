@@ -112,7 +112,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                         </div>
                     ))}
                     {selectedSegments.map((segment, index) => (
-                        <div key={`seg-${index}`} className="flex items-center gap-1 py-1 px-2 h-auto whitespace-normal text-left bg-white/5 text-foreground/80 rounded text-xs border border-white/5">
+                        <div key={`seg-${index}`} className="flex items-center gap-1 py-1 px-2 h-auto whitespace-normal text-left bg-muted text-foreground/85 rounded text-xs border border-border">
                             <span className="line-clamp-2 max-w-[200px] text-xs">"{segment.text}"</span>
                             <button
                                 onClick={() => onRemoveSegment(index)}
@@ -179,7 +179,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     size="icon"
                     variant="ghost"
                     disabled={disabled || (!value.trim() && attachedImages.length === 0 && selectedSegments.length === 0)}
-                    className="h-10 w-10 shrink-0 hover:bg-white/10 opacity-50 hover:opacity-100 mb-0.5 z-20"
+                    className="h-10 w-10 shrink-0 hover:bg-muted opacity-70 hover:opacity-100 mb-0.5 z-20"
                 >
                     {disabled ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                 </Button>

@@ -139,11 +139,11 @@ const SuggestionList = React.forwardRef((props: any, ref) => {
     }, [props.items]);
 
     return (
-        <div className="bg-background border border-border rounded-xl p-2 shadow-xl max-h-48 overflow-y-auto w-64">
+        <div className="bg-popover text-popover-foreground border border-border rounded-xl p-2 shadow-xl max-h-48 overflow-y-auto w-64">
             {props.items.length ? (
                 props.items.map((item: any, index: number) => (
                     <button
-                        className={`block w-full text-left px-3 py-2 text-xs rounded cursor-pointer truncate ${index === selectedIndex ? 'bg-white/10' : 'text-foreground/50 hover:bg-white/5'}`}
+                        className={`block w-full text-left px-3 py-2 text-xs rounded cursor-pointer truncate transition-colors ${index === selectedIndex ? 'bg-accent text-accent-foreground font-medium' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}
                         key={index}
                         onClick={() => selectItem(index)}
                     >
@@ -151,7 +151,7 @@ const SuggestionList = React.forwardRef((props: any, ref) => {
                     </button>
                 ))
             ) : (
-                <div className="px-3 py-2 text-xs text-foreground/30 italic">No results</div>
+                <div className="px-3 py-2 text-xs text-muted-foreground italic">No results</div>
             )}
         </div>
     );

@@ -101,8 +101,8 @@ export const MentionSearch: React.FC<MentionSearchProps> = ({
                 )}
                 {(mode === 'notes' || mode === 'external_notes') && (
                     <>
-                        <div className="text-[10px] text-yellow-300/80 mb-1">📝 Note</div>
-                        <div className="text-xs text-foreground/80 leading-relaxed">
+                        <div className="text-[10px] text-amber-700 dark:text-amber-300 mb-1">📝 Note</div>
+                        <div className="text-xs text-foreground/85 leading-relaxed">
                             {(item as Note).title || 'Untitled'}
                         </div>
                     </>
@@ -116,17 +116,17 @@ export const MentionSearch: React.FC<MentionSearchProps> = ({
                                 className="w-10 h-14 object-cover rounded shadow border border-border shrink-0"
                             />
                         ) : (
-                            <div className="w-10 h-14 bg-purple-500/20 rounded border border-border flex items-center justify-center shrink-0">
-                                <BookOpen size={16} className="text-purple-300/50" />
+                            <div className="w-10 h-14 bg-purple-500/15 rounded border border-border flex items-center justify-center shrink-0">
+                                <BookOpen size={16} className="text-purple-600 dark:text-purple-300" />
                             </div>
                         )}
                         <div className="flex-1 min-w-0 flex flex-col justify-center">
-                            <div className="text-[10px] text-purple-300/80 mb-0.5 uppercase tracking-wider">Book</div>
-                            <div className="text-xs text-foreground/90 font-medium truncate leading-tight mb-0.5">
+                            <div className="text-[10px] text-purple-700 dark:text-purple-300 mb-0.5 uppercase tracking-wider">Book</div>
+                            <div className="text-xs text-foreground font-medium truncate leading-tight mb-0.5">
                                 {(item as any).label}
                             </div>
                             {(item as any).author && (
-                                <div className="text-[10px] text-foreground/50 truncate">
+                                <div className="text-[10px] text-muted-foreground truncate">
                                     by {(item as any).author}
                                 </div>
                             )}
@@ -146,7 +146,7 @@ export const MentionSearch: React.FC<MentionSearchProps> = ({
     };
 
     return (
-        <div className="bg-background/60 backdrop-blur-sm border border-border rounded-xl p-1 animate-in fade-in zoom-in-95 duration-150 shadow-lg">
+        <div className="bg-popover/95 text-popover-foreground backdrop-blur-md border border-border rounded-xl p-1 animate-in fade-in zoom-in-95 duration-150 shadow-lg">
             {/* Search Header */}
             <div className="flex items-center gap-1 mb-1">
                 <input
@@ -156,11 +156,11 @@ export const MentionSearch: React.FC<MentionSearchProps> = ({
                     onChange={(e) => onQueryChange(e.target.value)}
                     onKeyDown={onKeyDown}
                     placeholder={getPlaceholder()}
-                    className="flex-1 bg-transparent text-foreground text-sm px-3 py-2 focus:outline-none placeholder:text-foreground/20"
+                    className="flex-1 bg-transparent text-foreground text-sm px-3 py-2 focus:outline-none placeholder:text-muted-foreground"
                 />
                 <button
                     onClick={onClose}
-                    className="p-1.5 text-foreground/40 hover:text-foreground/80 hover:bg-white/10 rounded-md transition-colors"
+                    className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors"
                     title="Close search"
                 >
                     <X size={14} />
@@ -179,25 +179,25 @@ export const MentionSearch: React.FC<MentionSearchProps> = ({
                         if (isSelected) {
                             switch (mode) {
                                 case 'chapter':
-                                    activeClass = 'bg-blue-500/20 text-blue-100';
+                                    activeClass = 'bg-blue-500/15 text-blue-700 dark:text-blue-200 font-medium';
                                     break;
                                 case 'highlight':
                                 case 'external_highlights':
-                                    activeClass = 'bg-green-500/20 text-green-100';
+                                    activeClass = 'bg-green-500/15 text-green-700 dark:text-green-200 font-medium';
                                     break;
                                 case 'notes':
                                 case 'external_notes':
-                                    activeClass = 'bg-yellow-500/20 text-yellow-100';
+                                    activeClass = 'bg-amber-500/15 text-amber-800 dark:text-amber-200 font-medium';
                                     break;
                                 case 'books':
                                 case 'context_menu':
-                                    activeClass = 'bg-purple-500/20 text-purple-100';
+                                    activeClass = 'bg-purple-500/15 text-purple-700 dark:text-purple-200 font-medium';
                                     break;
                                 default:
-                                    activeClass = 'bg-white/10 text-foreground';
+                                    activeClass = 'bg-accent text-accent-foreground font-medium';
                             }
                         } else {
-                            activeClass = 'text-foreground/50 hover:bg-white/5 hover:text-foreground/90';
+                            activeClass = 'text-muted-foreground hover:bg-muted hover:text-foreground';
                         }
 
                         return (
@@ -211,7 +211,7 @@ export const MentionSearch: React.FC<MentionSearchProps> = ({
                         );
                     })
                 ) : (
-                    <div className="text-xs text-foreground/20 px-2 py-2 italic text-center">
+                    <div className="text-xs text-muted-foreground px-2 py-2 italic text-center">
                         No results
                     </div>
                 )}
